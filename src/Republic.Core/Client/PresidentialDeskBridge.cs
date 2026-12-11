@@ -2971,6 +2971,7 @@ public static class PresidentialDeskBridge
         envelope.State.OnboardingStep = OnboardingStep.InOffice;
         envelope.State.Account.CurrentStep = OnboardingStep.InOffice;
         envelope.SavedAt = DateTimeOffset.UtcNow;
+        country.RuralRoadCommitment?.BeginTerm(new RepublicTime(envelope.SavedAt, envelope.SavedAt));
 
         var serializer = new JsonStateSerializer();
         AtomicFileWriter.WriteAllTextSafely(targetSavePath, serializer.Serialize(envelope));
@@ -3443,6 +3444,8 @@ public static class PresidentialDeskBridge
         var saveTime = envelope.State.SaveTimestamp != default ? envelope.State.SaveTimestamp : launchEpoch;
         var simTime = new RepublicTime(saveTime, launchEpoch);
 
+        simTime = AdvancePresidentialClock(envelope, simTime);
+        country.CheckProjectsCompletion(simTime);
         ExportState(envelope.State.World, country, simTime, envelope.State.CurrentTick, targetStatePath, targetSavePath, latestDecisionResult: $"Resumed game session from {Path.GetFileName(targetSavePath)}.");
 
         var successResult = new PresidentialActionResult
@@ -3467,10 +3470,73 @@ public static class PresidentialDeskBridge
         return successResult;
     }
 
-    /// <summary>
-    /// Applies an executive capital development project decision (e.g. National Road Program)
-    /// to the sovereign nation, deducting funds from treasury and scheduling construction.
-    /// </summary>
+    private static RepublicTime AdvancePresidentialClock(SaveEnvelope<FullGameState> envelope, RepublicTime savedTime)
+    {
+        var elapsed = DateTimeOffset.UtcNow - envelope.SavedAt;
+        return envelope.SavedAt != default && elapsed > TimeSpan.Zero
+            ? savedTime.Add(elapsed)
+            : savedTime;
+    }
+
+    private static PresidentialActionResult RefreshGovernance(string targetStatePath, string? saveFilePath, string? requestId)
+    {
+        var (envelope, country, savedTime, tick, targetSavePath, error) = ResolveAuthoritativeCountry(
+            targetStatePath, saveFilePath, requestId, "refresh the presidential briefing");
+        if (error != null) return error;
+
+        var now = AdvancePresidentialClock(envelope!, savedTime);
+        country!.CheckProjectsCompletion(now);
+        var message = country.RuralRoadCommitment?.Record.LastOrDefault() ?? "Presidential briefing is current.";
+        ExportState(envelope!.State!.World!, country, now, tick, targetStatePath, targetSavePath, latestDecisionResult: message);
+        var result = new PresidentialActionResult
+        {
+            RequestId = requestId ?? string.Empty,
+            Success = true,
+            Result = "Success",
+            Message = message,
+            CountryName = country.Name
+        };
+        TryWriteResultFile(targetStatePath, result);
+        return result;
+    }
+
+    private static PresidentialActionResult ApplyRuralRoadCommitment(
+        string option, string targetStatePath, string? saveFilePath, string? requestId)
+    {
+        var (envelope, country, simTime, tick, targetSavePath, error) = ResolveAuthoritativeCountry(
+            targetStatePath, saveFilePath, requestId, "act on the rural road commitment");
+        if (error != null) return error;
+
+        var commitment = country?.RuralRoadCommitment;
+        if (envelope?.State?.World == null || country == null || commitment?.DueAt == null ||
+            envelope.State.OnboardingStep != OnboardingStep.InOffice)
+        {
+            var invalid = CreateInvalidInputResult(targetStatePath, "No inaugural rural road commitment is active.", requestId);
+            TryWriteResultFile(targetStatePath, invalid);
+            return invalid;
+        }
+
+        simTime = AdvancePresidentialClock(envelope, simTime);
+        country.CheckProjectsCompletion(simTime);
+        var (success, message) = commitment.Decide(country, simTime, option);
+        if (success)
+        {
+            ExportState(envelope.State.World, country, simTime, tick, targetStatePath, targetSavePath, latestDecisionResult: message);
+        }
+
+        var result = new PresidentialActionResult
+        {
+            RequestId = requestId ?? string.Empty,
+            Success = success,
+            Result = success ? "Success" : "InvalidInput",
+            Message = message,
+            TreasuryBalance = country.Treasury.Balance
+        };
+        TryWriteResultFile(targetStatePath, result);
+        return result;
+    }
+
+    /// <summary>Applies a capital development decision to the sovereign nation.</summary>
     public static PresidentialActionResult ApplyProjectDecision(
         string projectType = "Road",
         bool confirmed = true,
@@ -9411,7 +9477,7 @@ public static class PresidentialDeskBridge
     /// Processes sovereign borrowing or debt repayment for domestic or external loans.
     /// External loans boost foreign reserves and available funds, adding external debt service.
     /// Domestic loans inject funds into the national treasury, adding domestic debt service.
-    /// When foreign reserves reach 150 Million REPU, unlocks national currency management and Forex participation.
+    /// When foreign reserves reach 50 billion REPU, unlocks national currency management and Forex participation.
     /// </summary>
     public static PresidentialActionResult ApplyLoanDecision(
         string loanType,
@@ -9986,6 +10052,32 @@ public static class PresidentialDeskBridge
         }
 
         string normalizedOp = operation?.Trim().ToLowerInvariant() ?? "rate_hike";
+        bool reserveTransfer = normalizedOp is "inject_reserves" or "reserve_injection" or "sterilize_reserves" or "reserve_sterilization";
+        if (!double.IsFinite(value) || (reserveTransfer && value <= 0.0))
+        {
+            var invalidAmount = CreateInvalidInputResult(targetStatePath, "Enter a finite, positive reserve transfer amount.", requestId);
+            TryWriteResultFile(targetStatePath, invalidAmount);
+            return invalidAmount;
+        }
+
+        var bank = country.CentralBank;
+        if (reserveTransfer && !string.IsNullOrEmpty(requestId) && bank.RecentReserveTransferIds.Contains(requestId))
+        {
+            var duplicate = new PresidentialActionResult
+            {
+                RequestId = requestId,
+                Success = true,
+                Result = "Success",
+                Message = "This reserve transfer was already recorded.",
+                TreasuryBalance = country.Treasury.Balance
+            };
+            TryWriteResultFile(targetStatePath, duplicate);
+            return duplicate;
+        }
+
+        simTime = AdvancePresidentialClock(envelope!, simTime);
+        bank.AdvanceReservePressure(simTime.UtcTimestamp);
+        bool qualifiedBefore = bank.ForeignReserves >= CountryCentralBank.ForexUnlockThreshold;
         string opMessage;
 
         switch (normalizedOp)
@@ -10008,7 +10100,7 @@ public static class PresidentialDeskBridge
                 break;
 
             case "inject_reserves" or "reserve_injection":
-                double injectAmount = value > 0 ? value : 10_000_000.0;
+                double injectAmount = value;
                 if (!country.CentralBank.InjectReservesToTreasury(country.Treasury, injectAmount))
                 {
                     var failResult = CreateInvalidInputResult(
@@ -10022,7 +10114,7 @@ public static class PresidentialDeskBridge
                 break;
 
             case "sterilize_reserves" or "reserve_sterilization":
-                double sterilizeAmount = value > 0 ? value : 10_000_000.0;
+                double sterilizeAmount = value;
                 if (!country.CentralBank.SterilizeTreasuryToReserves(country.Treasury, sterilizeAmount))
                 {
                     var failResult = CreateInvalidInputResult(
@@ -10044,9 +10136,19 @@ public static class PresidentialDeskBridge
                 return invalidOp;
         }
 
+        if (reserveTransfer && !string.IsNullOrEmpty(requestId))
+        {
+            bank.RecentReserveTransferIds.Add(requestId);
+            if (bank.RecentReserveTransferIds.Count > 128)
+            {
+                bank.RecentReserveTransferIds.RemoveAt(0);
+            }
+        }
+
         country.UpdateEconomicCycle(simTime);
 
-        if (country.CentralBank.ForexUnlocked && country.ForexMilestonePendingNotification && envelope?.State != null)
+        if (country.CentralBank.ForexUnlocked && envelope?.State != null &&
+            (country.ForexMilestonePendingNotification || (!qualifiedBefore && bank.ForeignReserves >= CountryCentralBank.ForexUnlockThreshold && !country.CurrencyCreationDay.HasValue)))
         {
             InGameCommunicationService.DispatchForexUnlockCable(envelope.State, country);
             country.ForexMilestonePendingNotification = false;
@@ -10106,7 +10208,7 @@ public static class PresidentialDeskBridge
     }
 
     /// <summary>
-    /// Executes national currency management and Forex participation policies once foreign reserves reach 150 Million REPU.
+    /// Executes national currency management and Forex participation policies once foreign reserves reach 50 billion REPU.
     /// </summary>
     public static PresidentialActionResult ApplyForexDecision(
         string currencyRegime,
@@ -10129,7 +10231,7 @@ public static class PresidentialDeskBridge
             country.CentralBank = new CountryCentralBank();
         }
 
-        if (!country.CentralBank.ForexUnlocked && country.CentralBank.ForeignReserves < CountryCentralBank.ForexUnlockThreshold)
+        if (!country.CurrencyCreationDay.HasValue && country.CentralBank.ForeignReserves < CountryCentralBank.ForexUnlockThreshold)
         {
             var lockedResult = CreateInvalidInputResult(
                 targetStatePath,
@@ -10137,12 +10239,6 @@ public static class PresidentialDeskBridge
                 requestId);
             TryWriteResultFile(targetStatePath, lockedResult);
             return lockedResult;
-        }
-
-        country.CentralBank.ForexUnlocked = true;
-        if (!country.CurrencyCreationDay.HasValue)
-        {
-            country.CurrencyCreationDay = simTime.DayNumber;
         }
 
         if (!confirmed)
@@ -10163,6 +10259,8 @@ public static class PresidentialDeskBridge
             return quoteResult;
         }
 
+        country.CentralBank.ForexUnlocked = true;
+        country.CurrencyCreationDay ??= simTime.DayNumber;
         string normalizedRegime = currencyRegime?.Trim() ?? "ManagedFloat";
         if (normalizedRegime.Equals("PeggedToUSD", StringComparison.OrdinalIgnoreCase) ||
             normalizedRegime.Equals("Pegged", StringComparison.OrdinalIgnoreCase))
@@ -10495,7 +10593,7 @@ public static class PresidentialDeskBridge
             country.CentralBank = new CountryCentralBank();
         }
 
-        if (!country.CentralBank.ForexUnlocked && country.CentralBank.ForeignReserves < CountryCentralBank.ForexUnlockThreshold)
+        if (!country.CurrencyCreationDay.HasValue && country.CentralBank.ForeignReserves < CountryCentralBank.ForexUnlockThreshold)
         {
             var lockedResult = CreateInvalidInputResult(
                 targetStatePath,
@@ -11238,6 +11336,32 @@ public static class PresidentialDeskBridge
                         try
                         {
                             return ApplyProjectDecision(projectType, projectConfirmed, targetStatePath, saveFilePath, requestId, procurementType);
+                        }
+                        finally
+                        {
+                            TryDeleteFile(targetRequestPath);
+                        }
+                    }
+
+                    if (normalizedAction == "refresh_governance")
+                    {
+                        try
+                        {
+                            return RefreshGovernance(targetStatePath, saveFilePath, requestId);
+                        }
+                        finally
+                        {
+                            TryDeleteFile(targetRequestPath);
+                        }
+                    }
+
+                    if (normalizedAction == "rural_road_commitment")
+                    {
+                        string option = root.TryGetProperty("option", out var optionElement)
+                            && optionElement.ValueKind == JsonValueKind.String ? optionElement.GetString() ?? "" : "";
+                        try
+                        {
+                            return ApplyRuralRoadCommitment(option, targetStatePath, saveFilePath, requestId);
                         }
                         finally
                         {
@@ -12421,7 +12545,9 @@ public static class PresidentialDeskBridge
                             operation = opEl.GetString() ?? normalizedAction;
                         }
 
-                        double val = 0.50;
+                        double val = operation.Trim().ToLowerInvariant() is "inject_reserves" or "reserve_injection" or "sterilize_reserves" or "reserve_sterilization"
+                            ? 0.0
+                            : 0.50;
                         if (root.TryGetProperty("value", out var vEl) && vEl.ValueKind == JsonValueKind.Number)
                         {
                             val = vEl.GetDouble();

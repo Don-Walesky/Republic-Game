@@ -227,7 +227,7 @@ public sealed class EconomicCyclePhase2Tests : IDisposable
     public void ForexInterventions_DefendCurrency_AndBoostExports()
     {
         var (_, country) = CreateStandardTestCountry();
-        country.CentralBank.ForeignReserves = 180_000_000.0; // Meets 150M threshold
+        country.CentralBank.ForeignReserves = 50_180_000_000.0; // Meets the R 50B milestone.
         country.CentralBank.CheckForexUnlock();
         Assert.True(country.CentralBank.ForexUnlocked);
 
@@ -236,14 +236,14 @@ public sealed class EconomicCyclePhase2Tests : IDisposable
         // 1. Defend currency (sell foreign reserves to strengthen REPU)
         bool defended = country.CentralBank.InterveneDefendCurrency(20_000_000.0);
         Assert.True(defended);
-        Assert.Equal(160_000_000.0, country.CentralBank.ForeignReserves);
+        Assert.Equal(50_160_000_000.0, country.CentralBank.ForeignReserves);
         Assert.True(country.CentralBank.ExchangeRateToUSD < initialRate); // Appreciated (e.g. 1.24)
 
         // 2. Boost exports (accumulate foreign reserves, slightly devaluing currency)
         double preBoostRate = country.CentralBank.ExchangeRateToUSD;
         bool boosted = country.CentralBank.InterveneBoostExports(30_000_000.0);
         Assert.True(boosted);
-        Assert.Equal(190_000_000.0, country.CentralBank.ForeignReserves);
+        Assert.Equal(50_190_000_000.0, country.CentralBank.ForeignReserves);
         Assert.True(country.CentralBank.ExchangeRateToUSD > preBoostRate);
         Assert.True(country.CentralBank.ExportCompetitivenessMultiplier > 1.0);
     }
@@ -252,7 +252,7 @@ public sealed class EconomicCyclePhase2Tests : IDisposable
     public void PresidentialDeskBridge_ProcessesTariffAndForexDecisions()
     {
         var (world, country) = CreateStandardTestCountry();
-        country.CentralBank.ForeignReserves = 160_000_000.0;
+        country.CentralBank.ForeignReserves = 50_160_000_000.0;
         country.CentralBank.CheckForexUnlock();
         var simTime = CreateTime(35, 11);
 

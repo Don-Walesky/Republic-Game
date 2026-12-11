@@ -174,7 +174,8 @@ func _run_campaign_office_test() -> void:
 	if not _assert(groups_list.size() == 5, "Expected 5 stakeholder interest groups, got: " + str(groups_list.size())): return
 
 	# Court Trade Unions twice to secure endorsement
-	onboarding._on_court_group_pressed("group_unions", "Trade Union Federation")
+	onboarding._on_court_group_pressed("ig_unions", "Central Federation of Trade Unions", true)
+	if not _assert(onboarding.lbl_campaign_feedback.text.contains("rural road"), "Stakeholder pact should record the rural roads promise"): return
 	onboarding._on_court_group_pressed("group_unions", "Trade Union Federation")
 	print("  [OK]: Stakeholder agreements approved. Endorsement secured.")
 
@@ -232,6 +233,21 @@ func _run_campaign_office_test() -> void:
 	onboarding._on_assume_office_pressed()
 	if not _assert(inaugurated["done"], "Inauguration signal should have fired"): return
 	print("  [OK]: Inauguration confirmed. Preferred title 'President Valen' ratified.")
+
+	var inaugural_state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_STATE_PATH))
+	var commitment: Dictionary = inaugural_state.get("rural_road_commitment", {})
+	if not _assert(commitment.get("Status", "") == "Awaiting funding", "Campaign promise should survive inauguration"): return
+
+	var result := onboarding._submit_request_and_wait({
+		"action": "rural_road_commitment",
+		"option": "stage",
+		"request_id": "test_inaugural_road_staging"
+	})
+	if not _assert(result.get("success", false), "Staged road action failed: " + str(result)): return
+
+	var staged_state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_STATE_PATH))
+	if not _assert(staged_state.get("rural_road_commitment", {}).get("Status", "") == "Under construction", "Staged commitment should be persisted and projected to Godot"): return
+	print("  [OK]: Rural road pledge carried from stakeholder pact through inauguration and funded construction.")
 
 	print("\n==============================================================")
 	print(" [PASS]: ALL 8 MODERN CAMPAIGN OFFICE CHECKS PASSED!        ")

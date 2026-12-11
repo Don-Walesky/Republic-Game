@@ -615,6 +615,9 @@ var media_auto_publish_timer: Timer = null
 @onready var btn_regime_pegged: Button = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/CurrencyRegimeHBox/BtnRegimePegged") as Button
 @onready var btn_regime_floating: Button = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/CurrencyRegimeHBox/BtnRegimeFloating") as Button
 @onready var btn_inject_reserves: Button = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReserveOpsHBox/BtnInjectReserves") as Button
+@onready var reserve_amount := get_node_or_null("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReserveAmount") as SpinBox
+@onready var reserve_feedback := get_node_or_null("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReserveFeedback") as Label
+@onready var reserve_pressure := get_node_or_null("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReservePressure") as Label
 @onready var btn_sterilize_reserves: Button = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReserveOpsHBox/BtnSterilizeReserves") as Button
 @onready var forex_intervention_hbox: HBoxContainer = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ForexInterventionHBox") as HBoxContainer
 @onready var forex_competitiveness_label: Label = _get_node_safe("InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ForexInterventionHBox/ForexCompetitivenessLabel") as Label
@@ -2138,6 +2141,7 @@ func _init_controls() -> void:
 		buy_buff1_button = _get_node_safe("InterfaceLayer/BuffsModal/BuffsVBox/BuffsScroll/BuffsListVBox/CardBuff1/Buff1HBox/BuyBuff1Button") as Button
 
 func _ready() -> void:
+	_install_office_scene_details()
 	_init_controls()
 	_connect_signals()
 	_apply_tooltips()
@@ -2181,7 +2185,59 @@ func _ready() -> void:
 
 	load_live_state()
 
+func _install_office_scene_details() -> void:
+	_add_room_hotspot(bookshelf_visual, "National archive", Section.BRIEFINGS)
+	_add_room_hotspot(artwork_visual, "Office decor", Section.CUSTOMISE)
+	_add_room_hotspot(visitor_table, "Cabinet meeting", Section.GOVERNMENT)
+
+	var officials := preload("res://assets/offices/government_officials.png")
+	_add_official_illustration(finance_status_label, officials, Vector2i(0, 0), "Finance ministry illustration")
+	_add_official_illustration(infrastructure_status_label, officials, Vector2i(1, 0), "Infrastructure ministry illustration")
+	_add_official_illustration(cmd_total_personnel_label, officials, Vector2i(0, 1), "Command centre illustration")
+	_add_official_illustration(briefing_decisions_label, officials, Vector2i(1, 1), "Chief of Staff office illustration")
+
+	var ministries := preload("res://assets/offices/ministerial_officials.png")
+	_add_official_illustration(foreign_affairs_status_label, ministries, Vector2i(0, 0), "Foreign affairs ministry illustration")
+	_add_official_illustration(health_status_label, ministries, Vector2i(1, 0), "Health ministry illustration")
+	_add_official_illustration(interior_status_label, ministries, Vector2i(0, 1), "Interior ministry illustration")
+	_add_official_illustration(reserve_pressure, ministries, Vector2i(1, 1), "Central Bank office illustration")
+
+func _add_room_hotspot(target: Control, title: String, section: Section) -> void:
+	if not target:
+		return
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var button := Button.new()
+	button.flat = true
+	button.tooltip_text = title
+	button.accessibility_name = title
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	overlay.add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.pressed.connect(navigate_to_section.bind(section))
+
+func _add_official_illustration(anchor: Control, source: Texture2D, tile: Vector2i, description: String) -> void:
+	if not anchor:
+		return
+	var tile_size := source.get_size() / 2.0
+	var portrait := AtlasTexture.new()
+	portrait.atlas = source
+	portrait.region = Rect2(Vector2(tile) * tile_size, tile_size)
+	portrait.filter_clip = true
+	var frame := TextureRect.new()
+	frame.texture = portrait
+	frame.custom_minimum_size = Vector2(72, 64)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.accessibility_name = description
+	anchor.get_parent().add_child(frame)
+	anchor.get_parent().move_child(frame, 0)
+
 func _process(delta: float) -> void:
+	_poll_office_directive(delta)
 	# 1. Subtle flag flutter / sway reacting to national stability
 	if flag_banner:
 		flag_sway_time += delta * flag_sway_frequency
@@ -3334,6 +3390,8 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 	_update_development_modal_requirements(state)
 	_update_policy_and_bills_modal(state)
 	_update_economy_central_bank_modal(state)
+	_update_rural_road_briefing(state)
+	_update_national_record(state)
 	_update_messages_modal(state)
 
 func _update_topbar_delta_pills(state: Dictionary) -> void:
@@ -3914,19 +3972,22 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			forex_unlock_badge.text = "⭐ UNLOCKED: Sovereign Currency & Forex Active"
 			forex_unlock_badge.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5, 1.0))
 		else:
-			forex_unlock_badge.text = "🔒 LOCKED (Reach R 150M to Unlock Forex)"
+			forex_unlock_badge.text = "🔒 LOCKED (Reach R 50B to Launch Currency)"
 			forex_unlock_badge.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5, 1.0))
 
 	if forex_progress_bar:
-		var prog_pct: float = float(state.get("forex_unlock_progress_pct", 30.0))
+		var prog_pct: float = float(state.get("forex_unlock_progress_pct", 0.0))
 		forex_progress_bar.value = prog_pct
 	if forex_progress_label:
-		var prog_pct: float = float(state.get("forex_unlock_progress_pct", 30.0))
-		forex_progress_label.text = "%.1f%% of R 150M Unlock Milestone" % prog_pct
+		var prog_pct: float = float(state.get("forex_unlock_progress_pct", 0.0))
+		forex_progress_label.text = "%.1f%% of R 50B Unlock Milestone" % prog_pct
 
 	if currency_regime_label:
 		var regime: String = str(state.get("currency_regime", "Sovereign Managed Float"))
 		var ex_rate: float = float(state.get("exchange_rate_usd", 1.25))
+		if reserve_pressure:
+			var support := float(state.get("reserve_supported_rate", ex_rate))
+			reserve_pressure.text = "Reserve support: %.3f REPU per USD. Market rate adjusts over time." % support
 		currency_regime_label.text = "Regime: %s (1 USD = %.2f REPU)" % [regime, ex_rate]
 
 	if btn_regime_managed:
@@ -5326,9 +5387,11 @@ func _on_sign_out_button_pressed() -> void:
 		get_tree().change_scene_to_file("res://Auth.tscn")
 
 func _on_refresh_button_pressed() -> void:
-	load_live_state()
+	if load_live_state():
+		_submit_office_directive({"action": "refresh_governance"})
 	if status_ticker_label:
-		status_ticker_label.text = "Executive Briefing: Refreshed live authoritative simulation state from disk."
+		if office_directive_id.is_empty():
+			status_ticker_label.text = "Executive Briefing: Showing the latest available simulation state."
 
 func _on_nav_overview_pressed() -> void:
 	navigate_to_section(Section.OVERVIEW)
@@ -5512,7 +5575,9 @@ func open_briefing_modal() -> void:
 		modal_backdrop.visible = true
 	if briefing_modal:
 		briefing_modal.visible = true
-	if status_ticker_label:
+	if latest_state.has("reserve_supported_rate") and not current_state_path.is_empty():
+		_submit_office_directive({"action": "refresh_governance"})
+	if status_ticker_label and office_directive_id.is_empty():
 		status_ticker_label.text = "Executive Briefing: Presidential situation report and active memoranda opened."
 
 func open_media_desk_modal() -> void:
@@ -6113,28 +6178,21 @@ func _on_regime_floating_pressed() -> void:
 		status_ticker_label.text = "Forex Policy: Free floating currency regime adopted."
 
 func _on_inject_reserves_pressed() -> void:
-	var req_id := "req_cb_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "central_bank",
-		"operation": "inject_reserves",
-		"value": 10000000.0,
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Central Bank: Injected R 10M from reserves into Treasury."
+	_submit_reserve_transfer("inject_reserves")
 
 func _on_sterilize_reserves_pressed() -> void:
-	var req_id := "req_cb_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "central_bank",
-		"operation": "sterilize_reserves",
-		"value": 10000000.0,
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Central Bank: Sterilized R 10M from Treasury into foreign reserves."
+	_submit_reserve_transfer("sterilize_reserves")
+
+func _submit_reserve_transfer(operation: String) -> void:
+	if not reserve_amount:
+		return
+	reserve_amount.apply()
+	var amount := reserve_amount.value * 1000000.0
+	var available := float(latest_state.get("foreign_reserves" if operation == "inject_reserves" else "treasury_balance", 0.0))
+	if amount <= 0.0 or amount > available:
+		_show_office_directive_feedback("central_bank", "Enter a reserve transfer within the source balance.")
+		return
+	_submit_office_directive({"action": "central_bank", "operation": operation, "value": amount, "confirmed": true})
 
 func _on_rebalance_budget_pressed() -> void:
 	var req_id := "req_bgt_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
@@ -6297,6 +6355,131 @@ func _on_modal_backdrop_gui_input(event: InputEvent) -> void:
 			_close_purchase_confirm_modal()
 		else:
 			close_all_modals()
+
+var office_directive_id := ""
+var office_directive_action := ""
+var commitment_feedback: Label
+var office_directive_wait := 0.0
+var office_directive_poll := 0.0
+var commitment_panel: VBoxContainer
+var commitment_details: Label
+var commitment_actions: HBoxContainer
+
+func _show_office_directive_feedback(action: String, message: String) -> void:
+	if status_ticker_label:
+		status_ticker_label.text = message
+	if action == "central_bank" and reserve_feedback:
+		reserve_feedback.text = message
+	if action in ["rural_road_commitment", "refresh_governance"] and commitment_feedback:
+		commitment_feedback.text = message
+
+func _submit_office_directive(request: Dictionary) -> void:
+	var action := str(request.get("action", ""))
+	if not office_directive_id.is_empty():
+		return
+	if not pending_appointment_request_id.is_empty() or FileAccess.file_exists(_resolve_request_path()):
+		_show_office_directive_feedback(action, "A directive is already waiting for the simulation.")
+		return
+	var request_id := "office_" + str(Time.get_ticks_usec())
+	var payload := request.duplicate()
+	payload["request_id"] = request_id
+	if not _write_request_file(payload):
+		_show_office_directive_feedback(action, "Could not send the directive to the simulation.")
+		return
+	office_directive_id = request_id
+	office_directive_wait = 12.0
+	office_directive_poll = 0.0
+	office_directive_action = action
+	_show_office_directive_feedback(action, "Directive sent. Awaiting the simulation.")
+
+func _poll_office_directive(delta: float) -> void:
+	if office_directive_id.is_empty():
+		return
+	office_directive_wait -= delta
+	office_directive_poll -= delta
+	if office_directive_poll > 0.0:
+		return
+	office_directive_poll = 0.3
+	check_for_decision_results()
+	if office_directive_id.is_empty():
+		return
+	if office_directive_wait <= 0.0:
+		office_directive_id = ""
+		_show_office_directive_feedback(office_directive_action, "No reply yet. Check that the simulation watcher is running.")
+
+func _update_rural_road_briefing(state: Dictionary) -> void:
+	var commitment: Variant = state.get("rural_road_commitment")
+	if not commitment is Dictionary or not briefing_decisions_label:
+		if commitment_panel:
+			commitment_panel.hide()
+		return
+	if not commitment_panel:
+		commitment_panel = VBoxContainer.new()
+		var parent := briefing_decisions_label.get_parent()
+		parent.add_child(commitment_panel)
+		parent.move_child(commitment_panel, briefing_decisions_label.get_index() + 1)
+		commitment_details = Label.new()
+		commitment_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		commitment_panel.add_child(commitment_details)
+		commitment_feedback = Label.new()
+		commitment_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		commitment_panel.add_child(commitment_feedback)
+		commitment_actions = HBoxContainer.new()
+		commitment_panel.add_child(commitment_actions)
+		for choice in [["Fund now (R 500k)", "fund"], ["Stage delivery (R 350k)", "stage"], ["Renegotiate", "renegotiate"]]:
+			var button := Button.new()
+			button.text = choice[0]
+			var option: String = choice[1]
+			button.pressed.connect(_submit_office_directive.bind({"action": "rural_road_commitment", "option": option}))
+			commitment_actions.add_child(button)
+		var development := Button.new()
+		development.text = "Open Development"
+		development.pressed.connect(navigate_to_section.bind(Section.DEVELOPMENT))
+		commitment_panel.add_child(development)
+		var credit := HBoxContainer.new()
+		credit.name = "CreditDecision"
+		commitment_panel.add_child(credit)
+		for choice in [["Share the podium", "share_credit"], ["Claim presidential credit", "claim_credit"]]:
+			var button := Button.new()
+			button.text = choice[0]
+			var option: String = choice[1]
+			button.pressed.connect(_submit_office_directive.bind({"action": "rural_road_commitment", "option": option}))
+			credit.add_child(button)
+	commitment_panel.show()
+	var status := str(commitment.get("status", commitment.get("Status", "Pledged")))
+	var due := str(commitment.get("dueAt", commitment.get("DueAt", "")))
+	var finance := str(state.get("finance_minister_name", "Finance Office"))
+	if finance == "Vacant" or finance.is_empty():
+		finance = "Finance Office"
+	var notes: PackedStringArray = ["Rural roads commitment - " + status, "Stakeholder: Central Federation of Trade Unions"]
+	if not due.is_empty() and due != "<null>":
+		notes.append("Delivery by " + due.replace("T", " "))
+	if status in ["Awaiting funding", "Renegotiated"]:
+		notes.append(finance + " recommends comparing the 24-hour full plan with the cheaper 48-hour staged plan.")
+	var record: Variant = commitment.get("record", commitment.get("Record", []))
+	if record is Array:
+		for entry in record:
+			notes.append(str(entry))
+	commitment_details.text = "\n".join(notes)
+	commitment_actions.visible = status in ["Awaiting funding", "Renegotiated"]
+	commitment_actions.get_child(2).visible = status == "Awaiting funding"
+	var credit: Control = commitment_panel.get_node("CreditDecision") as Control
+	credit.visible = bool(commitment.get("CreditDecisionPending", false))
+
+func _update_national_record(state: Dictionary) -> void:
+	if not briefing_decisions_label:
+		return
+	var parent := briefing_decisions_label.get_parent()
+	var history := parent.get_node_or_null("NationalRecord") as Label
+	if not history:
+		history = Label.new()
+		history.name = "NationalRecord"
+		history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(history)
+	var entries: Variant = state.get("national_record", [])
+	history.visible = entries is Array and not entries.is_empty()
+	if history.visible:
+		history.text = "National record\n" + "\n".join(PackedStringArray(entries))
 
 func _on_briefing_desk_button_pressed() -> void:
 	navigate_to_section(Section.BRIEFINGS)
@@ -7852,6 +8035,13 @@ func check_for_decision_results() -> bool:
 
 	var res_dict: Dictionary = parsed
 	var res_req_id: String = str(res_dict.get("request_id", res_dict.get("RequestId", "")))
+	if not office_directive_id.is_empty() and res_req_id == office_directive_id:
+		office_directive_id = ""
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))
+		if not current_state_path.is_empty():
+			load_state_from_file(current_state_path)
+		_show_office_directive_feedback(office_directive_action, str(res_dict.get("message", "Directive processed.")))
+		return true
 
 	# Enforce request/result ID matching: reject mismatched or stale results
 	if not pending_appointment_request_id.is_empty() and res_req_id != pending_appointment_request_id:

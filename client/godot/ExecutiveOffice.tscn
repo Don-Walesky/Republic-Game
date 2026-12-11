@@ -1,10 +1,12 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://ExecutiveOffice.gd" id="1_office"]
 [ext_resource type="Script" path="res://CapitalWindowScenery.gd" id="2_scenery"]
 [ext_resource type="Script" path="res://FlagRenderer.gd" id="3_flag_renderer"]
 [ext_resource type="Texture2D" uid="uid://db2ovl2ka45d4" path="res://assets/branding/republic_crest_badge_64.png" id="4_crest_badge_64"]
 [ext_resource type="Texture2D" uid="uid://dq6pfbsbsh704" path="res://assets/branding/republic_crest_badge_128.png" id="5_crest_badge_128"]
+
+[ext_resource type="Texture2D" path="res://assets/offices/presidential_office.png" id="6_presidential_office"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_approve"]
 bg_color = Color(0.12, 0.48, 0.22, 0.95)
@@ -452,6 +454,18 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.045, 0.032, 0.025, 1)
+
+[node name="PresidentialOfficeArt" type="TextureRect" parent="OfficeEnvironment/RoomBackdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("6_presidential_office")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="WoodPanelingTop" type="ColorRect" parent="OfficeEnvironment"]
 layout_mode = 1
@@ -4836,7 +4850,7 @@ text = "🌐 Sovereign Foreign Reserves: R 45,000,000"
 layout_mode = 2
 theme_override_colors/font_color = Color(1.0, 0.5, 0.5, 1)
 theme_override_font_sizes/font_size = 9
-text = "🔒 LOCKED (Requires R 150M Reserves)"
+text = "🔒 LOCKED (Requires R 50B Reserves)"
 
 [node name="ForexProgressHBox" type="HBoxContainer" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
 layout_mode = 2
@@ -4852,7 +4866,7 @@ value = 30.0
 [node name="ForexProgressLabel" type="Label" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ForexProgressHBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "30.0% of R 150M Unlock Milestone"
+text = "0.0% of R 50B Unlock Milestone"
 
 [node name="CurrencyRegimeHBox" type="HBoxContainer" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
 layout_mode = 2
@@ -4879,6 +4893,21 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "Free Float"
 
+[node name="ReserveAmount" type="SpinBox" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
+layout_mode = 2
+min_value = 0.000001
+max_value = 1000000.0
+allow_greater = true
+step = 0.000001
+value = 10.0
+prefix = "Transfer"
+suffix = "million REPU"
+tooltip_text = "Enter the amount in millions of REPU. Treasury and reserves move by the same amount."
+
+[node name="ReservePressure" type="Label" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
+layout_mode = 2
+autowrap_mode = 2
+
 [node name="ReserveOpsHBox" type="HBoxContainer" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
@@ -4887,13 +4916,17 @@ theme_override_constants/separation = 6
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
-text = "📥 Inject R 10M to Treasury"
+text = "Withdraw to Treasury"
 
 [node name="BtnSterilizeReserves" type="Button" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox/ReserveOpsHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
-text = "📤 Sterilize R 10M to Reserves"
+text = "Add to Foreign Reserves"
+
+[node name="ReserveFeedback" type="Label" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
+layout_mode = 2
+autowrap_mode = 2
 
 [node name="ForexInterventionHBox" type="HBoxContainer" parent="InterfaceLayer/EconomyModal/EconVBox/EconScroll/EconCardsVBox/ForexCard/ForexVBox"]
 layout_mode = 2

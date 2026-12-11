@@ -11,7 +11,7 @@ using Republic.Core.Economy.Treasury;
 /// </summary>
 public sealed class CountryCentralBank
 {
-    public const double ForexUnlockThreshold = 150_000_000.0; // 150 Million REPU
+    public const double ForexUnlockThreshold = 50_000_000_000.0;
 
     [JsonPropertyName("governor_name")]
     public string GovernorName { get; set; } = "Dr. Marcus Thorne";
@@ -30,6 +30,35 @@ public sealed class CountryCentralBank
 
     [JsonPropertyName("exchange_rate_usd")]
     public double ExchangeRateToUSD { get; set; } = 1.25; // 1 USD = 1.25 REPU
+
+    public DateTimeOffset? LastReservePressureUpdate { get; set; }
+
+    public List<string> RecentReserveTransferIds { get; set; } = new();
+
+    public double ReserveSupportedRate
+    {
+        get
+        {
+            double cover = Math.Log((Math.Max(0.0, ForeignReserves) + 45_000_000.0) / 90_000_000.0);
+            double anchor = CurrencyRegime == "PeggedToUSD" ? 1.15 : 1.25;
+            return anchor - 0.45 * Math.Tanh(cover / 5.0);
+        }
+    }
+
+    public void AdvanceReservePressure(DateTimeOffset now)
+    {
+        if (LastReservePressureUpdate is not { } previous)
+        {
+            LastReservePressureUpdate = now;
+            return;
+        }
+
+        if (now <= previous) return;
+
+        double adjustment = 1.0 - Math.Pow(0.5, (now - previous).TotalDays / 7.0);
+        ExchangeRateToUSD += (ReserveSupportedRate - ExchangeRateToUSD) * adjustment;
+        LastReservePressureUpdate = now;
+    }
 
     [JsonPropertyName("total_injections")]
     public double TotalInjections { get; set; }
@@ -80,7 +109,7 @@ public sealed class CountryCentralBank
     /// </summary>
     public bool InterveneDefendCurrency(double reserveAmount)
     {
-        if (reserveAmount <= 0.0 || ForeignReserves < reserveAmount) return false;
+        if (!double.IsFinite(reserveAmount) || reserveAmount <= 0.0 || ForeignReserves < reserveAmount) return false;
 
         ForeignReserves -= reserveAmount;
         double appreciationDelta = (reserveAmount / 100_000_000.0) * 0.05;
@@ -96,10 +125,11 @@ public sealed class CountryCentralBank
     /// </summary>
     public bool InterveneBoostExports(double reserveAmount, RepuTreasury? treasury = null)
     {
-        if (reserveAmount <= 0.0) return false;
+        if (!double.IsFinite(reserveAmount) || reserveAmount <= 0.0) return false;
 
-        if (treasury != null && treasury.Balance >= reserveAmount)
+        if (treasury != null)
         {
+            if (treasury.Balance < reserveAmount) return false;
             treasury.Withdraw(reserveAmount);
         }
 
@@ -113,11 +143,11 @@ public sealed class CountryCentralBank
 
     /// <summary>
     /// Deposits foreign exchange reserves (e.g. from trade surplus, external loans, or commodity export receipts).
-    /// Returns true if this deposit crossed the 150M REPU milestone and unlocked Forex.
+    /// Returns true if this deposit crossed the currency reserve milestone and unlocked Forex.
     /// </summary>
     public bool DepositForeignReserves(double amount)
     {
-        if (amount <= 0.0) return false;
+        if (!double.IsFinite(amount) || amount <= 0.0) return false;
         bool wasUnlocked = ForexUnlocked;
         ForeignReserves += amount;
         bool newlyUnlocked = CheckForexUnlock();
@@ -129,13 +159,13 @@ public sealed class CountryCentralBank
     /// </summary>
     public bool WithdrawForeignReserves(double amount)
     {
-        if (amount <= 0.0 || ForeignReserves < amount) return false;
+        if (!double.IsFinite(amount) || amount <= 0.0 || ForeignReserves < amount) return false;
         ForeignReserves -= amount;
         return true;
     }
 
     /// <summary>
-    /// Checks and persists whether foreign exchange reserves satisfy the 150 Million REPU unlock requirement.
+    /// Checks and persists whether foreign exchange reserves satisfy the currency reserve requirement.
     /// </summary>
     public bool CheckForexUnlock()
     {
@@ -152,7 +182,7 @@ public sealed class CountryCentralBank
     public bool InjectReservesToTreasury(RepuTreasury treasury, double amount)
     {
         ArgumentNullException.ThrowIfNull(treasury);
-        if (amount <= 0.0 || ForeignReserves < amount) return false;
+        if (!double.IsFinite(amount) || amount <= 0.0 || ForeignReserves < amount) return false;
 
         ForeignReserves -= amount;
         treasury.Deposit(amount);
@@ -166,7 +196,7 @@ public sealed class CountryCentralBank
     public bool SterilizeTreasuryToReserves(RepuTreasury treasury, double amount)
     {
         ArgumentNullException.ThrowIfNull(treasury);
-        if (amount <= 0.0 || treasury.Balance < amount) return false;
+        if (!double.IsFinite(amount) || amount <= 0.0 || treasury.Balance < amount) return false;
 
         treasury.Withdraw(amount);
         ForeignReserves += amount;

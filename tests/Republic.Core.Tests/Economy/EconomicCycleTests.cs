@@ -222,25 +222,50 @@ public sealed class EconomicCycleTests : IDisposable
     }
 
     [Fact]
-    public void ForexUnlock_TriggeredAt150MillionREPU_EnablesCurrencyManagement()
+    public void ForexUnlock_TriggeredAt50BillionRepu_EnablesCurrencyManagement()
     {
         var (world, country) = CreateStandardTestCountry();
         var clock = RepublicClock.CreateControlled();
 
-        country.CentralBank.ForeignReserves = 140_000_000.0;
+        country.CentralBank.ForeignReserves = 49_985_000_000.0;
         country.CentralBank.ForexUnlocked = false;
 
         country.UpdateEconomicCycle(clock.CurrentTime);
         Assert.False(country.CentralBank.ForexUnlocked);
 
-        // Deposit 15M to cross 150M threshold
+        // Deposit 15M to reach the R 50B threshold exactly.
         bool newlyUnlocked = country.CentralBank.DepositForeignReserves(15_000_000.0);
         Assert.True(newlyUnlocked);
         Assert.True(country.CentralBank.ForexUnlocked);
-        Assert.Equal(155_000_000.0, country.CentralBank.ForeignReserves);
+        Assert.Equal(50_000_000_000.0, country.CentralBank.ForeignReserves);
 
         country.UpdateEconomicCycle(clock.CurrentTime);
         Assert.True(country.CentralBank.ForexUnlocked);
+    }
+
+    [Fact]
+    public void ReserveTransfersConserveFundsAndRepriceOnlyAfterTimeAdvances()
+    {
+        var (_, country) = CreateStandardTestCountry();
+        var now = RepublicClock.CreateControlled().CurrentTime;
+        var bank = country.CentralBank;
+        var initialTotal = bank.ForeignReserves + country.Treasury.Balance;
+        var initialRate = bank.ExchangeRateToUSD;
+        bank.AdvanceReservePressure(now.UtcTimestamp);
+
+        Assert.False(bank.SterilizeTreasuryToReserves(country.Treasury, double.NaN));
+        Assert.False(bank.InjectReservesToTreasury(country.Treasury, bank.ForeignReserves + 1));
+        Assert.True(bank.SterilizeTreasuryToReserves(country.Treasury, 10_000_000));
+        bank.AdvanceReservePressure(now.UtcTimestamp);
+        Assert.Equal(initialRate, bank.ExchangeRateToUSD);
+        bank.AdvanceReservePressure(now.UtcTimestamp.AddDays(7));
+        Assert.True(bank.ExchangeRateToUSD < initialRate);
+        var strongerRate = bank.ExchangeRateToUSD;
+
+        Assert.True(bank.InjectReservesToTreasury(country.Treasury, 10_000_000));
+        bank.AdvanceReservePressure(now.UtcTimestamp.AddDays(14));
+        Assert.True(bank.ExchangeRateToUSD > strongerRate);
+        Assert.Equal(initialTotal, bank.ForeignReserves + country.Treasury.Balance);
     }
 
     [Fact]
@@ -294,10 +319,10 @@ public sealed class EconomicCycleTests : IDisposable
     public void PresidentialDeskBridge_ApplyLoanDecision_ExternalLoan_UnlocksForexAtThreshold()
     {
         var (world, country) = CreateStandardTestCountry();
-        country.CentralBank.ForeignReserves = 120_000_000.0;
+        country.CentralBank.ForeignReserves = 49_980_000_000.0;
         SaveTestState(world, country);
 
-        // Take external loan of 50M -> foreign reserves reach 170M, unlocking Forex!
+        // External loan proceeds bring reserves past the currency milestone.
         var result = PresidentialDeskBridge.ApplyLoanDecision(
             loanType: "external",
             amount: 50_000_000.0,
@@ -313,7 +338,7 @@ public sealed class EconomicCycleTests : IDisposable
         var updatedSnapshot = PresidentialDeskBridge.Deserialize(File.ReadAllText(_stateFilePath));
         Assert.NotNull(updatedSnapshot);
         Assert.True(updatedSnapshot.ForexUnlocked);
-        Assert.True(updatedSnapshot.ForeignReserves >= 150_000_000.0);
+        Assert.True(updatedSnapshot.ForeignReserves >= 50_000_000_000.0);
     }
 
     [Fact]

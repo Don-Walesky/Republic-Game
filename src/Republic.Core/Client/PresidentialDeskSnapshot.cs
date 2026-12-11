@@ -1,5 +1,6 @@
 namespace Republic.Core.Client;
 
+using Republic.Core.Economy.CentralBank.Models;
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -332,9 +333,14 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("state_capacity_summary")]
     public string StateCapacitySummary { get; init; } = "Civil Service: 30% | Corruption Control: 30% | Infrastructure: 30%";
 
-    /// <summary>
-    /// Gets the executive briefing summary of the most recent offline progression catch-up.
-    /// </summary>
+    /// <summary>Gets recent milestones for the national record.</summary>
+    [JsonPropertyName("national_record")]
+    public IReadOnlyList<string> NationalRecord { get; init; } = Array.Empty<string>();
+
+    [JsonPropertyName("rural_road_commitment")]
+    public Republic.Core.Government.Campaign.RuralRoadCommitment? RuralRoadCommitment { get; init; }
+
+    /// <summary>Gets the executive briefing summary of the most recent offline progression catch-up.</summary>
     [JsonPropertyName("offline_briefing_summary")]
     public string OfflineBriefingSummary { get; init; } = "Offline Status: Real-time simulation aligned. Zero pending offline cycles.";
 
@@ -789,6 +795,9 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("foreign_reserves")]
     public double ForeignReserves { get; init; } = 45_000_000.0;
 
+    [JsonPropertyName("reserve_supported_rate")]
+    public double ReserveSupportedRate { get; init; } = 1.25;
+
     [JsonPropertyName("foreign_reserves_formatted")]
     public string ForeignReservesFormatted { get; init; } = "R 45.0M";
 
@@ -796,7 +805,7 @@ public sealed record PresidentialDeskSnapshot
     public bool ForexUnlocked { get; init; }
 
     [JsonPropertyName("forex_unlock_threshold")]
-    public double ForexUnlockThreshold { get; init; } = 150_000_000.0;
+    public double ForexUnlockThreshold { get; init; } = CountryCentralBank.ForexUnlockThreshold;
 
     [JsonPropertyName("forex_unlock_progress_pct")]
     public double ForexUnlockProgressPct { get; init; } = 30.0;
@@ -2141,6 +2150,17 @@ public sealed record PresidentialDeskSnapshot
             ActiveCrisisDetails = activeCrisisDetails,
             CompletedProjectsSummary = completedSummary,
             StateCapacitySummary = stateCapacitySummary,
+            NationalRecord = (country.Projects ?? []).Where(project => project.Completed)
+                .OrderByDescending(project => project.FinishBoundary.UtcTimestamp)
+                .Take(8)
+                .Select(project => $"{project.FinishBoundary.Date:dd MMM yyyy}: {project.Name} completed.")
+                .Concat(country.Elections.TakeLast(4).Reverse()
+                    .Select(election => $"{election.Boundary.Date:dd MMM yyyy}: {election.WinnerPartyName} won the national election."))
+                .Concat(country.CurrencyCreationDay is { } currencyDay
+                    ? [$"Day {currencyDay}: Sovereign currency launched."]
+                    : Array.Empty<string>())
+                .ToArray(),
+            RuralRoadCommitment = country.RuralRoadCommitment,
             OfflineBriefingSummary = !string.IsNullOrWhiteSpace(country.LastOfflineCatchUpSummary)
                 ? country.LastOfflineCatchUpSummary
                 : "Offline Status: Real-time simulation aligned. Zero pending offline cycles.",
@@ -2246,9 +2266,10 @@ public sealed record PresidentialDeskSnapshot
             FinanceMinisterRepaymentPlanAdvice = finMinRepaymentAdvice,
             ForeignReserves = country.CentralBank?.ForeignReserves ?? 45_000_000.0,
             ForeignReservesFormatted = RepuTreasury.Format(country.CentralBank?.ForeignReserves ?? 45_000_000.0),
-            ForexUnlocked = country.CentralBank?.ForexUnlocked ?? false,
-            ForexUnlockThreshold = 150_000_000.0,
-            ForexUnlockProgressPct = Math.Clamp(((country.CentralBank?.ForeignReserves ?? 45_000_000.0) / 150_000_000.0) * 100.0, 0.0, 100.0),
+            ForexUnlocked = country.CurrencyCreationDay.HasValue || country.CentralBank?.ForeignReserves >= CountryCentralBank.ForexUnlockThreshold,
+            ReserveSupportedRate = country.CentralBank?.ReserveSupportedRate ?? 1.25,
+            ForexUnlockThreshold = CountryCentralBank.ForexUnlockThreshold,
+            ForexUnlockProgressPct = Math.Clamp(((country.CentralBank?.ForeignReserves ?? 45_000_000.0) / CountryCentralBank.ForexUnlockThreshold) * 100.0, 0.0, 100.0),
             NationalDebtDomestic = country.Debt?.DomesticDebt ?? 150_000_000.0,
             NationalDebtExternal = country.Debt?.ExternalDebt ?? 100_000_000.0,
             NationalDebtTotal = country.Debt?.TotalDebt ?? 250_000_000.0,

@@ -165,7 +165,7 @@ func _init() -> void:
 	# CHECK 4: Forex Interventions & Dynamic Button Gating
 	# -------------------------------------------------------------------------
 	print("\n--- CHECK 4: Forex Interventions & Button Gating ---")
-	# Case A: Locked (reserves < 150M)
+	# Case A: Locked (reserves < 50B)
 	var state_forex_locked := {
 		"forex_unlocked": false,
 		"foreign_reserves_formatted": "R 85.0M",
@@ -181,7 +181,7 @@ func _init() -> void:
 	# Case B: Unlocked (reserves >= 150M)
 	var state_forex_unlocked := {
 		"forex_unlocked": true,
-		"foreign_reserves_formatted": "R 165.0M",
+		"foreign_reserves_formatted": "R 50.165B",
 		"forex_export_competitiveness": "1.08x (Export Advantage)",
 		"forex_import_cost_multiplier": "1.05x (Import Inflation)"
 	}

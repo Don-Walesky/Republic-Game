@@ -496,7 +496,7 @@ public static class InGameCommunicationService
     }
 
     /// <summary>
-    /// Dispatches a high-priority sovereign economic cable announcing the historic milestone of crossing 150 Million REPU in foreign exchange reserves.
+    /// Dispatches a high-priority sovereign economic cable announcing the historic milestone of crossing 50 billion REPU in foreign exchange reserves.
     /// Unlocks National Currency Management and Forex Participation.
     /// </summary>
     public static EmailMessage DispatchForexUnlockCable(FullGameState gameState, Country country)
@@ -505,9 +505,9 @@ public static class InGameCommunicationService
         ArgumentNullException.ThrowIfNull(country);
 
         var centralBank = country.CentralBank;
-        var subject = "🌐 HISTORIC ECONOMIC MILESTONE: Foreign Reserves Cross R 150M — Currency Management & Forex Authorized";
+        var subject = "🌐 HISTORIC ECONOMIC MILESTONE: Foreign Reserves Cross R 50B — Currency Management & Forex Authorized";
         var body = $"Mr./Madam President,\n\n" +
-            $"The Central Bank of {country.Name} officially certifies that our sovereign foreign exchange reserves have crossed R 150,000,000 REPU.\n\n" +
+            $"The Central Bank of {country.Name} officially certifies that our sovereign foreign exchange reserves have crossed R 50,000,000,000 REPU.\n\n" +
             $"Reaching this critical threshold provides our republic with profound macroeconomic resilience:\n" +
             $"• National Currency Management unlocked: Sovereign float or pegged exchange rate mechanisms authorized.\n" +
             $"• Basic Forex Participation authorized: Bilateral reserve allocations and foreign currency market interventions enabled.\n" +

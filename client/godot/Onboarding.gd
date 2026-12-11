@@ -270,6 +270,13 @@ var resend_cooldown_timer: float = 0.0
 @onready var btn_back_to_advisers: Button = $PanelContainer/VBox/ScreenCampaignHq/HBoxCampaignActions/BtnBackToAdvisers
 
 func _ready() -> void:
+	var campaign_screen := get_node_or_null("PanelContainer/VBox/ScreenCampaignHq") as Control
+	var campaign_art := get_node_or_null("CampaignOfficeArt") as TextureRect
+	if campaign_screen and campaign_art:
+		campaign_screen.visibility_changed.connect(func() -> void:
+			campaign_art.visible = campaign_screen.is_visible_in_tree()
+		)
+		campaign_art.visible = campaign_screen.is_visible_in_tree()
 	_init_controls()
 	_connect_signals()
 	if Engine.has_meta("launch_to_campaign_hq") and Engine.get_meta("launch_to_campaign_hq"):
@@ -2078,6 +2085,12 @@ func _create_interest_group_card(g: Dictionary) -> void:
 	btn_court.text = "Approve Stakeholder Pact (R 200,000)"
 	hbox_hdr.add_child(btn_court)
 	btn_court.pressed.connect(_on_court_group_pressed.bind(gid, name))
+	if gid == "ig_unions":
+		var road_pledge := Button.new()
+		road_pledge.text = "Pledge rural roads (R 200,000)"
+		road_pledge.tooltip_text = "A campaign pact with the unions. If elected, deliver a rural road program within three days of the oath."
+		road_pledge.pressed.connect(_on_court_group_pressed.bind(gid, name, true))
+		vbox.add_child(road_pledge)
 
 	var lbl_adviser_memo := Label.new()
 	lbl_adviser_memo.text = "👔 Marcus Vance: \"Securing an endorsement agreement here will shift grassroots turnout and bolster our coalition.\""
@@ -2143,7 +2156,7 @@ func _create_news_item_card(n: Dictionary) -> void:
 
 	news_box.add_child(panel)
 
-func _on_court_group_pressed(gid: String, gname: String) -> void:
+func _on_court_group_pressed(gid: String, gname: String, rural_roads: bool = false) -> void:
 	if is_processing: return
 	is_processing = true
 	if lbl_campaign_feedback: lbl_campaign_feedback.text = "Courting %s with policy pledge and campaign expenditure..." % [gname]
@@ -2153,8 +2166,8 @@ func _on_court_group_pressed(gid: String, gname: String) -> void:
 		"group_id": gid,
 		"cost": 200000.0,
 		"expenditure_repu": 200000.0,
-		"pledge": "Commitment to policy priorities of " + gname,
-		"request_id": "onboarding_court_" + str(Time.get_unix_time_from_system())
+		"pledge": "Deliver a rural road program within three days of taking office" if rural_roads else "Commitment to policy priorities of " + gname,
+		"request_id": "onboarding_court_" + str(Time.get_ticks_usec())
 	}
 
 	var res := _submit_request_and_wait(req)

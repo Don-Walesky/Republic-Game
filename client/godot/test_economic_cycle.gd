@@ -177,11 +177,11 @@ func _init() -> void:
 	# -------------------------------------------------------------------------
 	# CHECK 4: Forex Unlock Condition & Currency Regime Controls
 	# -------------------------------------------------------------------------
-	print("\n--- CHECK 4: Forex 150M Unlock Condition & Currency Regime ---")
-	# When reserves reach >= 150M:
+	print("\n--- CHECK 4: Forex 50B Unlock Condition & Currency Regime ---")
+	# When reserves reach >= 50B:
 	var unlocked_state := {
-		"foreign_reserves": 165000000.0,
-		"foreign_reserves_formatted": "R 165,000,000",
+		"foreign_reserves": 50165000000.0,
+		"foreign_reserves_formatted": "R 50,165,000,000",
 		"forex_unlocked": true,
 		"forex_unlock_progress_pct": 100.0,
 		"currency_regime": "PeggedToUSD",
@@ -204,7 +204,7 @@ func _init() -> void:
 			pegged_req_valid = true
 
 	if unlocked_badge_ok and buttons_enabled and pegged_req_valid:
-		print("  ✓ UNLOCKED badge rendered when foreign reserves exceed 150M threshold")
+		print("  ✓ UNLOCKED badge rendered when foreign reserves exceed 50B threshold")
 		print("  ✓ Currency regime buttons enabled for player selection")
 		print("  ✓ PeggedToUSD currency regime request dispatched cleanly")
 		passed_checks += 1

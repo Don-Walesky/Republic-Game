@@ -208,6 +208,18 @@ public static class CampaignService
             return (false, $"Interest group '{groupId}' not found.", null);
         }
 
+        if (expenditureRepu <= 0 || country.CampaignOffice.ElectionResolved)
+        {
+            return (false, "Campaign pacts require a positive expense and an ongoing election campaign.", group);
+        }
+
+        bool ruralPact = group.Id == RuralRoadCommitment.StakeholderId &&
+            string.Equals(pledge, RuralRoadCommitment.CampaignPledge, StringComparison.Ordinal);
+        if (ruralPact && country.RuralRoadCommitment != null)
+        {
+            return (false, "The rural road commitment is already recorded.", group);
+        }
+
         if (country.CampaignOffice.Purse < expenditureRepu)
         {
             return (false, $"Insufficient Campaign Purse. Required: R {expenditureRepu:N0} REPU, Available: R {country.CampaignOffice.Purse:N0} REPU.", group);
@@ -221,6 +233,12 @@ public static class CampaignService
         decimal repGain = expenditureRepu >= 250_000m ? 25m : 18m;
         group.PlayerReputation = Math.Clamp(group.PlayerReputation + repGain, 0m, 100m);
         country.CampaignOffice.Polling = Math.Clamp(country.CampaignOffice.Polling + 2.0m, 0m, 100m);
+
+        if (ruralPact)
+        {
+            country.RuralRoadCommitment = new RuralRoadCommitment();
+            country.RuralRoadCommitment.Record.Add($"Campaign: {group.Name} received the rural roads pledge.");
+        }
 
         string pledgeText = string.IsNullOrWhiteSpace(pledge) ? "National Partnership Charter" : pledge;
         string msg = $"Successfully courted {group.Name} with pledge '{pledgeText}'. Player reputation raised to {group.PlayerReputation:0.#}%.";

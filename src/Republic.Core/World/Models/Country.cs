@@ -230,6 +230,8 @@ public sealed class Country
     /// </summary>
     public long? CurrencyCreationDay { get; set; }
 
+    public Republic.Core.Government.Campaign.RuralRoadCommitment? RuralRoadCommitment { get; set; }
+
     /// <summary>
     /// Gets or sets the list of influential global businesses and industrialists that have approached the country.
     /// </summary>
@@ -262,6 +264,7 @@ public sealed class Country
 
     public double UpdateEconomicCycle(RepublicTime simTime)
     {
+        CentralBank.AdvanceReservePressure(simTime.UtcTimestamp);
         double gdp = GrossDomesticProduct > 0.0 ? GrossDomesticProduct : 450_000_000_000.0;
 
         // 1. Calculate Trade Volumes & Currency Competitiveness
@@ -359,7 +362,7 @@ public sealed class Country
             TaxPolicy.ImportTariffRate,
             acceptedIndustries);
 
-        // 9. Check Forex Unlock Threshold (150 Million REPU)
+        // 9. Check the currency reserve milestone
         bool wasUnlocked = CentralBank.ForexUnlocked;
         bool isUnlockedNow = CentralBank.CheckForexUnlock();
         if (!wasUnlocked && isUnlockedNow)
@@ -2816,7 +2819,7 @@ public sealed class Country
     /// Returns null if the treasury cannot pay or if another road project is currently active.
     /// The treasury balance remains unchanged on a failed start.
     /// </summary>
-    public NationalRoadProject? StartRoadProject(RepublicTime startedBoundary, double cost = NationalRoadProject.StandardCost)
+    public NationalRoadProject? StartRoadProject(RepublicTime startedBoundary, double cost = NationalRoadProject.StandardCost, TimeSpan? duration = null)
     {
         // 1. Must have a valid sovereign country ID
         if (string.IsNullOrWhiteSpace(Id))
@@ -2843,7 +2846,7 @@ public sealed class Country
         }
 
         // 5. Takes 4 six-hour boundaries (24 hours on the Republic clock) from the start boundary
-        var finishBoundary = startedBoundary.Add(NationalRoadProject.Duration);
+        var finishBoundary = startedBoundary.Add(duration ?? NationalRoadProject.Duration);
         var project = new NationalRoadProject
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -3223,6 +3226,8 @@ public sealed class Country
             }
         }
 
+        CentralBank.AdvanceReservePressure(currentTime.UtcTimestamp);
+        RuralRoadCommitment?.Advance(this, currentTime);
         return completed;
     }
 

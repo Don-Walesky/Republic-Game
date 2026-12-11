@@ -1,9 +1,11 @@
-[gd_scene load_steps=4 format=3 uid="uid://b8t5k3v2m7q1r"]
+[gd_scene load_steps=5 format=3 uid="uid://b8t5k3v2m7q1r"]
 
 [ext_resource type="Script" path="res://FlagRenderer.gd" id="3_flag_renderer"]
 
 [ext_resource type="Script" path="res://Onboarding.gd" id="1_onboarding_script"]
 [ext_resource type="Texture2D" uid="uid://db2ovl2ka45d4" path="res://assets/branding/republic_crest_badge_64.png" id="2_crest_badge_64"]
+
+[ext_resource type="Texture2D" path="res://assets/offices/campaign_hq.png" id="4_campaign_hq"]
 
 [node name="Onboarding" type="Control"]
 layout_mode = 3
@@ -22,6 +24,20 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.04, 0.07, 0.12, 1)
+
+[node name="CampaignOfficeArt" type="TextureRect" parent="."]
+visible = false
+modulate = Color(0.72, 0.72, 0.72, 1)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_campaign_hq")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="PanelContainer" type="PanelContainer" parent="."]
 layout_mode = 1
