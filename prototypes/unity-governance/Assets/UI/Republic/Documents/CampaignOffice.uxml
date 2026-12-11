@@ -1,0 +1,117 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/Republic/Styles/RepublicStyles.uss?fileID=7433441132597879392&amp;guid=15f03d78944a8a0459a43460441c8466&amp;type=3#RepublicStyles" />
+    <ui:VisualElement class="republic-window" style="flex-direction: column;">
+        <!-- Campaign Header -->
+        <ui:VisualElement class="title-header">
+            <ui:VisualElement>
+                <ui:Label text="CAMPAIGN HEADQUARTERS" class="title-text" />
+                <ui:Label text="Electoral Campaign Term: Road to Re-Election" style="color: var(--text-muted); font-size: 12px;" />
+            </ui:VisualElement>
+            <!-- Core campaign stats -->
+            <ui:VisualElement style="flex-direction: row;">
+                <ui:VisualElement style="margin-right: 30px; align-items: flex-end;">
+                    <ui:Label text="POLLING TARGET" style="color: var(--text-muted); font-size: 11px;" />
+                    <ui:Label name="lbl-campaign-polling" text="20.0%" style="font-size: 20px; -unity-font-style: bold; color: var(--accent-gold);" />
+                </ui:VisualElement>
+                <ui:VisualElement style="margin-right: 30px; align-items: flex-end;">
+                    <ui:Label text="CAMPAIGN FUNDS" style="color: var(--text-muted); font-size: 11px;" />
+                    <ui:Label name="lbl-campaign-funds" text="$100.0k" style="font-size: 20px; -unity-font-style: bold; color: var(--success-green);" />
+                </ui:VisualElement>
+                <ui:VisualElement style="align-items: flex-end;">
+                    <ui:Label text="ENDORSEMENTS" style="color: var(--text-muted); font-size: 11px;" />
+                    <ui:Label name="lbl-campaign-endorsements" text="0" style="font-size: 20px; -unity-font-style: bold; color: var(--accent-blue);" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Main Body -->
+        <ui:VisualElement style="flex-direction: row; flex-grow: 1; padding: 10px;">
+            <!-- Left Side: Bloc support & Status -->
+            <ui:VisualElement style="width: 30%; margin-right: 5px;">
+                <ui:VisualElement class="panel-container" style="flex-grow: 1;">
+                    <ui:Label text="VOTING BLOCS SUPPORT" style="-unity-font-style: bold; font-size: 15px; border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 12px; color: var(--accent-gold);" />
+
+                    <ui:VisualElement style="margin-bottom: 10px;">
+                        <ui:Label text="Labor / Workers" style="font-size: 12px; color: var(--text-muted); margin-bottom: 3px;" />
+                        <ui:VisualElement class="progress-bar-container">
+                            <ui:VisualElement name="bar-labor" class="progress-bar-fill" style="width: 30%; background-color: #10B981;" />
+                            <ui:Label name="lbl-labor-val" text="30%" class="progress-bar-label" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement style="margin-bottom: 10px;">
+                        <ui:Label text="Capitalists / Businesses" style="font-size: 12px; color: var(--text-muted); margin-bottom: 3px;" />
+                        <ui:VisualElement class="progress-bar-container">
+                            <ui:VisualElement name="bar-capitalist" class="progress-bar-fill" style="width: 30%; background-color: #3B82F6;" />
+                            <ui:Label name="lbl-capitalist-val" text="30%" class="progress-bar-label" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement style="margin-bottom: 10px;">
+                        <ui:Label text="Seniors Advocates" style="font-size: 12px; color: var(--text-muted); margin-bottom: 3px;" />
+                        <ui:VisualElement class="progress-bar-container">
+                            <ui:VisualElement name="bar-seniors" class="progress-bar-fill" style="width: 30%; background-color: #F59E0B;" />
+                            <ui:Label name="lbl-seniors-val" text="30%" class="progress-bar-label" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement style="margin-bottom: 10px;">
+                        <ui:Label text="Youth / Activists" style="font-size: 12px; color: var(--text-muted); margin-bottom: 3px;" />
+                        <ui:VisualElement class="progress-bar-container">
+                            <ui:VisualElement name="bar-youth" class="progress-bar-fill" style="width: 30%; background-color: #8B5CF6;" />
+                            <ui:Label name="lbl-youth-val" text="30%" class="progress-bar-label" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement style="flex-grow: 1; justify-content: flex-end; margin-top: 15px;">
+                        <ui:Button name="btn-launch-election" class="btn-accent" text="TRIGGER ELECTION NIGHT" style="padding: 12px; margin: 0; -unity-font-style: bold;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Right Side: Active Meeting Room -->
+            <ui:VisualElement style="width: 70%;">
+                <ui:VisualElement class="panel-container" style="flex-grow: 1; justify-content: space-between;">
+                    <ui:VisualElement>
+                        <ui:Label text="INFLUENCER / LOBBYIST INTERACTION" style="-unity-font-style: bold; font-size: 15px; border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 15px; color: var(--accent-gold);" />
+
+                        <!-- Meeting Details -->
+                        <ui:VisualElement style="flex-direction: row; margin-bottom: 20px;">
+                            <!-- Placeholder portrait avatar -->
+                            <ui:VisualElement style="width: 80px; height: 80px; background-color: #374151; border-radius: 40px; justify-content: center; align-items: center; border-width: 2px; border-color: var(--accent-gold); margin-right: 15px;">
+                                <ui:Label name="lbl-meeting-avatar" text="?" style="-unity-font-style: bold; font-size: 32px; color: var(--text-light);" />
+                            </ui:VisualElement>
+                            <ui:VisualElement style="justify-content: center; flex-grow: 1;">
+                                <ui:Label name="lbl-meeting-name" text="Campaign Manager" style="font-size: 20px; -unity-font-style: bold; color: var(--text-light);" />
+                                <ui:Label name="lbl-meeting-title" text="Campaign Coordinator" style="color: var(--accent-blue); font-size: 13px;" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:Label name="lbl-meeting-desc" text="Your campaign team is assembled. We have local organizers, union delegates, and financial donors waiting to speak with you outside the office. Establish deals to build your polling and secure your funding!" style="white-space: normal; font-size: 14px; color: var(--text-light); margin-bottom: 20px; line-height: 20px; background-color: #1F2937; padding: 15px; border-radius: 6px;" />
+                        <ui:Label name="lbl-meeting-demand" text="Each agreement binds your starting administration stats. Choose carefully." style="white-space: normal; font-size: 13px; color: var(--accent-gold); -unity-font-style: italic;" />
+                    </ui:VisualElement>
+
+                    <!-- Interaction Actions Grid -->
+                    <ui:VisualElement style="flex-direction: row; flex-wrap: wrap; justify-content: space-between; border-top-width: 1px; border-top-color: #374151; padding-top: 15px;">
+                        <ui:Button name="btn-meeting-accept" class="btn-primary grid-cell" style="padding: 15px;" text="Accept Public Demand (Promise)" />
+                        <ui:Button name="btn-meeting-counter" class="btn-primary grid-cell" style="padding: 15px; background-color: #4B5563;" text="Propose Compromise / Counter" />
+                        <ui:Button name="btn-meeting-secret" class="btn-accent grid-cell" style="padding: 15px;" text="Strike Backroom Secret Agreement" />
+                        <ui:Button name="btn-meeting-decline" class="btn-danger grid-cell" style="padding: 15px;" text="Decline Proposal" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Election & Cloud Sync Overlay (Full Screen Modal, hidden by default) -->
+        <ui:VisualElement name="sync-overlay" class="modal-overlay" style="display: none;">
+            <ui:VisualElement class="modal-content" style="align-items: center; padding: 40px;">
+                <ui:Label text="ELECTION NIGHT CLOUD PROCESSING" style="-unity-font-style: bold; font-size: 22px; color: var(--accent-gold); margin-bottom: 20px;" />
+                <ui:Label name="lbl-sync-status" text="Establishing secure transaction tunnels with Central Server..." style="color: var(--text-light); font-size: 14px; margin-bottom: 20px; -unity-text-align: middle-center; height: 50px; white-space: normal;" />
+                <ui:VisualElement class="progress-bar-container" style="width: 100%; height: 30px; margin-bottom: 30px;">
+                    <ui:VisualElement name="bar-sync" class="progress-bar-fill" style="width: 0%; background-color: var(--accent-gold);" />
+                </ui:VisualElement>
+                <ui:Button name="btn-election-close" class="btn-primary" text="PROCEED TO OFFICE" style="display: none; padding: 12px 30px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

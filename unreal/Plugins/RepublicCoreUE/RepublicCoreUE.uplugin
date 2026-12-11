@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Republic Core UE Framework",
+	"Description": "Native C++ Subsystems, GameInstance, and Blueprint Framework for Republic Game simulation in Unreal Engine.",
+	"Category": "Gameplay",
+	"CreatedBy": "Don-Walesky",
+	"CreatedByURL": "https://github.com/Don-Walesky/Republic-Game",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "RepublicCoreUE",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

@@ -1,0 +1,57 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/Republic/Styles/RepublicStyles.uss?fileID=7433441132597879392&amp;guid=15f03d78944a8a0459a43460441c8466&amp;type=3#RepublicStyles" />
+    <ui:VisualElement class="republic-window" style="padding: 40px; justify-content: space-between;">
+        <!-- Header -->
+        <ui:VisualElement style="align-items: center; margin-bottom: 20px;">
+            <ui:Label text="R E P U B L I C" class="title-text" style="font-size: 42px; margin-bottom: 5px; -unity-font-style: bold;" />
+            <ui:Label text="Democratic Governance &amp; Political Simulator" style="color: var(--text-muted); font-size: 16px;" />
+        </ui:VisualElement>
+
+        <!-- Main Body: Nation Options -->
+        <ui:VisualElement style="flex-direction: row; justify-content: space-around; flex-grow: 1; align-items: center; margin-top: 20px; margin-bottom: 20px;">
+            <!-- Nation 1: Oromia -->
+            <ui:Button name="btn-nation-oromia" class="card-item" style="width: 30%; height: 380px; padding: 20px; justify-content: space-between;">
+                <ui:VisualElement>
+                    <ui:Label text="REPUBLIC OF OROMIA" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 10px;" />
+                    <ui:Label text="An industrial regional power undergoing an acute security and employment crisis." style="color: var(--text-light); white-space: normal; font-size: 13px; margin-bottom: 15px;" />
+                    <ui:Label text="• GDP: $140 Billion (High)" style="color: var(--text-muted); margin-bottom: 3px;" />
+                    <ui:Label text="• Unemployment: 32% (Severe)" style="color: #F87171; margin-bottom: 3px;" />
+                    <ui:Label text="• Starting Stability: 35% (Danger)" style="color: #F87171; margin-bottom: 3px;" />
+                    <ui:Label text="• Starting Treasury: $1,200M" style="color: var(--success-green); margin-bottom: 3px;" />
+                </ui:VisualElement>
+                <ui:Label text="SELECT OROMIA" class="btn-primary" style="-unity-text-align: middle-center; margin: 0; padding: 10px;" />
+            </ui:Button>
+
+            <!-- Nation 2: Valoria -->
+            <ui:Button name="btn-nation-valoria" class="card-item" style="width: 30%; height: 380px; padding: 20px; justify-content: space-between;">
+                <ui:VisualElement>
+                    <ui:Label text="UNITED STATES OF VALORIA" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 10px;" />
+                    <ui:Label text="A mature, highly-educated welfare state crippled by heavy debt and economic stagnation." style="color: var(--text-light); white-space: normal; font-size: 13px; margin-bottom: 15px;" />
+                    <ui:Label text="• GDP: $210 Billion (Massive)" style="color: var(--text-muted); margin-bottom: 3px;" />
+                    <ui:Label text="• HDI / Education: 85% (Excellent)" style="color: var(--success-green); margin-bottom: 3px;" />
+                    <ui:Label text="• Starting Treasury: $350M (Deficit)" style="color: #F87171; margin-bottom: 3px;" />
+                    <ui:Label text="• Starting Stability: 70% (Solid)" style="color: var(--success-green); margin-bottom: 3px;" />
+                </ui:VisualElement>
+                <ui:Label text="SELECT VALORIA" class="btn-primary" style="-unity-text-align: middle-center; margin: 0; padding: 10px;" />
+            </ui:Button>
+
+            <!-- Nation 3: Kaelen -->
+            <ui:Button name="btn-nation-kaelen" class="card-item" style="width: 30%; height: 380px; padding: 20px; justify-content: space-between;">
+                <ui:VisualElement>
+                    <ui:Label text="SOVEREIGN KAELEN" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 10px;" />
+                    <ui:Label text="A resource-rich sovereign island rich in cash reserves but extremely isolated diplomatically." style="color: var(--text-light); white-space: normal; font-size: 13px; margin-bottom: 15px;" />
+                    <ui:Label text="• Treasury: $2,500M (Overflowing)" style="color: var(--success-green); margin-bottom: 3px;" />
+                    <ui:Label text="• Starting Diplomacy: 25% (Isolated)" style="color: #F87171; margin-bottom: 3px;" />
+                    <ui:Label text="• Infrastructure: 25% (Neglected)" style="color: #F87171; margin-bottom: 3px;" />
+                    <ui:Label text="• Public Approval: 58% (High)" style="color: var(--success-green); margin-bottom: 3px;" />
+                </ui:VisualElement>
+                <ui:Label text="SELECT KAELEN" class="btn-primary" style="-unity-text-align: middle-center; margin: 0; padding: 10px;" />
+            </ui:Button>
+        </ui:VisualElement>
+
+        <!-- Footer -->
+        <ui:VisualElement style="align-items: center; border-top-width: 1px; border-top-color: #1F2937; padding-top: 15px;">
+            <ui:Label text="Prototype v1.0.0 | Cloud-based Multiplayer Architecture Ready" style="color: var(--text-muted); font-size: 11px;" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

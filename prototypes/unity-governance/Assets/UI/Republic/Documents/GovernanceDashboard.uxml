@@ -1,0 +1,281 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/Republic/Styles/RepublicStyles.uss?fileID=7433441132597879392&amp;guid=15f03d78944a8a0459a43460441c8466&amp;type=3#RepublicStyles" />
+    <ui:VisualElement class="republic-window" style="flex-direction: column;">
+        <!-- Top Navigation Bar & 4 Pillars -->
+        <ui:VisualElement class="title-header" style="padding: 10px 15px; height: 75px;">
+            <ui:VisualElement style="flex-direction: row; align-items: center;">
+                <ui:Label text="REPUBLIC" style="-unity-font-style: bold; font-size: 22px; color: var(--accent-gold); margin-right: 15px;" />
+                <ui:VisualElement style="flex-direction: row; align-items: center; background-color: rgba(255,255,255,0.05); padding: 5px 10px; border-radius: 4px;">
+                    <ui:VisualElement name="icon-cloud" style="width: 8px; height: 8px; background-color: var(--success-green); border-radius: 4px; margin-right: 6px;" />
+                    <ui:Label name="lbl-cloud-sync" text="Cloud Saved" style="font-size: 11px; color: var(--text-muted);" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Pillar Meters -->
+            <ui:VisualElement style="flex-direction: row; flex-grow: 1; justify-content: center; max-width: 60%; padding-left: 20px; padding-right: 20px;">
+                <!-- Pillar 1: Approval -->
+                <ui:VisualElement style="width: 22%; margin-right: 10px;">
+                    <ui:Label text="Approval" style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;" />
+                    <ui:VisualElement class="progress-bar-container" style="height: 16px;">
+                        <ui:VisualElement name="bar-gov-approval" class="progress-bar-fill" style="width: 50%; background-color: #10B981;" />
+                        <ui:Label name="lbl-gov-approval" text="50%" class="progress-bar-label" style="font-size: 10px;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <!-- Pillar 2: Economy -->
+                <ui:VisualElement style="width: 22%; margin-right: 10px;">
+                    <ui:Label text="Economy" style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;" />
+                    <ui:VisualElement class="progress-bar-container" style="height: 16px;">
+                        <ui:VisualElement name="bar-gov-economy" class="progress-bar-fill" style="width: 50%; background-color: #3B82F6;" />
+                        <ui:Label name="lbl-gov-economy" text="50%" class="progress-bar-label" style="font-size: 10px;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <!-- Pillar 3: Stability -->
+                <ui:VisualElement style="width: 22%; margin-right: 10px;">
+                    <ui:Label text="Stability" style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;" />
+                    <ui:VisualElement class="progress-bar-container" style="height: 16px;">
+                        <ui:VisualElement name="bar-gov-stability" class="progress-bar-fill" style="width: 50%; background-color: #EF4444;" />
+                        <ui:Label name="lbl-gov-stability" text="50%" class="progress-bar-label" style="font-size: 10px;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <!-- Pillar 4: Diplomacy -->
+                <ui:VisualElement style="width: 22%;">
+                    <ui:Label text="Diplomacy" style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;" />
+                    <ui:VisualElement class="progress-bar-container" style="height: 16px;">
+                        <ui:VisualElement name="bar-gov-diplomacy" class="progress-bar-fill" style="width: 50%; background-color: #8B5CF6;" />
+                        <ui:Label name="lbl-gov-diplomacy" text="50%" class="progress-bar-label" style="font-size: 10px;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Term & Time Status -->
+            <ui:VisualElement style="align-items: flex-end;">
+                <ui:Label name="lbl-gov-term" text="Year 1, Month 1 (Turn 1/48)" style="-unity-font-style: bold; font-size: 13px;" />
+                <ui:Label name="lbl-gov-treasury" text="Treasury: $1,000M" style="font-size: 12px; color: var(--success-green); -unity-font-style: bold;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Main Workspace -->
+        <ui:VisualElement style="flex-direction: row; flex-grow: 1;">
+            <!-- Left Navigation Sidebar -->
+            <ui:VisualElement style="width: 20%; background-color: #111827; border-right-width: 1px; border-right-color: #374151;">
+                <ui:Button name="tab-dashboard" class="sidebar-tab sidebar-tab-active" text="Main Dashboard" />
+                <ui:Button name="tab-legislature" class="sidebar-tab" text="Legislature &amp; Bills" />
+                <ui:Button name="tab-cabinet" class="sidebar-tab" text="Ministerial Cabinet" />
+                <ui:Button name="tab-budget" class="sidebar-tab" text="Budget &amp; Finance" />
+                <ui:Button name="tab-metrics" class="sidebar-tab" text="National Metrics" />
+
+                <!-- Bottom Turn Advancement -->
+                <ui:VisualElement style="flex-grow: 1; justify-content: flex-end; padding: 15px;">
+                    <ui:Button name="btn-end-turn" class="btn-accent" text="END MONTH" style="padding: 15px; margin: 0; -unity-font-style: bold;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Right Workspace Panel (Dynamic Swap container) -->
+            <ui:VisualElement name="workspace-content" style="width: 80%; padding: 15px;">
+
+                <!-- TAB 0: DASHBOARD VIEW (Default) -->
+                <ui:VisualElement name="panel-dashboard" style="display: flex; flex-grow: 1;">
+                    <ui:Label text="NATION OVERVIEW" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 15px;" />
+                    <ui:VisualElement style="flex-direction: row; justify-content: space-between; flex-grow: 1;">
+                        <!-- News Feed & Reports -->
+                        <ui:VisualElement class="panel-container" style="width: 58%; margin: 0; justify-content: space-between;">
+                            <ui:VisualElement>
+                                <ui:Label text="NATIONAL BROADCAST &amp; DEBATES" style="-unity-font-style: bold; font-size: 14px; color: var(--accent-blue); border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 10px;" />
+                                <ui:ScrollView name="scroll-dashboard-feed" style="height: 250px;">
+                                    <ui:Label text="[SYSTEM] Welcome to office, President! Balance your 4 pillars and pass critical legislation." style="color: var(--text-muted); margin-bottom: 8px; white-space: normal;" />
+                                </ui:ScrollView>
+                            </ui:VisualElement>
+                            <ui:Label name="lbl-salary-warning" text="SALARY STATUS: Public services fully funded." style="color: var(--success-green); -unity-font-style: bold; font-size: 12px; background-color: rgba(16, 185, 129, 0.1); padding: 8px; border-radius: 4px;" />
+                        </ui:VisualElement>
+
+                        <!-- Cloud Save State / Actions panel -->
+                        <ui:VisualElement class="panel-container" style="width: 38%; margin: 0; justify-content: space-between;">
+                            <ui:VisualElement>
+                                <ui:Label text="GOVERNMENT PROFILE" style="-unity-font-style: bold; font-size: 14px; color: var(--accent-blue); border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 12px;" />
+                                <ui:Label name="lbl-profile-country" text="Country: Oromia" style="margin-bottom: 8px; -unity-font-style: bold;" />
+                                <ui:Label name="lbl-profile-scandals" text="Secret Agreements: 0 active" style="margin-bottom: 8px; color: var(--text-muted);" />
+                                <ui:Label name="lbl-profile-obligations" text="Lobby Contracts: 0 active" style="margin-bottom: 8px; color: var(--text-muted);" />
+                            </ui:VisualElement>
+
+                            <!-- Save state JSON export panel -->
+                            <ui:VisualElement style="background-color: #1F2937; padding: 10px; border-radius: 6px;">
+                                <ui:Label text="Cloud Database Actions" style="font-size: 11px; color: var(--accent-gold); -unity-font-style: bold; margin-bottom: 5px;" />
+                                <ui:Button name="btn-cloud-save" class="btn-primary" text="Force Manual Sync" style="font-size: 11px; padding: 5px; margin-bottom: 5px;" />
+                                <ui:Button name="btn-copy-json" class="btn-primary" text="Print State JSON" style="font-size: 11px; padding: 5px; background-color: #4B5563;" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- TAB 1: LEGISLATURE & BILLS -->
+                <ui:VisualElement name="panel-legislature" style="display: none; flex-grow: 1;">
+                    <ui:Label text="BICAMERAL LEGISLATURE" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 10px;" />
+                    <ui:VisualElement style="flex-direction: row; justify-content: space-between; height: 110px; margin-bottom: 10px;">
+                        <!-- Chamber Seats -->
+                        <ui:VisualElement class="panel-container" style="width: 48%; margin: 0; padding: 10px; flex-direction: row; justify-content: space-around; align-items: center;">
+                            <ui:VisualElement style="align-items: center;">
+                                <ui:Label text="SENATE SEATS" style="font-size: 11px; color: var(--text-muted);" />
+                                <ui:Label name="lbl-senate-seats" text="45 / 100" style="font-size: 26px; -unity-font-style: bold; color: var(--accent-blue);" />
+                            </ui:VisualElement>
+                            <ui:VisualElement style="align-items: center;">
+                                <ui:Label text="HOUSE SEATS" style="font-size: 11px; color: var(--text-muted);" />
+                                <ui:Label name="lbl-house-seats" text="180 / 435" style="font-size: 26px; -unity-font-style: bold; color: var(--accent-blue);" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Party Loyalty -->
+                        <ui:VisualElement class="panel-container" style="width: 48%; margin: 0; padding: 12px; justify-content: center;">
+                            <ui:Label text="Party Legislators Loyalty" style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px;" />
+                            <ui:VisualElement class="progress-bar-container">
+                                <ui:VisualElement name="bar-legislator-loyalty" class="progress-bar-fill" style="width: 70%; background-color: var(--accent-gold);" />
+                                <ui:Label name="lbl-legislator-loyalty" text="70%" class="progress-bar-label" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- Active Bill Proposals Scroll -->
+                    <ui:Label text="PROPOSE LEGISLATIVE BILLS" style="-unity-font-style: bold; font-size: 14px; color: var(--accent-blue); margin-bottom: 8px;" />
+                    <ui:ScrollView name="scroll-bills-list" style="flex-grow: 1; height: 180px;">
+                        <!-- Dynamically filled with Bill templates -->
+                    </ui:ScrollView>
+                </ui:VisualElement>
+
+                <!-- TAB 2: MINISTERIAL CABINET -->
+                <ui:VisualElement name="panel-cabinet" style="display: none; flex-grow: 1;">
+                    <ui:Label text="MINISTERIAL CABINET APPOINTMENTS" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 12px;" />
+                    <ui:VisualElement style="flex-direction: row; justify-content: space-between; flex-grow: 1;">
+
+                        <!-- Left: Active Portfolio List -->
+                        <ui:VisualElement style="width: 50%;">
+                            <ui:Label text="Cabinet Portfolios" style="-unity-font-style: bold; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;" />
+                            <ui:ScrollView name="scroll-cabinet-portfolios" style="height: 300px;">
+                                <!-- Standard portfolios go here -->
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                        <!-- Right: Available Candidates List -->
+                        <ui:VisualElement class="panel-container" style="width: 48%; margin: 0; padding: 12px;">
+                            <ui:Label text="Appointable Political Candidates" style="-unity-font-style: bold; font-size: 14px; color: var(--accent-blue); border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 10px;" />
+                            <ui:ScrollView name="scroll-cabinet-candidates" style="height: 250px;">
+                                <!-- Dynamically populated candidates -->
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- TAB 3: BUDGET & FINANCE -->
+                <ui:VisualElement name="panel-budget" style="display: none; flex-grow: 1;">
+                    <ui:Label text="FISCAL REGULATION &amp; BUDGET" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 15px;" />
+                    <ui:VisualElement style="flex-direction: row; justify-content: space-between; flex-grow: 1;">
+
+                        <!-- Left Sliders -->
+                        <ui:VisualElement class="panel-container" style="width: 52%; margin: 0; padding: 15px; justify-content: space-around;">
+                            <ui:VisualElement style="margin-bottom: 15px;">
+                                <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 5px;">
+                                    <ui:Label text="National Tax Rate" style="-unity-font-style: bold; font-size: 13px;" />
+                                    <ui:Label name="lbl-tax-rate" text="20%" style="color: var(--accent-blue); -unity-font-style: bold;" />
+                                </ui:VisualElement>
+                                <ui:Slider name="slider-tax" low-value="5" high-value="50" value="20" />
+                                <ui:Label text="Affects public satisfaction (Approval) and corporate growth (GDP/Economy)." style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement>
+                                <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 5px;">
+                                    <ui:Label text="Public Spending Budget" style="-unity-font-style: bold; font-size: 13px;" />
+                                    <ui:Label name="lbl-spending-rate" text="20%" style="color: var(--accent-blue); -unity-font-style: bold;" />
+                                </ui:VisualElement>
+                                <ui:Slider name="slider-spending" low-value="5" high-value="50" value="20" />
+                                <ui:Label text="Funds ministries, education, stability. High rates drain Treasury." style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Right Summary -->
+                        <ui:VisualElement class="panel-container" style="width: 44%; margin: 0; padding: 15px; justify-content: space-between;">
+                            <ui:VisualElement>
+                                <ui:Label text="TREASURY SHEET (MONTHLY)" style="-unity-font-style: bold; font-size: 13px; color: var(--accent-blue); border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 10px;" />
+                                <ui:Label name="lbl-monthly-revenue" text="• Est. Tax Revenue: $180M" style="margin-bottom: 6px; color: var(--text-light);" />
+                                <ui:Label name="lbl-monthly-cost" text="• Est. Public Spending: $200M" style="margin-bottom: 6px; color: var(--text-light);" />
+                                <ui:Label name="lbl-monthly-net" text="• Surplus / Deficit: -$20M" style="margin-bottom: 15px; -unity-font-style: bold; color: var(--danger-red);" />
+
+                                <ui:Label name="lbl-loan-balance" text="• Outstanding Loans: $0" style="margin-bottom: 4px; color: var(--text-muted);" />
+                                <ui:Label name="lbl-loan-capacity" text="• Max Credit Limit: $1,500M" style="margin-bottom: 4px; color: var(--text-muted);" />
+                            </ui:VisualElement>
+
+                            <ui:Button name="btn-draw-loan" class="btn-primary" text="Draw $100M Emergency Loan" style="padding: 10px;" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- TAB 4: NATIONAL METRICS -->
+                <ui:VisualElement name="panel-metrics" style="display: none; flex-grow: 1;">
+                    <ui:Label text="DETAILED NATION METRICS" style="-unity-font-style: bold; font-size: 18px; color: var(--accent-gold); margin-bottom: 15px;" />
+                    <ui:VisualElement style="flex-direction: row; flex-wrap: wrap; justify-content: space-between; flex-grow: 1;">
+
+                        <!-- Metric 1: GDP -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; margin-bottom: 12px; justify-content: center; align-items: center;">
+                            <ui:Label text="NATIONAL GDP" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-gdp" text="$140.0 Billion" style="font-size: 18px; -unity-font-style: bold; color: var(--text-light); margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                        <!-- Metric 2: HDI -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; margin-bottom: 12px; justify-content: center; align-items: center;">
+                            <ui:Label text="HUMAN DEVELOPMENT (HDI)" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-hdi" text="0.65" style="font-size: 18px; -unity-font-style: bold; color: var(--text-light); margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                        <!-- Metric 3: Employment -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; margin-bottom: 12px; justify-content: center; align-items: center;">
+                            <ui:Label text="EMPLOYMENT RATE" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-employment" text="68%" style="font-size: 18px; -unity-font-style: bold; color: var(--text-light); margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                        <!-- Metric 4: Insecurity -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; justify-content: center; align-items: center;">
+                            <ui:Label text="CIVIL INSECURITY" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-insecurity" text="55%" style="font-size: 18px; -unity-font-style: bold; color: #EF4444; margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                        <!-- Metric 5: Infrastructure -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; justify-content: center; align-items: center;">
+                            <ui:Label text="INFRASTRUCTURE QUALITY" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-infrastructure" text="45%" style="font-size: 18px; -unity-font-style: bold; color: var(--text-light); margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                        <!-- Metric 6: Education -->
+                        <ui:VisualElement class="panel-container" style="width: 31%; height: 110px; margin: 0; justify-content: center; align-items: center;">
+                            <ui:Label text="EDUCATION INDEX" style="font-size: 11px; color: var(--text-muted);" />
+                            <ui:Label name="val-metric-education" text="48%" style="font-size: 18px; -unity-font-style: bold; color: var(--text-light); margin-top: 5px;" />
+                        </ui:VisualElement>
+
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- CRISIS DIALOG EVENT OVERLAY (Full Screen Modal, hidden by default) -->
+        <ui:VisualElement name="crisis-overlay" class="modal-overlay" style="display: none;">
+            <ui:VisualElement class="modal-content">
+                <ui:Label name="lbl-crisis-title" text="CRISIS DIALOG TRIGGERED" style="-unity-font-style: bold; font-size: 18px; color: var(--danger-red); border-bottom-width: 1px; border-bottom-color: #374151; padding-bottom: 5px; margin-bottom: 15px;" />
+                <ui:Label name="lbl-crisis-desc" text="Something went wrong. An executive order or salary crisis has locked governance until a response is chosen." style="white-space: normal; font-size: 13px; color: var(--text-light); line-height: 18px; margin-bottom: 20px;" />
+
+                <!-- Action Choice Slots -->
+                <ui:VisualElement style="flex-direction: column;">
+                    <ui:Button name="btn-crisis-choice1" class="btn-primary" style="margin-bottom: 8px; padding: 12px;" text="Option 1: Concede with Patronage" />
+                    <ui:Button name="btn-crisis-choice2" class="btn-danger" style="margin-bottom: 8px; padding: 12px;" text="Option 2: Unleash Party Purge" />
+                    <ui:Button name="btn-crisis-choice3" class="btn-primary" style="padding: 12px; background-color: #4B5563; display: none;" text="Option 3: Let them go" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- TERM END / GAME OVER OVERLAY (Full Screen Modal, hidden by default) -->
+        <ui:VisualElement name="gameover-overlay" class="modal-overlay" style="display: none;">
+            <ui:VisualElement class="modal-content" style="align-items: center; border-color: var(--accent-blue); padding: 40px;">
+                <ui:Label text="ADMINISTRATION TERM REPORT" style="-unity-font-style: bold; font-size: 24px; color: var(--accent-gold); margin-bottom: 20px;" />
+                <ui:Label name="lbl-gameover-msg" text="Your 4-year presidency has successfully completed! Balance sheet incoming..." style="color: var(--text-light); font-size: 14px; margin-bottom: 30px; -unity-text-align: middle-center; white-space: normal; line-height: 20px;" />
+                <ui:Button name="btn-gameover-restart" class="btn-accent" text="RE-ENTER CAMPAIGN OFFICE" style="padding: 12px 30px; -unity-font-style: bold;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
