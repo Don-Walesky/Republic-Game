@@ -1,6 +1,8 @@
 @tool
 extends Control
 
+const Curves := preload("res://RepublicCurves.gd")
+
 ## Procedural placeholder renderer for the National Capital city scenery viewed through the executive window.
 ## Can be seamlessly replaced by a custom Texture2D sprite or 3D viewport in future art milestones.
 ## Dynamically reacts to live Republic state metrics:
@@ -241,7 +243,7 @@ func _draw() -> void:
 		Vector2(w, h * 0.44),
 		Vector2(w, h * 0.75)
 	])
-	draw_colored_polygon(distant_poly, distant_buildings_color * b_mod)
+	draw_colored_polygon(Curves.soften(distant_poly, 3.0), distant_buildings_color * b_mod)
 
 	# 2b. Wealth-Tier Specific Skyline Architecture
 	if wealth_level > 1.25:
@@ -249,11 +251,11 @@ func _draw() -> void:
 		var high_spire_x1 := w * 0.18
 		var high_spire_x2 := w * 0.88
 		# Financial Center Pinnacle Tower 1
-		draw_rect(Rect2(high_spire_x1 - 10, h * 0.18, 20, h * 0.30), distant_buildings_color * 1.3 * b_mod)
+		_soft_rect(Rect2(high_spire_x1 - 10, h * 0.18, 20, h * 0.30), distant_buildings_color * 1.3 * b_mod)
 		draw_line(Vector2(high_spire_x1, h * 0.18), Vector2(high_spire_x1, h * 0.10), Color(0.9, 0.75, 0.3, 0.9), 2.0)
 		draw_circle(Vector2(high_spire_x1, h * 0.10), 3.0, Color(1.0, 0.3, 0.2, 0.95))
 		# International Trade Tower 2
-		draw_rect(Rect2(high_spire_x2 - 12, h * 0.20, 24, h * 0.28), distant_buildings_color * 1.25 * b_mod)
+		_soft_rect(Rect2(high_spire_x2 - 12, h * 0.20, 24, h * 0.28), distant_buildings_color * 1.25 * b_mod)
 		draw_line(Vector2(high_spire_x2, h * 0.20), Vector2(high_spire_x2, h * 0.12), Color(0.9, 0.75, 0.3, 0.9), 2.0)
 		draw_circle(Vector2(high_spire_x2, h * 0.12), 3.0, Color(1.0, 0.3, 0.2, 0.95))
 		# Skybridge connecting towers
@@ -261,13 +263,13 @@ func _draw() -> void:
 	elif wealth_level < 0.8:
 		# Developing / Industrial: Industrial stacks & simpler municipal profile
 		var stack_x := w * 0.11
-		draw_rect(Rect2(stack_x - 4, h * 0.40, 8, h * 0.15), distant_buildings_color * 0.9 * b_mod)
+		_soft_rect(Rect2(stack_x - 4, h * 0.40, 8, h * 0.15), distant_buildings_color * 0.9 * b_mod)
 		draw_circle(Vector2(stack_x, h * 0.36), 6.0, Color(0.3, 0.3, 0.35, 0.18))
 	else:
 		# Canonical Baseline (Upon winning first election with standard sovereign wealth):
 		# Balanced capital skyline: Prominent municipal towers, construction cranes, classical dome
 		var civic_tower_x := w * 0.84
-		draw_rect(Rect2(civic_tower_x - 8, h * 0.26, 16, h * 0.22), distant_buildings_color * 1.15 * b_mod)
+		_soft_rect(Rect2(civic_tower_x - 8, h * 0.26, 16, h * 0.22), distant_buildings_color * 1.15 * b_mod)
 		draw_line(Vector2(civic_tower_x, h * 0.26), Vector2(civic_tower_x, h * 0.20), dome_accent_color, 1.5)
 
 	# 3. National Capitol Dome & Midground Landmarks
@@ -276,7 +278,7 @@ func _draw() -> void:
 	var dome_radius := w * 0.08
 	draw_circle(Vector2(dome_center_x, dome_base_y), dome_radius, mid_buildings_color * b_mod)
 	# Dome Cupola / Golden Spire
-	draw_rect(Rect2(dome_center_x - 3, dome_base_y - dome_radius - 12, 6, 14), dome_accent_color * b_mod)
+	_soft_rect(Rect2(dome_center_x - 3, dome_base_y - dome_radius - 12, 6, 14), dome_accent_color * b_mod)
 	draw_line(Vector2(dome_center_x, dome_base_y - dome_radius - 12), Vector2(dome_center_x, dome_base_y - dome_radius - 22), dome_accent_color * b_mod, 2.0)
 
 	# Midground skyline blocks
@@ -298,7 +300,7 @@ func _draw() -> void:
 		Vector2(w, h * 0.52),
 		Vector2(w, h * 0.82)
 	])
-	draw_colored_polygon(mid_poly, mid_buildings_color * b_mod)
+	draw_colored_polygon(Curves.soften(mid_poly, 3.0), mid_buildings_color * b_mod)
 
 	# 4. Construction Elements (Temporary cranes & scaffolding during active national projects)
 	if show_construction:
@@ -320,13 +322,13 @@ func _draw() -> void:
 		# Horizontal Jib arm
 		draw_line(Vector2(jib_left_x, jib_y), Vector2(jib_right_x, jib_y), construction_crane_color, 2.0)
 		# Counter-weight at tail
-		draw_rect(Rect2(jib_left_x - 2, jib_y - 3, 6, 6), Color(0.35, 0.35, 0.38, 1.0))
+		_soft_rect(Rect2(jib_left_x - 2, jib_y - 3, 6, 6), Color(0.35, 0.35, 0.38, 1.0))
 		# Apex tie cables
 		draw_line(Vector2(crane_base_x, crane_top_y), Vector2(jib_right_x - 4, jib_y), construction_crane_color * 0.8, 1.0)
 		draw_line(Vector2(crane_base_x, crane_top_y), Vector2(jib_left_x + 4, jib_y), construction_crane_color * 0.8, 1.0)
 		# Hoist cable & hook
 		draw_line(Vector2(w * 0.78, jib_y), Vector2(w * 0.78, jib_y + 16), Color(0.7, 0.7, 0.7, 0.9), 1.0)
-		draw_rect(Rect2(w * 0.78 - 2, jib_y + 16, 4, 3), Color(0.9, 0.6, 0.1, 1.0))
+		_soft_rect(Rect2(w * 0.78 - 2, jib_y + 16, 4, 3), Color(0.9, 0.6, 0.1, 1.0))
 		# Warning hazard light on crane apex
 		draw_circle(Vector2(crane_base_x, crane_top_y), 2.5, Color(1.0, 0.45, 0.1, 0.95))
 
@@ -346,15 +348,15 @@ func _draw() -> void:
 		var mon_base_y := h * 0.54
 		var mon_top_y := h * 0.28
 		# Tiered landmark tower
-		draw_rect(Rect2(mon_x - 14, mon_base_y - 28, 28, 28), mid_buildings_color * 1.15 * b_mod)
-		draw_rect(Rect2(mon_x - 10, mon_base_y - 50, 20, 24), mid_buildings_color * 1.25 * b_mod)
-		draw_rect(Rect2(mon_x - 6, mon_base_y - 68, 12, 20), mid_buildings_color * 1.35 * b_mod)
+		_soft_rect(Rect2(mon_x - 14, mon_base_y - 28, 28, 28), mid_buildings_color * 1.15 * b_mod)
+		_soft_rect(Rect2(mon_x - 10, mon_base_y - 50, 20, 24), mid_buildings_color * 1.25 * b_mod)
+		_soft_rect(Rect2(mon_x - 6, mon_base_y - 68, 12, 20), mid_buildings_color * 1.35 * b_mod)
 		# Spire & Beacon Finial
 		draw_line(Vector2(mon_x, mon_base_y - 68), Vector2(mon_x, mon_top_y), landmark_accent_color, 2.0)
 		draw_circle(Vector2(mon_x, mon_top_y), 3.0, landmark_accent_color)
 		# Illuminated glass facade bands
-		draw_rect(Rect2(mon_x - 8, mon_base_y - 46, 16, 4), window_light_color * 0.9)
-		draw_rect(Rect2(mon_x - 5, mon_base_y - 64, 10, 4), window_light_color * 0.9)
+		_soft_rect(Rect2(mon_x - 8, mon_base_y - 46, 16, 4), window_light_color * 0.9)
+		_soft_rect(Rect2(mon_x - 5, mon_base_y - 64, 10, 4), window_light_color * 0.9)
 
 		# Celebration highlight halo on project completion
 		if is_highlighting_completion:
@@ -367,16 +369,16 @@ func _draw() -> void:
 	# 4c. Interactive Marker Cues
 	if hovered_marker == "active_project" and show_construction:
 		var a_rect := get_active_project_marker_rect()
-		draw_rect(a_rect, Color(0.9, 0.6, 0.1, 0.15))
-		draw_rect(a_rect, Color(1.0, 0.7, 0.2, 0.7), false, 1.5)
+		_soft_rect(a_rect, Color(0.9, 0.6, 0.1, 0.15))
+		_soft_rect(a_rect, Color(1.0, 0.7, 0.2, 0.7), false, 1.5)
 	elif hovered_marker == "completed_project" and show_completed_monument:
 		var c_rect := get_completed_project_marker_rect()
-		draw_rect(c_rect, Color(0.3, 0.7, 1.0, 0.15))
-		draw_rect(c_rect, Color(0.4, 0.8, 1.0, 0.7), false, 1.5)
+		_soft_rect(c_rect, Color(0.3, 0.7, 1.0, 0.15))
+		_soft_rect(c_rect, Color(0.4, 0.8, 1.0, 0.7), false, 1.5)
 	elif hovered_marker == "capitol_dome":
 		var d_rect := get_capitol_dome_rect()
-		draw_rect(d_rect, Color(1.0, 0.85, 0.3, 0.12))
-		draw_rect(d_rect, Color(1.0, 0.85, 0.3, 0.6), false, 1.5)
+		_soft_rect(d_rect, Color(1.0, 0.85, 0.3, 0.12))
+		_soft_rect(d_rect, Color(1.0, 0.85, 0.3, 0.6), false, 1.5)
 
 	# 5. Near Skyline & Government Quarter
 	var near_poly := PackedVector2Array([
@@ -397,7 +399,7 @@ func _draw() -> void:
 		Vector2(w, h * 0.64),
 		Vector2(w, h)
 	])
-	draw_colored_polygon(near_poly, near_buildings_color * b_mod)
+	draw_colored_polygon(Curves.soften(near_poly, 3.0), near_buildings_color * b_mod)
 
 	# 6. Illuminated Windows (Night/Evening capital city lights scaled by state stability)
 	var rng := RandomNumberGenerator.new()
@@ -411,7 +413,7 @@ func _draw() -> void:
 		for row in range(5):
 			var by: float = h * (0.62 + row * 0.055)
 			if by < h - 10 and rng.randf() > (0.60 - 0.35 * window_light_density):
-				draw_rect(Rect2(bx, by, 4, 6), cur_light_col)
+				_soft_rect(Rect2(bx, by, 4, 6), cur_light_col)
 
 	# 7. Street Level Civil Dynamics (Protest Crowds & Smoke Plumes during crises or low approval)
 	if show_protest:
@@ -423,21 +425,21 @@ func _draw() -> void:
 			var fig_y: float = h * (0.94 + p_rng.randf() * 0.04)
 			# Figure silhouette
 			draw_circle(Vector2(fig_x, fig_y - 4), 1.5, protest_silhouette_color)
-			draw_rect(Rect2(fig_x - 1, fig_y - 2, 2, 4), protest_silhouette_color)
+			_soft_rect(Rect2(fig_x - 1, fig_y - 2, 2, 4), protest_silhouette_color)
 			# Picket signs on some figures
 			if i % 3 == 0:
 				draw_line(Vector2(fig_x + 1, fig_y - 2), Vector2(fig_x + 1, fig_y - 8), protest_silhouette_color, 1.0)
-				draw_rect(Rect2(fig_x - 1.5, fig_y - 12, 5, 4), Color(0.9, 0.88, 0.82, 0.85))
+				_soft_rect(Rect2(fig_x - 1.5, fig_y - 12, 5, 4), Color(0.9, 0.88, 0.82, 0.85))
 
 		# Right cluster
 		for i in range(12):
 			var fig_x: float = w * (0.62 + p_rng.randf() * 0.14)
 			var fig_y: float = h * (0.94 + p_rng.randf() * 0.04)
 			draw_circle(Vector2(fig_x, fig_y - 4), 1.5, protest_silhouette_color)
-			draw_rect(Rect2(fig_x - 1, fig_y - 2, 2, 4), protest_silhouette_color)
+			_soft_rect(Rect2(fig_x - 1, fig_y - 2, 2, 4), protest_silhouette_color)
 			if i % 3 == 1:
 				draw_line(Vector2(fig_x + 1, fig_y - 2), Vector2(fig_x + 1, fig_y - 8), protest_silhouette_color, 1.0)
-				draw_rect(Rect2(fig_x - 1.5, fig_y - 12, 5, 4), Color(0.95, 0.9, 0.85, 0.85))
+				_soft_rect(Rect2(fig_x - 1.5, fig_y - 12, 5, 4), Color(0.95, 0.9, 0.85, 0.85))
 
 		# Faint smoke plumes rising from street disturbances
 		draw_circle(Vector2(w * 0.24, h * 0.91), 7.0, Color(0.35, 0.25, 0.20, 0.18))
@@ -448,3 +450,15 @@ func _draw() -> void:
 	# 8. Atmospheric & Pollution Tint Overlay
 	if pollution_tint.a > 0.0:
 		draw_rect(rect, pollution_tint)
+
+var _block := StyleBoxFlat.new()
+
+func _soft_rect(bounds: Rect2, tint: Color, filled := true, width := 1.0) -> void:
+	if not bounds.has_area():
+		return
+	_block.set_corner_radius_all(mini(4, int(minf(bounds.size.x, bounds.size.y) / 2.0)))
+	_block.bg_color = tint
+	_block.draw_center = filled
+	_block.border_color = tint
+	_block.set_border_width_all(0 if filled else roundi(width))
+	draw_style_box(_block, bounds)

@@ -269,7 +269,13 @@ var resend_cooldown_timer: float = 0.0
 @onready var lbl_campaign_feedback: Label = $PanelContainer/VBox/ScreenCampaignHq/LblCampaignFeedback
 @onready var btn_back_to_advisers: Button = $PanelContainer/VBox/ScreenCampaignHq/HBoxCampaignActions/BtnBackToAdvisers
 
+const Curves := preload("res://RepublicCurves.gd")
+
+func _enter_tree() -> void:
+	Curves.apply(self)
+
 func _ready() -> void:
+	$PanelContainer/VBox/Header.add_child(preload("res://DisplayModeButton.gd").new())
 	var campaign_screen := get_node_or_null("PanelContainer/VBox/ScreenCampaignHq") as Control
 	var campaign_art := get_node_or_null("CampaignOfficeArt") as TextureRect
 	if campaign_screen and campaign_art:

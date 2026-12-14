@@ -670,6 +670,7 @@ text = "🎲 Randomize Behaviour"
 
 [node name="ScrollLeadership" type="ScrollContainer" parent="PanelContainer/VBox/ScreenLeadership"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 size_flags_vertical = 3
 custom_minimum_size = Vector2(0, 340)
 
@@ -871,6 +872,7 @@ text = "🎲 Randomize Focus"
 
 [node name="ScrollPlans" type="ScrollContainer" parent="PanelContainer/VBox/ScreenDevelopmentPlans"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 size_flags_vertical = 3
 custom_minimum_size = Vector2(0, 340)
 
@@ -1275,6 +1277,7 @@ horizontal_alignment = 1
 [node name="ScrollAdvisers" type="ScrollContainer" parent="PanelContainer/VBox/ScreenAdvisers"]
 custom_minimum_size = Vector2(0, 360)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="AdvisersBox" type="VBoxContainer" parent="PanelContainer/VBox/ScreenAdvisers/ScrollAdvisers"]
 layout_mode = 2
@@ -1731,6 +1734,7 @@ text = "🎙️ Press Secretary (Media & PR)"
 [node name="ScrollDecisions" type="ScrollContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabDecisionsContainer"]
 custom_minimum_size = Vector2(0, 220)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="DecisionsBox" type="VBoxContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabDecisionsContainer/ScrollDecisions"]
 layout_mode = 2
@@ -1752,6 +1756,7 @@ autowrap_mode = 2
 [node name="ScrollGroups" type="ScrollContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabInterestGroupsContainer"]
 custom_minimum_size = Vector2(0, 250)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="GroupsBox" type="VBoxContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabInterestGroupsContainer/ScrollGroups"]
 layout_mode = 2
@@ -1836,6 +1841,7 @@ text = "LIVE CAMPAIGN MEDIA WIRE & SIMULATED PRESS"
 [node name="ScrollNews" type="ScrollContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabOpponentsNewsContainer/CardNewsWire/VBox"]
 custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="NewsBox" type="VBoxContainer" parent="PanelContainer/VBox/ScreenCampaignHq/TabOpponentsNewsContainer/CardNewsWire/VBox/ScrollNews"]
 layout_mode = 2

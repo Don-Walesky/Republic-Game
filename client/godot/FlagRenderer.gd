@@ -2,6 +2,8 @@
 class_name FlagRenderer
 extends Control
 
+const Curves := preload("res://RepublicCurves.gd")
+
 ## Procedural Flag Renderer for Republic Sovereign Nations.
 ## Provides vexillological patterns, statecraft color palettes, and presidential charges/emblems.
 ## Used in Onboarding (Flag Creator) and Executive Office (Standing Office Flag Standard).
@@ -69,6 +71,7 @@ const PALETTE: Array[Color] = [
 ]
 
 func _ready() -> void:
+	Curves.mask(self, Curves.ACTION)
 	queue_redraw()
 
 func set_flag_data(d: Dictionary) -> void:
@@ -175,8 +178,8 @@ func _draw() -> void:
 		"solid_emblem":
 			# Rich solid field with double decorative gold border
 			draw_rect(Rect2(0, 0, w, h), primary_color)
-			draw_rect(Rect2(3, 3, w - 6, h - 6), accent_color, false, 1.5)
-			draw_rect(Rect2(6, 6, w - 12, h - 12), accent_color * Color(1, 1, 1, 0.5), false, 1.0)
+			_draw_trim(3, accent_color, 2)
+			_draw_trim(6, accent_color * Color(1, 1, 1, 0.5), 1)
 
 	# 3. Emblem / Charge Layer
 	var emblem_center := Vector2(w * 0.5, h * 0.5)
@@ -218,14 +221,14 @@ func _draw_emblem(center: Vector2, radius: float, col: Color) -> void:
 				center + Vector2(-radius * 0.85, 0),
 				center + Vector2(-radius * 0.3, radius * 0.3)
 			])
-			draw_colored_polygon(left_wing, col)
+			draw_colored_polygon(Curves.soften(left_wing, 3.0), col)
 			var right_wing := PackedVector2Array([
 				center + Vector2(radius * 0.2, -radius * 0.1),
 				center + Vector2(radius * 0.95, -radius * 0.6),
 				center + Vector2(radius * 0.85, 0),
 				center + Vector2(radius * 0.3, radius * 0.3)
 			])
-			draw_colored_polygon(right_wing, col)
+			draw_colored_polygon(Curves.soften(right_wing, 3.0), col)
 			# Head & Crest
 			draw_circle(center + Vector2(0, -radius * 0.5), radius * 0.22, col)
 			# Beak
@@ -251,7 +254,7 @@ func _draw_emblem(center: Vector2, radius: float, col: Color) -> void:
 				center + Vector2(0, -th * 0.65),
 				center + Vector2(tw * 0.5, -th * 0.2)
 			])
-			draw_colored_polygon(pediment, col)
+			draw_colored_polygon(Curves.soften(pediment, 3.0), col)
 			# Columns
 			for c in range(4):
 				var cx: float = center.x - tw * 0.36 + c * (tw * 0.24)
@@ -270,7 +273,7 @@ func _draw_emblem(center: Vector2, radius: float, col: Color) -> void:
 				center + Vector2(0, sh * 0.7),
 				center + Vector2(-sw, sh * 0.2)
 			])
-			draw_colored_polygon(shield_pts, col)
+			draw_colored_polygon(Curves.soften(shield_pts, 3.0), col)
 			# Inner chevron
 			draw_line(center + Vector2(-sw * 0.6, -sh * 0.1), center + Vector2(0, sh * 0.3), Color(1, 1, 1, 0.7), 1.5)
 			draw_line(center + Vector2(sw * 0.6, -sh * 0.1), center + Vector2(0, sh * 0.3), Color(1, 1, 1, 0.7), 1.5)
@@ -298,4 +301,14 @@ func _draw_star(center: Vector2, radius: float, points: int, col: Color) -> void
 		var r: float = radius if i % 2 == 0 else inner_radius
 		var angle: float = i * PI / float(points) - (PI / 2.0)
 		pts.append(center + Vector2(cos(angle), sin(angle)) * r)
-	draw_colored_polygon(pts, col)
+	draw_colored_polygon(Curves.soften(pts, 3.0), col)
+
+func _draw_trim(inset: int, tint: Color, thickness: int) -> void:
+	var bounds := Rect2(Vector2.ZERO, size).grow(-inset)
+	if bounds.has_area():
+		var trim := StyleBoxFlat.new()
+		trim.draw_center = false
+		trim.border_color = tint
+		trim.set_border_width_all(thickness)
+		trim.set_corner_radius_all(Curves.ACTION - inset)
+		draw_style_box(trim, bounds)

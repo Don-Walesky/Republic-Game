@@ -54,7 +54,7 @@ var active_nav_section: Section = Section.OVERVIEW
 
 @onready var country_flag: Control = _get_node_safe("OfficeEnvironment/CountryFlag") as Control
 @onready var flag_pole: Control = _get_node_safe("OfficeEnvironment/CountryFlag/FlagPole") as Control
-@onready var flag_banner: PanelContainer = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner") as PanelContainer
+@onready var flag_banner: Control = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner") as Control
 @onready var flag_emblem_label: Label = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner/FlagEmblemLabel") as Label
 
 @onready var presidential_portrait: Control = _get_node_safe("OfficeEnvironment/PresidentialPortrait") as Control
@@ -1108,7 +1108,7 @@ func _init_controls() -> void:
 	if flag_pole == null:
 		flag_pole = _get_node_safe("OfficeEnvironment/CountryFlag/FlagPole") as Control
 	if flag_banner == null:
-		flag_banner = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner") as PanelContainer
+		flag_banner = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner") as Control
 	if flag_emblem_label == null:
 		flag_emblem_label = _get_node_safe("OfficeEnvironment/CountryFlag/FlagBanner/FlagEmblemLabel") as Label
 
@@ -2140,7 +2140,26 @@ func _init_controls() -> void:
 	if buy_buff1_button == null:
 		buy_buff1_button = _get_node_safe("InterfaceLayer/BuffsModal/BuffsVBox/BuffsScroll/BuffsListVBox/CardBuff1/Buff1HBox/BuyBuff1Button") as Button
 
+const Curves := preload("res://RepublicCurves.gd")
+
+func _enter_tree() -> void:
+	Curves.apply(self)
+
+func _layout_header() -> void:
+	var layer := $InterfaceLayer
+	var nav := layer.get_node("NavBarPanel") as Control
+	nav.position.y = layer.get_node("TopBar").size.y + 2
+	var below := nav.position.y + nav.size.y + 6
+	for dock in [layer.get_node("LeftDock"), layer.get_node("RightDock")]:
+		dock.offset_top = below
+	layer.get_node("SessionBriefingToast").position.y = below
+	layer.get_node("ProjectCompletionToast").position.y = below + 96
+
 func _ready() -> void:
+	$InterfaceLayer/TopBar.resized.connect(_layout_header)
+	$InterfaceLayer/NavBarPanel.resized.connect(_layout_header)
+	_layout_header.call_deferred()
+	$InterfaceLayer/TopBar/TopBarHBox.add_child(preload("res://DisplayModeButton.gd").new())
 	_install_office_scene_details()
 	_init_controls()
 	_connect_signals()
@@ -4116,7 +4135,7 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			c_style.bg_color = Color(0.08, 0.12, 0.18, 0.9)
 			c_style.border_color = Color(0.2, 0.45, 0.35, 0.7) if is_en else Color(0.25, 0.35, 0.5, 0.6)
 			c_style.set_border_width_all(1)
-			c_style.set_corner_radius_all(4)
+			c_style.set_corner_radius_all(Curves.CARD)
 			c_style.content_margin_left = 8
 			c_style.content_margin_right = 8
 			c_style.content_margin_top = 4
@@ -4285,7 +4304,7 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			p_style.bg_color = Color(0.08, 0.11, 0.16, 0.95)
 			p_style.border_color = Color(0.28, 0.42, 0.6, 0.8)
 			p_style.set_border_width_all(1)
-			p_style.set_corner_radius_all(4)
+			p_style.set_corner_radius_all(Curves.CARD)
 			p_style.content_margin_left = 8
 			p_style.content_margin_right = 8
 			p_style.content_margin_top = 6
@@ -4345,7 +4364,7 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			accept_btn.add_theme_font_size_override("font_size", 9)
 			var acc_style := StyleBoxFlat.new()
 			acc_style.bg_color = Color(0.12, 0.38, 0.22, 0.9)
-			acc_style.set_corner_radius_all(3)
+			acc_style.set_corner_radius_all(Curves.ACTION)
 			accept_btn.add_theme_stylebox_override("normal", acc_style)
 			accept_btn.pressed.connect(func(): _on_accept_global_business_pressed(b_id))
 			btn_row.add_child(accept_btn)
@@ -4356,7 +4375,7 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			decline_btn.add_theme_font_size_override("font_size", 9)
 			var dec_style := StyleBoxFlat.new()
 			dec_style.bg_color = Color(0.4, 0.14, 0.16, 0.9)
-			dec_style.set_corner_radius_all(3)
+			dec_style.set_corner_radius_all(Curves.ACTION)
 			decline_btn.add_theme_stylebox_override("normal", dec_style)
 			decline_btn.pressed.connect(func(): _on_decline_global_business_pressed(b_id))
 			btn_row.add_child(decline_btn)
@@ -4505,10 +4524,7 @@ func _create_email_item(email: Dictionary) -> Control:
 		box_style.bg_color = Color(0.08, 0.11, 0.16, 0.85)
 		box_style.border_color = Color(0.20, 0.28, 0.38, 0.6)
 		box_style.set_border_width_all(1)
-	box_style.corner_radius_top_left = 4
-	box_style.corner_radius_top_right = 4
-	box_style.corner_radius_bottom_left = 4
-	box_style.corner_radius_bottom_right = 4
+	box_style.set_corner_radius_all(Curves.CARD)
 	box_style.content_margin_left = 8
 	box_style.content_margin_right = 8
 	box_style.content_margin_top = 6
@@ -5071,10 +5087,7 @@ func set_flag_by_id(flag_id: String) -> void:
 	active_customization["selected_flag_id"] = flag_id
 
 	if flag_banner:
-		var s := flag_banner.get_theme_stylebox("panel")
-		var new_s := (s.duplicate() if s else StyleBoxFlat.new()) as StyleBoxFlat
-		new_s.bg_color = Color(f.get("banner_color", Color(0.12, 0.22, 0.38, 1.0)))
-		flag_banner.add_theme_stylebox_override("panel", new_s)
+		set_country_flag(Color(f.get("banner_color", Color(0.12, 0.22, 0.38, 1.0))))
 
 	if flag_emblem_label:
 		var c_name := str(latest_state.get("country_name", "REPUBLIC"))
@@ -5357,9 +5370,7 @@ func set_presidential_portrait(portrait_texture: Texture2D, president_name: Stri
 ## Updates the country flag colors and heraldry in the office
 func set_country_flag(banner_color: Color, emblem_text: String = "") -> void:
 	if flag_banner:
-		var style := flag_banner.get_theme_stylebox("panel") as StyleBoxFlat
-		if style:
-			style.bg_color = banner_color
+		flag_banner.set("primary_color", banner_color)
 	if flag_emblem_label and not emblem_text.is_empty():
 		flag_emblem_label.text = emblem_text
 
@@ -7065,10 +7076,7 @@ func _create_card_style() -> StyleBoxFlat:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(0.25, 0.35, 0.5, 0.7)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_right = 6
-	style.corner_radius_bottom_left = 6
+	style.set_corner_radius_all(Curves.CARD)
 	style.content_margin_left = 12.0
 	style.content_margin_top = 8.0
 	style.content_margin_right = 12.0
@@ -7222,6 +7230,7 @@ func _create_flag_card(f: Dictionary, selected_id: String) -> PanelContainer:
 	var swatch := ColorRect.new()
 	swatch.custom_minimum_size = Vector2(36, 24)
 	swatch.color = f.get("banner_color", Color.WHITE)
+	Curves.mask(swatch, Curves.DETAIL)
 	hbox.add_child(swatch)
 
 	var info_vbox := VBoxContainer.new()

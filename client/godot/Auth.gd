@@ -28,7 +28,13 @@ var active_save_path: String = "res://session.sav"
 
 var detected_session: Dictionary = {}
 
+const Curves := preload("res://RepublicCurves.gd")
+
+func _enter_tree() -> void:
+	Curves.apply(self)
+
 func _ready() -> void:
+	$MainPanel/VBox/Header.add_child(preload("res://DisplayModeButton.gd").new())
 	_init_controls()
 	_connect_signals()
 	_refresh_detected_session()

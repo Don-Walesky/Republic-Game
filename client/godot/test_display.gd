@@ -1,0 +1,66 @@
+extends SceneTree
+
+var failures := {}
+func _init() -> void:
+	call_deferred("_check")
+
+func inspect(page: Control) -> void:
+	await process_frame
+	await process_frame
+	await process_frame
+	for item in page.find_children("*", "Control", true, false):
+		if not item.is_visible_in_tree() or item.get_viewport() != root:
+			continue
+		var bounds: Rect2 = item.get_global_rect()
+		if item is ScrollContainer and item.get_h_scroll_bar().visible:
+			failures[item.name] = "scroll " + str(item.get_h_scroll_bar().max_value) + " in " + str(item.size.x)
+		if item is Button or item is Label or item is LineEdit or item is PanelContainer:
+			var parent: Node = item.get_parent()
+			while parent and not parent is ScrollContainer:
+				parent = parent.get_parent()
+			var frame := Rect2(Vector2.ZERO, Vector2(1920,1080))
+			if parent:
+				frame = parent.get_global_rect()
+			if bounds.end.x > frame.end.x + 2 or bounds.position.x < frame.position.x - 2 or (not parent and (bounds.end.y > 1082 or bounds.position.y < -2)):
+				failures[item.name] = str(bounds) + " in " + str(frame)
+
+func _check() -> void:
+	for resolution in [Vector2i(800, 600), Vector2i(1280, 720), Vector2i(1366, 768),
+			Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(900, 1200)]:
+		root.size = resolution
+		await process_frame
+		print("Testing ", root.size, " canvas ", root.get_visible_rect().size)
+		if not root.get_visible_rect().size.is_equal_approx(Vector2(1920, 1080)):
+			failures[str(resolution)] = "Unexpected canvas"
+		await check_screens()
+	for key in failures:
+		print(key, " ", failures[key])
+	print("Offscreen: ", failures.size())
+	quit(0 if failures.is_empty() else 1)
+
+func check_screens() -> void:
+	for screen in ["Auth", "Onboarding", "ExecutiveOffice", "PresidentialDesk"]:
+		var page := (load("res://" + screen + ".tscn") as PackedScene).instantiate() as Control
+		root.add_child(page)
+		await inspect(page)
+		if screen == "ExecutiveOffice":
+			var layer := page.get_node("InterfaceLayer")
+			var nav: Rect2 = layer.get_node("NavBarPanel").get_global_rect()
+			for key in ["TopBar", "LeftDock", "RightDock"]:
+				if nav.intersects(layer.get_node(key).get_global_rect()):
+					failures[key] = "Navigation overlap"
+			for section in ["briefing","media_desk","hotline","dossier","customisation","chat_popup","command_centre","development","policy","economy","security","messages","buffs"]:
+				page.close_all_modals()
+				page.call("open_" + section + "_modal")
+				await inspect(page)
+		if screen == "Onboarding":
+			var screens := page.find_children("Screen*", "VBoxContainer", true, false)
+			for current in screens:
+				for other in screens:
+					other.visible = other == current
+				await inspect(page)
+		if screen == "PresidentialDesk":
+			for section in 6:
+				page.switch_to_section(section)
+				await inspect(page)
+		page.free()

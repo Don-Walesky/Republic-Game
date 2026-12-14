@@ -215,7 +215,13 @@ var _is_recognized: bool = false
 var _active_trade_proposal: Dictionary = {}
 
 
+const Curves := preload("res://RepublicCurves.gd")
+
+func _enter_tree() -> void:
+	Curves.apply(self)
+
 func _ready() -> void:
+	$VBoxContainer/ExecutiveHeaderPanel/HeaderVBox/TitleRow.add_child(preload("res://DisplayModeButton.gd").new())
 	if _local_client_id.is_empty():
 		_local_client_id = "client_" + str(Time.get_ticks_msec())
 	for arg in OS.get_cmdline_args():
