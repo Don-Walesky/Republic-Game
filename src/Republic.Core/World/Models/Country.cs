@@ -224,6 +224,8 @@ public sealed class Country
     /// </summary>
     public long PresidencyStartDay { get; set; } = 1;
 
+    public NationalHistory History { get; init; } = new();
+
     /// <summary>
     /// Gets or sets the simulation day on which the national currency management was unlocked/created.
     /// Used for timing the Second Wave of multinational corporate approaches (Day 30, 60, 90, 120, 150 post-currency).
@@ -1266,7 +1268,7 @@ public sealed class Country
         }
 
         // A second election at the same boundary does nothing.
-        if (LastElection != null && LastElection.Boundary == boundary)
+        if (LastElection != null && LastElection.Boundary.UtcTimestamp >= boundary.UtcTimestamp)
         {
             return LastElection;
         }
@@ -1295,6 +1297,13 @@ public sealed class Country
             newOpposition.Support);
 
         _elections.Add(election);
+        // Old saves know the ruling party but may lack a named incumbent.
+        if (History.Terms.Count == 0)
+            History.Terms.Add(new($"{ruling.Name} leader", ruling.Name, null, null));
+        var president = History.Terms.LastOrDefault(t => t.Party == winner.Name)?.President
+            ?? CampaignOffice?.AiOpponents?.OrderByDescending(o => o.Polling).FirstOrDefault()?.Name
+            ?? $"{winner.Name} leader";
+        History.Inaugurate(this, boundary, president, winner.Name, winner.Support);
         return election;
     }
 

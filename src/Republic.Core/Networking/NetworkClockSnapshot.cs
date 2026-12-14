@@ -14,6 +14,8 @@ public sealed record NetworkClockSnapshot
     [JsonPropertyName("tick")]
     public ulong Tick { get; init; }
 
+    public RepublicTime? SimulationTime { get; init; }
+
     /// <summary>
     /// Gets the simulation day number from launch (0 for Day 0, 1 for Day 1, etc.).
     /// </summary>
@@ -39,6 +41,7 @@ public sealed record NetworkClockSnapshot
         new()
         {
             Tick = tick,
+            SimulationTime = time,
             Day = time.DayNumber,
             TimeString = time.ToString(),
             IsPaused = isPaused

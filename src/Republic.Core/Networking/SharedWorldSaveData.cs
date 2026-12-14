@@ -56,6 +56,11 @@ public sealed class SharedWorldSaveData
     /// </summary>
     public List<TradeProposal> Trades { get; set; } = new();
 
+    public List<Republic.Core.World.Models.Country> Nations { get; set; } = new();
+    public List<WorldBulletin> Bulletins { get; set; } = new();
+
+    public List<FlexibleTradeTerms> FlexibleTrades { get; set; } = new();
+
     /// <summary>
     /// Gets or sets request identifiers processed by the host for deduplication.
     /// </summary>

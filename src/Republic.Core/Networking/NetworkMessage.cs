@@ -14,6 +14,9 @@ public sealed record NetworkMessage
     [JsonPropertyName("type")]
     public string Type { get; init; } = string.Empty;
 
+    [JsonPropertyName("bulletin")]
+    public WorldBulletin? Bulletin { get; init; }
+
     /// <summary>
     /// Gets the unique identifier of the sending peer or host.
     /// </summary>

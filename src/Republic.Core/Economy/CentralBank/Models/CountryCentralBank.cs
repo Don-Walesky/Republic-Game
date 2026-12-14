@@ -182,10 +182,10 @@ public sealed class CountryCentralBank
     public bool InjectReservesToTreasury(RepuTreasury treasury, double amount)
     {
         ArgumentNullException.ThrowIfNull(treasury);
-        if (!double.IsFinite(amount) || amount <= 0.0 || ForeignReserves < amount) return false;
+        if (!CanTransfer(ForeignReserves, treasury.Balance, amount, TotalInjections)) return false;
 
-        ForeignReserves -= amount;
         treasury.Deposit(amount);
+        ForeignReserves -= amount;
         TotalInjections += amount;
         return true;
     }
@@ -196,7 +196,7 @@ public sealed class CountryCentralBank
     public bool SterilizeTreasuryToReserves(RepuTreasury treasury, double amount)
     {
         ArgumentNullException.ThrowIfNull(treasury);
-        if (!double.IsFinite(amount) || amount <= 0.0 || treasury.Balance < amount) return false;
+        if (!CanTransfer(treasury.Balance, ForeignReserves, amount, TotalSterilizations)) return false;
 
         treasury.Withdraw(amount);
         ForeignReserves += amount;
@@ -204,4 +204,10 @@ public sealed class CountryCentralBank
         CheckForexUnlock();
         return true;
     }
+
+    // Reject overflow and transfers too small to register on either ledger.
+    private static bool CanTransfer(double source, double destination, double amount, double total) =>
+        double.IsFinite(source) && destination >= 0 && amount > 0 && amount <= source &&
+        source - amount < source && destination + amount > destination &&
+        double.IsFinite(destination + amount) && double.IsFinite(total + amount);
 }

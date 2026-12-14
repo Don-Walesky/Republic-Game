@@ -45,6 +45,19 @@ public sealed class RepublicNetworkClient : IDisposable
     /// </summary>
     public event Action<DiplomaticSnapshot>? OnDiplomacyReceived;
 
+    public event Action<Republic.Core.World.FlexibleTradeTerms>? OnFlexibleTradeReceived;
+    public event Action<WorldBulletin>? OnBulletinReceived;
+
+    public Task SendFlexibleTradeAsync(Republic.Core.World.FlexibleTradeTerms terms, string? action = null)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return SendMessageAsync(new NetworkMessage
+        {
+            Type = "flexible_trade", SenderId = ClientId, FlexibleTrade = terms, Action = action
+        });
+    }
+
     /// <summary>
     /// Event invoked whenever a diplomatic message is received.
     /// </summary>
@@ -340,6 +353,14 @@ public sealed class RepublicNetworkClient : IDisposable
                     {
                         _knownCountries[message.Country.Id] = message.Country;
                         OnCountryReceived?.Invoke(message.Country);
+                    }
+                    else if (message.Type == "flexible_trade" && message.FlexibleTrade != null)
+                    {
+                        OnFlexibleTradeReceived?.Invoke(message.FlexibleTrade);
+                    }
+                    else if (message.Type == "rgnn" && message.Bulletin != null)
+                    {
+                        OnBulletinReceived?.Invoke(message.Bulletin);
                     }
                     else if (message.Type == "diplomacy" && message.Diplomacy != null)
                     {

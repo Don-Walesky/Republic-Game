@@ -20,7 +20,7 @@ using Republic.Core.World;
 /// (clock, sovereign countries, treasuries, diplomacy, and trade).
 /// Validates player ownership, enforces deduplication, and persists state to a single file across restarts.
 /// </summary>
-public sealed class RepublicHost : IDisposable
+public sealed partial class RepublicHost : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -306,8 +306,16 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public void RegisterTreasury(string countryId, RepuTreasury treasury)
     {
+        lock (_saveLock) RegisterTreasuryLocked(countryId, treasury);
+    }
+
+    private void RegisterTreasuryLocked(string countryId, RepuTreasury treasury)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(countryId);
         ArgumentNullException.ThrowIfNull(treasury);
+        var nation = World.Countries.FirstOrDefault(c => c.Id == countryId);
+        if (nation != null && !ReferenceEquals(nation.Treasury, treasury))
+            throw new InvalidOperationException("A registered nation already owns its treasury.");
         _treasuries[countryId] = treasury;
     }
 
@@ -316,9 +324,15 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public void RegisterCountry(Republic.Core.World.Models.Country country)
     {
+        lock (_saveLock) RegisterCountryLocked(country);
+    }
+
+    private void RegisterCountryLocked(Republic.Core.World.Models.Country country)
+    {
         ArgumentNullException.ThrowIfNull(country);
         _treasuries[country.Id] = country.Treasury;
         _countryOwners.TryAdd(country.Id, "host");
+        World.Countries.RemoveAll(c => c.Id == country.Id);
         World.Countries.Add(country);
         SaveWorld();
     }
@@ -327,6 +341,11 @@ public sealed class RepublicHost : IDisposable
     /// Retrieves or initializes a sovereign treasury for the specified country identifier.
     /// </summary>
     public RepuTreasury GetOrCreateTreasury(string countryId, CountrySnapshot? snapshot = null)
+    {
+        lock (_saveLock) return GetOrCreateTreasuryLocked(countryId, snapshot);
+    }
+
+    private RepuTreasury GetOrCreateTreasuryLocked(string countryId, CountrySnapshot? snapshot = null)
     {
         if (_treasuries.TryGetValue(countryId, out var existing))
         {
@@ -477,6 +496,11 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool SubmitProjectDecision(string playerId, string countryId, string projectName, bool start, string? requestId = null)
     {
+        lock (_saveLock) return SubmitProjectDecisionLocked(playerId, countryId, projectName, start, requestId);
+    }
+
+    private bool SubmitProjectDecisionLocked(string playerId, string countryId, string projectName, bool start, string? requestId = null)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(countryId);
 
@@ -537,10 +561,15 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool SubmitTreasuryTransaction(string playerId, string countryId, string action, double amount, string? targetCountryId = null, string? requestId = null)
     {
+        lock (_saveLock) return SubmitTreasuryTransactionLocked(playerId, countryId, action, amount, targetCountryId, requestId);
+    }
+
+    private bool SubmitTreasuryTransactionLocked(string playerId, string countryId, string action, double amount, string? targetCountryId = null, string? requestId = null)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(countryId);
 
-        if (amount <= 0)
+        if (!double.IsFinite(amount) || amount <= 0)
         {
             return false;
         }
@@ -550,7 +579,7 @@ public sealed class RepublicHost : IDisposable
             return false;
         }
 
-        if (!string.IsNullOrEmpty(requestId) && !_processedRequests.TryAdd(requestId, true))
+        if (!string.IsNullOrEmpty(requestId) && _processedRequests.ContainsKey(requestId))
         {
             return true;
         }
@@ -569,11 +598,10 @@ public sealed class RepublicHost : IDisposable
         }
         else if (string.Equals(action, "transfer", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(targetCountryId))
-            {
-                return false;
-            }
+            if (string.IsNullOrWhiteSpace(targetCountryId) || countryId == targetCountryId ||
+                Embargoed(countryId, targetCountryId)) return false;
             var targetTreasury = GetOrCreateTreasury(targetCountryId);
+            if (!CanMove(treasury.Balance, targetTreasury.Balance, amount)) return false;
             if (!treasury.TryWithdraw(amount))
             {
                 return false;
@@ -601,6 +629,7 @@ public sealed class RepublicHost : IDisposable
             _ = BroadcastMessageAsync(new NetworkMessage { Type = "country", SenderId = "host", Country = updatedSource });
         }
 
+        if (!string.IsNullOrEmpty(requestId)) _processedRequests[requestId] = true;
         SaveWorld();
         return true;
     }
@@ -610,6 +639,11 @@ public sealed class RepublicHost : IDisposable
     /// Validates proposing country ownership and solvency.
     /// </summary>
     public bool SubmitTradeProposal(string playerId, TradeProposal trade)
+    {
+        lock (_saveLock) return SubmitTradeProposalLocked(playerId, trade);
+    }
+
+    private bool SubmitTradeProposalLocked(string playerId, TradeProposal trade)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentNullException.ThrowIfNull(trade);
@@ -654,6 +688,11 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool AcceptTrade(string playerId, string tradeId)
     {
+        lock (_saveLock) return AcceptTradeLocked(playerId, tradeId);
+    }
+
+    private bool AcceptTradeLocked(string playerId, string tradeId)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(tradeId);
 
@@ -678,7 +717,7 @@ public sealed class RepublicHost : IDisposable
             var fromTreasury = GetOrCreateTreasury(trade.From);
             var toTreasury = GetOrCreateTreasury(trade.To);
 
-            if (trade.Accept(fromTreasury, toTreasury))
+            if (!Embargoed(trade.From, trade.To) && trade.Accept(fromTreasury, toTreasury))
             {
                 if (_knownCountries.TryGetValue(trade.From, out var fromSnap))
                 {
@@ -710,6 +749,11 @@ public sealed class RepublicHost : IDisposable
     /// Rejects or cancels a pending trade proposal on the authoritative host.
     /// </summary>
     public bool RejectTrade(string playerId, string tradeId)
+    {
+        lock (_saveLock) return RejectTradeLocked(playerId, tradeId);
+    }
+
+    private bool RejectTradeLocked(string playerId, string tradeId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(tradeId);
@@ -745,6 +789,11 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool SubmitFlexibleTradeProposal(string playerId, FlexibleTradeTerms trade)
     {
+        lock (_saveLock) return SubmitFlexibleTradeProposalLocked(playerId, trade);
+    }
+
+    private bool SubmitFlexibleTradeProposalLocked(string playerId, FlexibleTradeTerms trade)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentNullException.ThrowIfNull(trade);
 
@@ -758,7 +807,10 @@ public sealed class RepublicHost : IDisposable
             return false;
         }
 
-        if (_flexibleTrades.ContainsKey(trade.Id))
+        if (!ValidSpotOffer(trade) || Embargoed(trade.ProposerCountryId, trade.TargetCountryId) ||
+            string.IsNullOrWhiteSpace(trade.Id) || string.IsNullOrWhiteSpace(trade.TargetCountryId) ||
+            trade.Status != FlexibleTradeStatus.Pending || trade.LastModifiedByCountryId != trade.ProposerCountryId ||
+            !double.IsFinite(trade.CurrencyPayment))
         {
             return false;
         }
@@ -773,7 +825,7 @@ public sealed class RepublicHost : IDisposable
             }
         }
 
-        _flexibleTrades[trade.Id] = trade;
+        if (!_flexibleTrades.TryAdd(trade.Id, trade)) return false;
         SaveWorld();
         OnFlexibleTradeUpdated?.Invoke(trade);
         _ = BroadcastMessageAsync(new NetworkMessage { Type = "flexible_trade", SenderId = "host", FlexibleTrade = trade });
@@ -785,6 +837,11 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool CounterFlexibleTradeProposal(string playerId, string proposalId, FlexibleTradeTerms counterTerms)
     {
+        lock (_saveLock) return CounterFlexibleTradeProposalLocked(playerId, proposalId, counterTerms);
+    }
+
+    private bool CounterFlexibleTradeProposalLocked(string playerId, string proposalId, FlexibleTradeTerms counterTerms)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(proposalId);
         ArgumentNullException.ThrowIfNull(counterTerms);
@@ -794,12 +851,22 @@ public sealed class RepublicHost : IDisposable
             return false;
         }
 
-        if (!IsOwner(playerId, counterTerms.LastModifiedByCountryId))
+        if (!ValidSpotOffer(counterTerms) || existing.Status is not (FlexibleTradeStatus.Pending or FlexibleTradeStatus.Countered) ||
+            counterTerms.Status != FlexibleTradeStatus.Countered || counterTerms.Id != proposalId ||
+            counterTerms.ProposerCountryId != existing.ProposerCountryId ||
+            counterTerms.TargetCountryId != existing.TargetCountryId ||
+            counterTerms.RevisionNumber != existing.RevisionNumber + 1 ||
+            !double.IsFinite(counterTerms.CurrencyPayment) ||
+            !existing.Involves(counterTerms.LastModifiedByCountryId) ||
+            !IsOwner(playerId, counterTerms.LastModifiedByCountryId))
         {
             return false;
         }
 
-        _flexibleTrades[proposalId] = counterTerms;
+        lock (existing)
+        {
+            if (!_flexibleTrades.TryUpdate(proposalId, counterTerms, existing)) return false;
+        }
         SaveWorld();
         OnFlexibleTradeUpdated?.Invoke(counterTerms);
         _ = BroadcastMessageAsync(new NetworkMessage { Type = "flexible_trade", SenderId = "host", FlexibleTrade = counterTerms });
@@ -810,7 +877,12 @@ public sealed class RepublicHost : IDisposable
     /// Validates and authoritatively executes an agreed flexible bilateral trade proposal.
     /// Debits and credits treasuries atomically with full rollback on any failure.
     /// </summary>
-    public bool AcceptFlexibleTrade(string playerId, string proposalId)
+    public bool AcceptFlexibleTrade(string playerId, string proposalId, int? revision = null)
+    {
+        lock (_saveLock) return AcceptFlexibleTradeLocked(playerId, proposalId, revision);
+    }
+
+    private bool AcceptFlexibleTradeLocked(string playerId, string proposalId, int? revision = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(proposalId);
@@ -819,6 +891,8 @@ public sealed class RepublicHost : IDisposable
         {
             return false;
         }
+
+        if (revision.HasValue && revision != trade.RevisionNumber) return false;
 
         // Must be authorized by recipient
         var expectedAcceptor = string.Equals(trade.LastModifiedByCountryId, trade.ProposerCountryId, StringComparison.OrdinalIgnoreCase)
@@ -832,7 +906,8 @@ public sealed class RepublicHost : IDisposable
 
         lock (trade)
         {
-            if (trade.Status is not (FlexibleTradeStatus.Pending or FlexibleTradeStatus.Countered))
+            if (!_flexibleTrades.TryGetValue(proposalId, out var current) || !ReferenceEquals(current, trade) ||
+                trade.Status is not (FlexibleTradeStatus.Pending or FlexibleTradeStatus.Countered))
             {
                 return false;
             }
@@ -840,24 +915,8 @@ public sealed class RepublicHost : IDisposable
             var proposerTreasury = GetOrCreateTreasury(trade.ProposerCountryId);
             var targetTreasury = GetOrCreateTreasury(trade.TargetCountryId);
 
-            // Atomic currency settlement
-            if (trade.CurrencyPayment > 0)
-            {
-                if (!proposerTreasury.TryWithdraw(trade.CurrencyPayment))
-                {
-                    return false;
-                }
-                targetTreasury.Deposit(trade.CurrencyPayment);
-            }
-            else if (trade.CurrencyPayment < 0)
-            {
-                var absPayment = Math.Abs(trade.CurrencyPayment);
-                if (!targetTreasury.TryWithdraw(absPayment))
-                {
-                    return false;
-                }
-                proposerTreasury.Deposit(absPayment);
-            }
+            if (Embargoed(trade.ProposerCountryId, trade.TargetCountryId) ||
+                !SettleSpot(trade, proposerTreasury, targetTreasury)) return false;
 
             // Update trade state
             var acceptedTrade = trade with
@@ -871,6 +930,7 @@ public sealed class RepublicHost : IDisposable
             };
 
             _flexibleTrades[proposalId] = acceptedTrade;
+            PublishBulletin("Trade", trade.ProposerCountryId, trade.TargetCountryId, trade.FormatSummary());
 
             // Update country snapshots
             if (_knownCountries.TryGetValue(trade.ProposerCountryId, out var propSnap))
@@ -901,6 +961,11 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public bool RejectFlexibleTrade(string playerId, string proposalId, string? reason = null)
     {
+        lock (_saveLock) return RejectFlexibleTradeLocked(playerId, proposalId, reason);
+    }
+
+    private bool RejectFlexibleTradeLocked(string playerId, string proposalId, string? reason = null)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(playerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(proposalId);
 
@@ -916,7 +981,8 @@ public sealed class RepublicHost : IDisposable
 
         lock (trade)
         {
-            if (trade.Status is not (FlexibleTradeStatus.Pending or FlexibleTradeStatus.Countered))
+            if (!_flexibleTrades.TryGetValue(proposalId, out var current) || !ReferenceEquals(current, trade) ||
+                trade.Status is not (FlexibleTradeStatus.Pending or FlexibleTradeStatus.Countered))
             {
                 return false;
             }
@@ -942,9 +1008,16 @@ public sealed class RepublicHost : IDisposable
     /// </summary>
     public void BroadcastDiplomacy(DiplomaticSnapshot diplomacy)
     {
+        lock (_saveLock) BroadcastDiplomacyLocked(diplomacy);
+    }
+
+    private void BroadcastDiplomacyLocked(DiplomaticSnapshot diplomacy)
+    {
         ArgumentNullException.ThrowIfNull(diplomacy);
         var key = $"{diplomacy.FromCountryId}:{diplomacy.ToCountryId}";
         _diplomacy[key] = diplomacy;
+        PublishBulletin("Diplomacy", diplomacy.FromCountryId, diplomacy.ToCountryId, diplomacy.Status);
+        SaveWorld();
         OnDiplomacyUpdated?.Invoke(diplomacy);
         _ = BroadcastMessageAsync(new NetworkMessage
         {
@@ -1058,6 +1131,9 @@ public sealed class RepublicHost : IDisposable
                     Diplomacy = _diplomacy.Values.ToList(),
                     Messages = World.Messages.ToList(),
                     Trades = _trades.Values.ToList(),
+                    Nations = World.Countries.ToList(),
+                    Bulletins = _bulletins.ToList(),
+                    FlexibleTrades = _flexibleTrades.Values.ToList(),
                     ProcessedRequestIds = _processedRequests.Keys.ToList()
                 };
 
@@ -1110,6 +1186,15 @@ public sealed class RepublicHost : IDisposable
                     _currentClock = data.Clock;
                 }
 
+                _countryOwners.Clear();
+                _playerCountries.Clear();
+                _knownCountries.Clear();
+                _treasuries.Clear();
+                _diplomacy.Clear();
+                _bulletins.Clear();
+                _bulletins.AddRange(data.Bulletins);
+                World.Countries.Clear();
+                World.Countries.AddRange(data.Nations);
                 foreach (var c in data.Countries)
                 {
                     _knownCountries[c.Id] = c;
@@ -1119,6 +1204,9 @@ public sealed class RepublicHost : IDisposable
                 {
                     _treasuries[cId] = new RepuTreasury(bal, cId);
                 }
+
+                foreach (var nation in World.Countries)
+                    _treasuries[nation.Id] = nation.Treasury;
 
                 foreach (var (cId, owner) in data.CountryOwners)
                 {
@@ -1146,6 +1234,13 @@ public sealed class RepublicHost : IDisposable
                     World.TradeProposals.Add(tr);
                 }
 
+                _flexibleTrades.Clear();
+                foreach (var trade in data.FlexibleTrades)
+                {
+                    _flexibleTrades[trade.Id] = trade;
+                }
+
+                _processedRequests.Clear();
                 foreach (var reqId in data.ProcessedRequestIds)
                 {
                     _processedRequests[reqId] = true;
@@ -1235,6 +1330,11 @@ public sealed class RepublicHost : IDisposable
                                 Trade = tr
                             }).ConfigureAwait(false);
                         }
+
+                        foreach (var offer in _flexibleTrades.Values)
+                            await client.SendMessageAsync(new NetworkMessage { Type = "flexible_trade", SenderId = "host", FlexibleTrade = offer }).ConfigureAwait(false);
+                        foreach (var story in Bulletins.TakeLast(50))
+                            await client.SendMessageAsync(new NetworkMessage { Type = "rgnn", SenderId = "host", Bulletin = story }).ConfigureAwait(false);
 
                         // Begin listening for incoming client messages
                         await HandleClientReadLoopAsync(client).ConfigureAwait(false);
@@ -1466,7 +1566,7 @@ public sealed class RepublicHost : IDisposable
                         var flexTrade = message.FlexibleTrade;
                         if (flexTrade.Status == FlexibleTradeStatus.Accepted || message.Action == "accept_flexible_trade")
                         {
-                            var accepted = AcceptFlexibleTrade(message.SenderId, flexTrade.Id);
+                            var accepted = AcceptFlexibleTrade(message.SenderId, flexTrade.Id, flexTrade.RevisionNumber);
                             if (!accepted)
                             {
                                 await client.SendMessageAsync(new NetworkMessage
@@ -1548,15 +1648,7 @@ public sealed class RepublicHost : IDisposable
                     }
                     else if (message.Type == "diplomacy" && message.Diplomacy != null)
                     {
-                        if (IsOwner(message.SenderId, message.Diplomacy.FromCountryId) || !_countryOwners.ContainsKey(message.Diplomacy.FromCountryId))
-                        {
-                            var key = $"{message.Diplomacy.FromCountryId}:{message.Diplomacy.ToCountryId}";
-                            _diplomacy[key] = message.Diplomacy;
-                            OnDiplomacyUpdated?.Invoke(message.Diplomacy);
-                            SaveWorld();
-                            await BroadcastMessageAsync(message, excludeClientId: client.Id).ConfigureAwait(false);
-                        }
-                        else
+                        if (!SubmitDiplomacy(message.SenderId, message.Diplomacy))
                         {
                             await client.SendMessageAsync(new NetworkMessage
                             {

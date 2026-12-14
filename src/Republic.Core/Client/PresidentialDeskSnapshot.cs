@@ -42,6 +42,15 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("country_name")]
     public string CountryName { get; init; } = string.Empty;
 
+    [JsonPropertyName("current_president")]
+    public string CurrentPresident { get; init; } = string.Empty;
+
+    [JsonPropertyName("presidential_terms")]
+    public IReadOnlyList<PresidentialTerm> PresidentialTerms { get; init; } = Array.Empty<PresidentialTerm>();
+
+    [JsonPropertyName("national_history")]
+    public IReadOnlyList<NationalEvent> NationalHistory { get; init; } = Array.Empty<NationalEvent>();
+
     /// <summary>
     /// Gets the numerical sovereign treasury balance in REPU.
     /// </summary>
@@ -2103,6 +2112,9 @@ public sealed record PresidentialDeskSnapshot
         return new PresidentialDeskSnapshot
         {
             CountryName = country.Name,
+            CurrentPresident = country.History.Terms.LastOrDefault()?.President ?? string.Empty,
+            PresidentialTerms = country.History.Terms.ToArray(),
+            NationalHistory = country.History.Events.TakeLast(100).ToArray(),
             CountryId = country.Id,
             TreasuryBalance = country.Treasury.Balance,
             Treasury = formattedTreasury,
@@ -2218,7 +2230,7 @@ public sealed record PresidentialDeskSnapshot
             UnreadLegislativeCount = unreadLegCount,
             UnreadDiplomaticCount = unreadDipCount,
             LatestLegislatorWhisper = latestWhisper,
-            PressSecretaryName = "Elena Vance",
+            PressSecretaryName = country.PressSecretary.Name,
             PressBriefingHeadline = pressHeadline,
             PressBriefingSummary = pressSummary,
             PressBriefingDate = conciseTime,

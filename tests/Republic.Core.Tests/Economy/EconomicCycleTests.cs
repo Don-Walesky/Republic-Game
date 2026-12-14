@@ -244,6 +244,21 @@ public sealed class EconomicCycleTests : IDisposable
     }
 
     [Fact]
+    public void UnrepresentableTransfersLeaveBothLedgersUnchanged()
+    {
+        var bank = new Republic.Core.Economy.CentralBank.Models.CountryCentralBank { ForeignReserves = double.MaxValue };
+        var treasury = new Republic.Core.Economy.Treasury.RepuTreasury(double.MaxValue);
+        foreach (var amount in new[] { double.MaxValue, 1.0 })
+        {
+            Assert.False(bank.InjectReservesToTreasury(treasury, amount));
+            Assert.False(bank.SterilizeTreasuryToReserves(treasury, amount));
+            Assert.Equal(double.MaxValue, bank.ForeignReserves);
+            Assert.Equal(double.MaxValue, treasury.Balance);
+            Assert.Equal(0.0, bank.TotalInjections + bank.TotalSterilizations);
+        }
+    }
+
+    [Fact]
     public void ReserveTransfersConserveFundsAndRepriceOnlyAfterTimeAdvances()
     {
         var (_, country) = CreateStandardTestCountry();
@@ -339,6 +354,24 @@ public sealed class EconomicCycleTests : IDisposable
         Assert.NotNull(updatedSnapshot);
         Assert.True(updatedSnapshot.ForexUnlocked);
         Assert.True(updatedSnapshot.ForeignReserves >= 50_000_000_000.0);
+    }
+
+    [Fact]
+    public void ReserveTransferUpdatesFinanceMinisterAndRgnnExactlyOnce()
+    {
+        var (world, country) = CreateStandardTestCountry();
+        var portfolio = Republic.Core.Cabinet.Models.CabinetPortfolio.Finance;
+        country.Cabinet[portfolio] = new() { Name = "Ada", Portfolio = portfolio, Loyalty = 0.6, IsAppointed = true };
+        SaveTestState(world, country);
+        for (var i = 0; i < 2; i++)
+            Assert.True(PresidentialDeskBridge.ApplyCentralBankDecision("inject_reserves", 1000, true,
+                _stateFilePath, _saveFilePath, "reserve-once").Success);
+        var saved = PresidentialDeskBridge.LoadAuthoritativeState(_saveFilePath)!.State!.World!.Countries.Single();
+        var story = Assert.Single(saved.History.Events);
+        Assert.Equal("Ada", story.Minister);
+        Assert.Equal(0.58, saved.GetMinister(portfolio)!.Loyalty, 6);
+        Assert.Contains(saved.MediaReports, r => r.OutletId == "rgnn" && r.Headline == story.Headline);
+        Assert.Equal(story.Headline, saved.PressSecretary.BriefingHeadline);
     }
 
     [Fact]

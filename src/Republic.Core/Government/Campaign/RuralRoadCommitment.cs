@@ -34,6 +34,7 @@ public sealed class RuralRoadCommitment
         Advance(country, now);
         if (CreditDecisionPending && option is ("share_credit" or "claim_credit"))
         {
+            country.History.Publish(country, now, "Development", "Rural road program opens on schedule", Record[^1]);
             var minister = country.GetMinister(CabinetPortfolio.Infrastructure);
             if (minister?.Id != DeliveryMinisterId)
             {
@@ -124,6 +125,7 @@ public sealed class RuralRoadCommitment
             ChangeRelations(country, -12m);
             country.HappinessRating = Math.Max(0, country.HappinessRating - 1.0);
             Record.Add("The delivery deadline passed. The unions publicly criticized the broken promise and national approval fell.");
+            country.History.Publish(country, now, "Development", "Unions protest missed road deadline", Record[^1]);
         }
     }
 
