@@ -70,8 +70,34 @@ const PALETTE: Array[Color] = [
 	Color(0.32, 0.14, 0.44), # 8: Royal Amethyst
 ]
 
+var ceremonial := false
+var republic_standard := false
+
+static func header(parent: Control, index: int) -> Control:
+	var flag := FlagRenderer.new()
+	flag.name = "NationalColours"
+	flag.custom_minimum_size = Vector2(56, 34)
+	flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	flag.tooltip_text = "National flag"
+	flag.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(flag)
+	parent.move_child(flag, index)
+	return flag
+
 func _ready() -> void:
-	Curves.mask(self, Curves.ACTION)
+	if ceremonial:
+		var fabric := ShaderMaterial.new()
+		fabric.shader = preload("res://CeremonialFabric.gdshader")
+		fabric.set_shader_parameter("reverse_folds", republic_standard)
+		material = fabric
+		resized.connect(_resize_fabric)
+		_resize_fabric()
+	else:
+		Curves.mask(self, Curves.ACTION)
+	queue_redraw()
+
+func _resize_fabric() -> void:
+	material.set_shader_parameter("extent", size)
 	queue_redraw()
 
 func set_flag_data(d: Dictionary) -> void:
@@ -189,7 +215,12 @@ func _draw() -> void:
 		emblem_center = Vector2(w * 0.21, h * 0.30)
 		emblem_radius = minf(w * 0.42, h * 0.60) * 0.26
 
-	_draw_emblem(emblem_center, emblem_radius, accent_color)
+	if republic_standard:
+		var crest := preload("res://assets/branding/republic_crest_128.png")
+		var side := minf(w, h) * 0.87
+		draw_texture_rect(crest, Rect2(emblem_center - Vector2.ONE * side / 2.0, Vector2.ONE * side), false)
+	else:
+		_draw_emblem(emblem_center, emblem_radius, accent_color)
 
 	# 4. Ceremonial Gold Fringe (Government office flag standard)
 	if show_fringe:

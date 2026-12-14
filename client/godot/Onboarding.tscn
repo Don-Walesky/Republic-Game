@@ -451,6 +451,16 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 
+[node name="LblAccent" type="Label" parent="PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Accent Color:"
+
+[node name="OptAccent" type="OptionButton" parent="PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+
 [node name="LblEmblem" type="Label" parent="PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11

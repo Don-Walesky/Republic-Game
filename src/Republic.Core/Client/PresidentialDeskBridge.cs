@@ -1419,10 +1419,18 @@ public static class PresidentialDeskBridge
         string countryName,
         string? stateFilePath = null,
         string? saveFilePath = null,
-        string? requestId = null)
+        string? requestId = null,
+        NationalFlag? flag = null)
     {
         var targetStatePath = stateFilePath ?? ResolveDefaultStateFilePath();
         var targetSavePath = saveFilePath ?? Path.ChangeExtension(targetStatePath, ".sav");
+
+        if (flag is not null && !flag.IsValid())
+        {
+            var error = CreateInvalidInputResult(targetStatePath, "Invalid national flag design.", requestId);
+            TryWriteResultFile(targetStatePath, error);
+            return error;
+        }
 
         var nameIdentityService = new PlayerIdentityService();
         var (isNameValid, nameValidationMsg) = nameIdentityService.ValidateCountryName(countryName);
@@ -1508,6 +1516,7 @@ public static class PresidentialDeskBridge
             startingTreasury: CountryProfileFactory.StandardStartingTreasury,
             startingPopulation: CountryProfileFactory.StandardStartingPopulation);
 
+        country.FlagData = flag;
         country.HappinessRating = CountryProfileFactory.StandardStartingApproval;
         country.BaselineStability = CountryProfileFactory.StandardStartingStability;
         if (country.StateCapacity != null)
@@ -1549,6 +1558,7 @@ public static class PresidentialDeskBridge
             Success = true,
             Result = "Success",
             Message = $"Successfully founded {country.Name}. Executive desk ready.",
+            FlagData = country.FlagData,
             CountryName = country.Name,
             CapitalCity = country.CapitalCity,
             Population = country.Profile?.Population ?? CountryProfileFactory.StandardStartingPopulation,
@@ -4895,6 +4905,10 @@ public sealed record PresidentialActionResult
 
     [JsonPropertyName("country_name")]
     public string CountryName { get; init; } = string.Empty;
+
+    [JsonPropertyName("flag_data")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NationalFlag? FlagData { get; init; }
 
     [JsonPropertyName("active_project")]
     public string ActiveProject { get; init; } = string.Empty;

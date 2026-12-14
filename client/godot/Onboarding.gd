@@ -123,6 +123,8 @@ var resend_cooldown_timer: float = 0.0
 @onready var opt_flag_pattern: OptionButton = $PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptPattern
 @onready var opt_flag_primary: OptionButton = $PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptPrimary
 @onready var opt_flag_secondary: OptionButton = $PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptSecondary
+var office_colours: Control
+var opt_flag_accent: OptionButton
 @onready var opt_flag_emblem: OptionButton = $PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptEmblem
 
 # Generating Nodes
@@ -275,6 +277,8 @@ func _enter_tree() -> void:
 	Curves.apply(self)
 
 func _ready() -> void:
+	office_colours = preload("res://FlagRenderer.gd").header($PanelContainer/VBox/Header, 1)
+	office_colours.hide()
 	$PanelContainer/VBox/Header.add_child(preload("res://DisplayModeButton.gd").new())
 	var campaign_screen := get_node_or_null("PanelContainer/VBox/ScreenCampaignHq") as Control
 	var campaign_art := get_node_or_null("CampaignOfficeArt") as TextureRect
@@ -349,6 +353,8 @@ func _init_controls() -> void:
 	if opt_flag_primary == null: opt_flag_primary = get_node_or_null("PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptPrimary")
 	if opt_flag_secondary == null: opt_flag_secondary = get_node_or_null("PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptSecondary")
 	if opt_flag_emblem == null: opt_flag_emblem = get_node_or_null("PanelContainer/VBox/ScreenCountryName/FlagCreatorPanel/FlagCreatorVBox/FlagBodyHBox/FlagControlsGrid/OptEmblem")
+	if opt_flag_secondary:
+		opt_flag_accent = opt_flag_secondary.get_parent().get_node("OptAccent")
 	_init_flag_options()
 
 	if lbl_generating_status == null: lbl_generating_status = get_node_or_null("PanelContainer/VBox/ScreenGenerating/LblStatus")
@@ -747,6 +753,8 @@ func _show_log_in_mode() -> void:
 
 func _refresh_detected_session() -> Dictionary:
 	var session_data := _check_authoritative_session()
+	if session_data.has("flag_data"):
+		_show_founded_flag(session_data)
 	if not session_data.is_empty():
 		var c_name: String = str(session_data.get("country_name", "Republic of Sovereign Nations"))
 		var leader: String = str(session_data.get("president_name", session_data.get("leader_name", session_data.get("registered_name", "Executive Leader"))))
@@ -1131,6 +1139,12 @@ func _init_flag_options() -> void:
 			opt_flag_secondary.add_item(color_names[i], i)
 		opt_flag_secondary.select(4) # White
 
+	if opt_flag_accent and opt_flag_accent.item_count == 0:
+		for i in range(color_names.size()):
+			opt_flag_accent.add_item(color_names[i], i)
+		opt_flag_accent.select(3)
+		opt_flag_accent.item_selected.connect(_on_flag_accent_selected)
+
 	if opt_flag_emblem and opt_flag_emblem.item_count == 0:
 		opt_flag_emblem.add_item("⭐ Sovereign Star", 0)
 		opt_flag_emblem.add_item("🦅 Imperial Eagle", 1)
@@ -1149,6 +1163,10 @@ func _on_random_flag_pressed() -> void:
 
 func _sync_flag_options_from_preview() -> void:
 	if not flag_preview: return
+	var palette = flag_preview.PALETTE
+	for pair in [[opt_flag_primary, flag_preview.primary_color], [opt_flag_secondary, flag_preview.secondary_color], [opt_flag_accent, flag_preview.accent_color]]:
+		if pair[0] and palette.has(pair[1]):
+			pair[0].select(palette.find(pair[1]))
 	var p = flag_preview.pattern
 	var pat_map := {
 		"horizontal_tricolor": 0, "vertical_tricolor": 1, "bicolor_horizontal": 2,
@@ -1171,16 +1189,20 @@ func _on_flag_pattern_selected(index: int) -> void:
 		flag_preview.pattern = patterns[index]
 
 func _on_flag_primary_selected(index: int) -> void:
-	if not flag_preview or not flag_preview.get("PALETTE"): return
+	if not flag_preview: return
 	var pal = flag_preview.PALETTE
 	if index >= 0 and index < pal.size():
 		flag_preview.primary_color = pal[index]
 
 func _on_flag_secondary_selected(index: int) -> void:
-	if not flag_preview or not flag_preview.get("PALETTE"): return
+	if not flag_preview: return
 	var pal = flag_preview.PALETTE
 	if index >= 0 and index < pal.size():
 		flag_preview.secondary_color = pal[index]
+
+func _on_flag_accent_selected(index: int) -> void:
+	if flag_preview and index >= 0 and index < flag_preview.PALETTE.size():
+		flag_preview.accent_color = flag_preview.PALETTE[index]
 
 func _on_flag_emblem_selected(index: int) -> void:
 	if not flag_preview: return
@@ -1260,7 +1282,18 @@ func _run_procedural_generation_flow(country_name: String) -> void:
 # ==============================================================================
 # Step 5: Country Creation Confirmed & Navigation to Phase 3
 # ==============================================================================
+func _show_founded_flag(data: Dictionary) -> void:
+	if not office_colours:
+		return
+	var design = data.get("flag_data")
+	if not design is Dictionary:
+		design = _check_authoritative_session().get("flag_data")
+	if design is Dictionary and not design.is_empty():
+		office_colours.set_flag_data(design)
+		office_colours.show()
+
 func _populate_confirmed_view(data: Dictionary) -> void:
+	_show_founded_flag(data)
 	if lbl_confirmed_title:
 		lbl_confirmed_title.text = "SOVEREIGN NATION ESTABLISHED: " + str(data.get("country_name", ""))
 	if lbl_stat_country: lbl_stat_country.text = str(data.get("country_name", ""))
@@ -1766,6 +1799,7 @@ func _select_campaign_tab(tab_name: String) -> void:
 	if btn_tab_election: btn_tab_election.modulate = gold if tab_name == "election" else dim
 
 func _populate_campaign_hq_view(data: Dictionary) -> void:
+	_show_founded_flag(data)
 	active_campaign_data = data
 	if data.has("campaign_time_remaining_seconds"):
 		campaign_time_remaining = float(data.get("campaign_time_remaining_seconds", campaign_time_remaining))

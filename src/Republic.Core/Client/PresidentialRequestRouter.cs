@@ -326,7 +326,21 @@ internal static class PresidentialRequestRouter
 
                         try
                         {
-                            return CreateOrLoadCountry(countryName, targetStatePath, saveFilePath, requestId);
+                            NationalFlag? flag = null;
+                            if (root.TryGetProperty("flag_data", out var design) && design.ValueKind != JsonValueKind.Null)
+                            {
+                                try
+                                {
+                                    flag = design.Deserialize<NationalFlag>();
+                                }
+                                catch (JsonException)
+                                {
+                                    var error = CreateInvalidInputResult(targetStatePath, "Malformed flag data.", requestId);
+                                    TryWriteResultFile(targetStatePath, error);
+                                    return error;
+                                }
+                            }
+                            return CreateOrLoadCountry(countryName, targetStatePath, saveFilePath, requestId, flag);
                         }
                         finally
                         {
@@ -1373,6 +1387,17 @@ internal static class PresidentialRequestRouter
                         {
                             TryDeleteFile(targetRequestPath);
                         }
+                    }
+
+                    if (normalizedAction == "publish_project")
+                    {
+                        try
+                        {
+                            var id = root.TryGetProperty("project_id", out var value) && value.ValueKind == JsonValueKind.String
+                                ? value.GetString() : null;
+                            return InternationalDecisionService.PublishProject(id, targetStatePath, saveFilePath, requestId);
+                        }
+                        finally { TryDeleteFile(targetRequestPath); }
                     }
 
                     if (normalizedAction is "open_diplomatic_relation" or "open_relation")

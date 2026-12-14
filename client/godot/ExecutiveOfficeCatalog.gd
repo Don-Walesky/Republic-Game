@@ -543,6 +543,7 @@ static func load_customization(custom_path: String = "", target_country_id: Stri
 		var country_map: Dictionary = data["countries"]
 		if country_map.has(target_country_id) and country_map[target_country_id] is Dictionary:
 			return country_map[target_country_id]
+		return get_default_customization()
 
 	# Fallback to top-level customization dict
 	return data

@@ -7,7 +7,7 @@ public sealed record WorldBulletin(int Sequence, ulong Tick, string Category, st
 
 public sealed partial class RepublicHost
 {
-    private readonly List<WorldBulletin> _bulletins = new();
+    private List<WorldBulletin> _bulletins => World.Bulletins;
     public IReadOnlyList<WorldBulletin> Bulletins
     {
         get { lock (_saveLock) return _bulletins.ToArray(); }
@@ -37,6 +37,17 @@ public sealed partial class RepublicHost
     private bool Embargoed(string a, string b) =>
         (_diplomacy.TryGetValue($"{a}:{b}", out var first) && first.Status == "Sanctioned") ||
         (_diplomacy.TryGetValue($"{b}:{a}", out var second) && second.Status == "Sanctioned");
+
+    /// <summary>Publish a server announcement without granting clients an announcement route.</summary>
+    public void PublishDeveloperNews(string message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        if (message.Length > 1000) throw new ArgumentOutOfRangeException(nameof(message));
+        lock (_saveLock)
+        {
+            PublishBulletin("Developer update", string.Empty, string.Empty, message.Trim());
+        }
+    }
 
     private void PublishBulletin(string category, string from, string to, string summary)
     {

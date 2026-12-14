@@ -12,6 +12,9 @@ extends SceneTree
 const ExecutiveOfficeCatalog = preload("res://ExecutiveOfficeCatalog.gd")
 
 func _init() -> void:
+	call_deferred("_run_suite")
+
+func _run_suite() -> void:
 	print("==============================================================")
 	print("   REPUBLIC - EXECUTIVE OFFICE PHASE 3 CUSTOMISATION TEST     ")
 	print("==============================================================")
@@ -28,7 +31,9 @@ func _init() -> void:
 		quit(1)
 		return
 
+	office.custom_save_path = "res://temp_phase3_customization.json"
 	root.add_child(office)
+	office.apply_customization(ExecutiveOfficeCatalog.get_default_customization())
 	office._init_controls()
 
 	var all_passed := true
@@ -278,6 +283,8 @@ func test_purchase_confirmation_and_request_pipeline(office: Control) -> bool:
 	var item_to_buy: Dictionary = ExecutiveOfficeCatalog.get_item("carpet_emerald_runner")
 
 	# 1. Prompt purchase: opens confirmation modal
+	office.cli_processor_override = "none"
+	office.active_customization.owned_items.erase("carpet_emerald_runner")
 	office.prompt_purchase_item(item_to_buy)
 	if not office.purchase_confirm_modal.visible:
 		printerr("[FAIL]: PurchaseConfirmModal not visible after prompt.")
@@ -306,10 +313,8 @@ func test_purchase_confirmation_and_request_pipeline(office: Control) -> bool:
 		printerr("[FAIL]: PurchaseConfirmModal remained visible after confirmation.")
 		return false
 
-	# Verify item is now in owned_items
-	var owned: Array = office.active_customization.get("owned_items", [])
-	if not owned.has("carpet_emerald_runner"):
-		printerr("[FAIL]: Purchased item 'carpet_emerald_runner' not added to owned_items.")
+	if office.active_customization.owned_items.has("carpet_emerald_runner"):
+		printerr("[FAIL]: Unconfirmed purchase was granted early.")
 		return false
 
 	# Verify authoritative request file was generated
@@ -327,6 +332,12 @@ func test_purchase_confirmation_and_request_pipeline(office: Control) -> bool:
 		printerr("[FAIL]: Request JSON payload mismatch: " + str(req_json))
 		return false
 
+	var receipt := FileAccess.open(office._resolve_result_path(), FileAccess.WRITE)
+	receipt.store_string(JSON.stringify({"request_id": req_json.request_id, "success": true}))
+	receipt.close()
+	if not office.check_for_decision_results() or not office.active_customization.owned_items.has("carpet_emerald_runner"):
+		printerr("[FAIL]: Confirmed item was not installed.")
+		return false
 	print("  [OK]: Purchase confirmation modal, request generation, and owned list update verified.")
 	return true
 
@@ -425,7 +436,7 @@ func test_customisation_modal_ux(office: Control) -> bool:
 		return false
 
 	# 2. Check treasury display in modal header
-	if not office.customisation_treasury_label.text.contains("R 15,000,000,000"):
+	if office.customisation_treasury_label.text != "Available Treasury: " + str(office.latest_state.treasury):
 		printerr("[FAIL]: Available Treasury in modal header mismatch. Got: " + office.customisation_treasury_label.text)
 		return false
 

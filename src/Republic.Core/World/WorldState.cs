@@ -30,6 +30,9 @@ public sealed class WorldState
     /// </summary>
     public List<WorldEntity> Entities { get; set; } = new();
 
+    /// <summary>Public international dispatches in host sequence order.</summary>
+    public List<Republic.Core.Networking.WorldBulletin> Bulletins { get; set; } = new();
+
     /// <summary>
     /// Gets or sets the sovereign countries registered in the world.
     /// </summary>

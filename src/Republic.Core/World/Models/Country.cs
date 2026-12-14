@@ -224,6 +224,8 @@ public sealed class Country
     /// </summary>
     public long PresidencyStartDay { get; set; } = 1;
 
+    public NationalFlag? FlagData { get; set; }
+
     public NationalHistory History { get; init; } = new();
 
     /// <summary>
@@ -581,6 +583,9 @@ public sealed class Country
     /// Gets or sets the additional quarterly revenue yielded by enacted fiscal revenue programs.
     /// </summary>
     public double AdditionalQuarterlyRevenue { get; set; } = 0.0;
+
+    /// <summary>Completed projects that the president has chosen to share with RGNN.</summary>
+    public HashSet<string> PublishedProjectIds { get; init; } = new();
 
     /// <summary>
     /// Gets the list of development projects associated with this sovereign country.

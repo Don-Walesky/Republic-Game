@@ -220,7 +220,10 @@ const Curves := preload("res://RepublicCurves.gd")
 func _enter_tree() -> void:
 	Curves.apply(self)
 
+var office_colours: Control
+
 func _ready() -> void:
+	office_colours = preload("res://FlagRenderer.gd").header($VBoxContainer/ExecutiveHeaderPanel/HeaderVBox/TitleRow, 1)
 	$VBoxContainer/ExecutiveHeaderPanel/HeaderVBox/TitleRow.add_child(preload("res://DisplayModeButton.gd").new())
 	if _local_client_id.is_empty():
 		_local_client_id = "client_" + str(Time.get_ticks_msec())
@@ -869,6 +872,10 @@ func load_state_from_file(path: String) -> bool:
 
 ## Updates interface labels with live simulation state values
 func apply_state(data: Dictionary) -> void:
+	if office_colours:
+		office_colours.visible = data.get("flag_data") is Dictionary
+		if office_colours.visible:
+			office_colours.set_flag_data(data.flag_data)
 	_init_controls()
 	var was_waiting := _is_waiting_for_decision
 

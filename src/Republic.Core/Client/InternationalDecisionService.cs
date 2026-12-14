@@ -47,6 +47,41 @@ using static Republic.Core.Client.PresidentialDeskBridge;
 
 internal static class InternationalDecisionService
 {
+    public static PresidentialActionResult PublishProject(string? id, string path, string? save, string? requestId)
+    {
+        var (envelope, country, time, tick, savePath, error) = ResolveAuthoritativeCountry(
+            path, save, requestId, "publish project");
+        if (error != null) return error;
+        var world = envelope?.State?.World;
+        var project = country!.Projects.FirstOrDefault(p => p.IsCompleted && p.Id == id);
+        var success = false;
+        var message = "Choose a completed, unpublished project.";
+        if (world == null)
+            message = "Open a shared world to publish a project.";
+        else if (project != null && country.PublishedProjectIds.Add(project.Id))
+        {
+            try
+            {
+                SaveAuthoritativeState(world, time, tick, savePath);
+                success = true;
+                message = $"Shared {project.Name} with RGNN.";
+                var export = path.EndsWith(".sav", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".json") : path;
+                AtomicFileWriter.WriteAllTextSafely(export, Serialize(PresidentialDeskSnapshot.Create(world, country, time, tick, savePath)));
+            }
+            catch (IOException)
+            {
+                message = success ? "Published. Refresh the desk to update the feed." : "Could not save the publication.";
+            }
+        }
+        var result = new PresidentialActionResult
+        {
+            RequestId = requestId ?? string.Empty, Success = success, Message = message,
+            Result = success ? "Success" : "Rejected", CountryName = country.Name
+        };
+        TryWriteResultFile(path, result);
+        return result;
+    }
+
     public static PresidentialActionResult ApplyRecognizeDiplomaticRelation(
         string targetCountryId,
         bool confirmed = true,

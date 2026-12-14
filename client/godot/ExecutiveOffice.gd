@@ -2145,19 +2145,41 @@ const Curves := preload("res://RepublicCurves.gd")
 func _enter_tree() -> void:
 	Curves.apply(self)
 
+var news_rail := preload("res://OfficeNews.gd").new()
+
 func _layout_header() -> void:
+	if preview_return and preview_return.visible:
+		return
 	var layer := $InterfaceLayer
-	var nav := layer.get_node("NavBarPanel") as Control
-	nav.position.y = layer.get_node("TopBar").size.y + 2
-	var below := nav.position.y + nav.size.y + 6
-	for dock in [layer.get_node("LeftDock"), layer.get_node("RightDock")]:
-		dock.offset_top = below
+	var below: float = layer.get_node("TopBar").size.y + 2
+	var room := $OfficeEnvironment as Control
+	room.offset_top = below
+	room.offset_bottom = -66
+	room.offset_left = 216
+	room.offset_right = -300
+	nav_bar_panel.position = Vector2(0, below)
+	nav_bar_panel.size = Vector2(216, room.size.y)
+	news_rail.position = Vector2(room.position.x + room.size.x, below)
+	news_rail.size = Vector2(300, room.size.y)
+	_resize_dock(left_dock, is_left_dock_expanded())
+	_resize_dock(right_dock, is_right_dock_expanded())
 	layer.get_node("SessionBriefingToast").position.y = below
 	layer.get_node("ProjectCompletionToast").position.y = below + 96
 
 func _ready() -> void:
+	$InterfaceLayer.add_child(news_rail)
+	$InterfaceLayer.move_child(news_rail, nav_bar_panel.get_index())
+	news_rail.size = Vector2(300, 880)
+	news_rail.setup(nav_bar_panel.get_node("NavBarHBox"))
+	news_rail.share_project.connect(func(id: String):
+		_submit_office_directive({"action": "publish_project", "project_id": id}))
+	news_rail.minimum_size_changed.connect(_layout_header.call_deferred)
+	left_dock.find_child("LeftDockTitle", true, false).hide()
+	toggle_left_dock_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggle_left_dock_button.icon = nav_briefings_button.icon
+	toggle_left_dock_button.add_theme_font_size_override("font_size", 16)
+	resized.connect(_layout_header)
 	$InterfaceLayer/TopBar.resized.connect(_layout_header)
-	$InterfaceLayer/NavBarPanel.resized.connect(_layout_header)
 	_layout_header.call_deferred()
 	$InterfaceLayer/TopBar/TopBarHBox.add_child(preload("res://DisplayModeButton.gd").new())
 	_install_office_scene_details()
@@ -2168,7 +2190,6 @@ func _ready() -> void:
 
 	# Customisation & notification initialization
 	load_saved_customization()
-	apply_customization(active_customization)
 	load_notification_ledger()
 
 	# Setup 0.5s state polling
@@ -2204,10 +2225,66 @@ func _ready() -> void:
 
 	load_live_state()
 
+const Study = preload("res://PresidentialStudy.gd")
+var study: Study
+var office_colours: Control
+var founding_flag := {}
+var preview_return: Button
+var study_order := {}
+var study_order_started := 0
+var furnished_country := ""
+
 func _install_office_scene_details() -> void:
-	_add_room_hotspot(bookshelf_visual, "National archive", Section.BRIEFINGS)
-	_add_room_hotspot(artwork_visual, "Office decor", Section.CUSTOMISE)
-	_add_room_hotspot(visitor_table, "Cabinet meeting", Section.GOVERNMENT)
+	var room := $OfficeEnvironment
+	# Retain the original node paths for the simulation, badges and keyboard actions.
+	for child in room.get_children():
+		if child != $OfficeEnvironment/ExecutiveDesk:
+			child.hide()
+	study = Study.new()
+	office_colours = preload("res://FlagRenderer.gd").header($InterfaceLayer/TopBar/TopBarHBox, 1)
+	study.name = "PresidentialStudy"
+	room.add_child(study)
+	room.move_child(study, 0)
+	study.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var desk := $OfficeEnvironment/ExecutiveDesk
+	desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	presidential_chair.hide()
+	desk_surface.hide()
+	desk.get_node("PresidentialSeal").hide()
+	desk_blotter.self_modulate.a = 0.0
+	study.place(desk_blotter, Rect2(441, 677, 818, 144))
+	study.hotspot("Presidential diary", Rect2(), Callable(), blotter_button)
+	study.hotspot("Presidential hotline", Rect2(475, 543, 123, 102), Callable(), hotline_phone)
+	study.hotspot("Diplomatic correspondence", Rect2(601, 569, 122, 73), Callable(), diplomatic_folder)
+	study.hotspot("Intelligence briefing", Rect2(731, 571, 285, 72), Callable(), intelligence_dossier)
+	study.hotspot("Executive inbox", Rect2(1052, 534, 146, 109), Callable(), executive_inbox)
+	study.hotspot("Capital view", Rect2(750, 234, 172, 196), _on_capital_window_pressed)
+	study.hotspot("National archive", Rect2(30, 203, 264, 320), navigate_to_section.bind(Section.BRIEFINGS))
+	study.hotspot("Cabinet meeting", Rect2(90, 585, 251, 235), navigate_to_section.bind(Section.GOVERNMENT))
+	study.hotspot("Visitor seating", Rect2(1340, 583, 225, 241), open_customisation_modal.bind("visitor_seating"))
+	study.hotspot("Desk and presidential chair", Rect2(747, 436, 184, 134), open_customisation_modal.bind("desk_and_chair"))
+	study.hotspot("State flag and portrait", Rect2(622, 202, 116, 357), _on_presidential_portrait_pressed)
+	study.hotspot("Artwork and gifts", Rect2(1494, 220, 162, 242), open_customisation_modal.bind("artwork_and_gifts"))
+	study.hotspot("Shelves and decor", Rect2(1371, 238, 115, 286), open_customisation_modal.bind("bookshelves_and_decor"))
+	study.hotspot("Walls and flooring", Rect2(1268, 211, 95, 301), open_customisation_modal.bind("wall_and_flooring"))
+	study.hotspot("Carpets and lighting", Rect2(430, 843, 823, 75), open_customisation_modal.bind("carpets_and_lighting"))
+	preview_return = Button.new()
+	var blocker := Control.new()
+	blocker.name = "PreviewShield"
+	add_child(blocker)
+	blocker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	blocker.hide()
+	preview_return.visibility_changed.connect(func(): blocker.visible = preview_return.visible)
+	preview_return.name = "ReturnToCatalogue"
+	preview_return.hide()
+	preview_return.pressed.connect(_finish_study_preview)
+	add_child(preview_return)
+	preview_return.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	preview_return.offset_top = 36
+	preview_return.offset_bottom = 90
+	preview_return.offset_left = -360
+	preview_return.offset_right = 360
 
 	var officials := preload("res://assets/offices/government_officials.png")
 	_add_official_illustration(finance_status_label, officials, Vector2i(0, 0), "Finance ministry illustration")
@@ -2220,22 +2297,6 @@ func _install_office_scene_details() -> void:
 	_add_official_illustration(health_status_label, ministries, Vector2i(1, 0), "Health ministry illustration")
 	_add_official_illustration(interior_status_label, ministries, Vector2i(0, 1), "Interior ministry illustration")
 	_add_official_illustration(reserve_pressure, ministries, Vector2i(1, 1), "Central Bank office illustration")
-
-func _add_room_hotspot(target: Control, title: String, section: Section) -> void:
-	if not target:
-		return
-	var overlay := Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	target.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var button := Button.new()
-	button.flat = true
-	button.tooltip_text = title
-	button.accessibility_name = title
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	overlay.add_child(button)
-	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	button.pressed.connect(navigate_to_section.bind(section))
 
 func _add_official_illustration(anchor: Control, source: Texture2D, tile: Vector2i, description: String) -> void:
 	if not anchor:
@@ -2292,6 +2353,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if preview_return and preview_return.visible:
+			_finish_study_preview()
+			get_viewport().set_input_as_handled()
+			return
 		if purchase_confirm_modal and purchase_confirm_modal.visible:
 			_close_purchase_confirm_modal()
 			get_viewport().set_input_as_handled()
@@ -2387,10 +2452,6 @@ func _connect_signals() -> void:
 	if session_briefing_toast and not session_briefing_toast.gui_input.is_connected(_on_session_briefing_toast_gui_input):
 		session_briefing_toast.gui_input.connect(_on_session_briefing_toast_gui_input)
 
-	if left_dock and not left_dock.mouse_entered.is_connected(_on_left_dock_mouse_entered):
-		left_dock.mouse_entered.connect(_on_left_dock_mouse_entered)
-	if left_dock and not left_dock.mouse_exited.is_connected(_on_left_dock_mouse_exited):
-		left_dock.mouse_exited.connect(_on_left_dock_mouse_exited)
 	if right_dock and not right_dock.mouse_entered.is_connected(_on_right_dock_mouse_entered):
 		right_dock.mouse_entered.connect(_on_right_dock_mouse_entered)
 	if right_dock and not right_dock.mouse_exited.is_connected(_on_right_dock_mouse_exited):
@@ -2907,7 +2968,17 @@ func display_corrupted_state() -> void:
 		state_status_label.text = "Status: Corrupt State JSON"
 
 func apply_state(state: Dictionary) -> void:
+	news_rail.publish(state)
 	latest_state = state
+	var design = state.get("flag_data")
+	founding_flag = design.duplicate() if design is Dictionary else {}
+	_sync_national_flag()
+	var country_id := str(state.get("country_id", "player-country"))
+	if study and not country_id.is_empty() and country_id != furnished_country:
+		_finish_study_preview()
+		load_saved_customization(country_id)
+		if customisation_modal.visible:
+			_populate_catalog_category(current_customization_category)
 
 	# 1. Top HUD Bar: Live authoritatively connected values
 	var country_name := str(state.get("country_name", "[No State Loaded]"))
@@ -4796,6 +4867,15 @@ func _reset_modern_office_visuals_to_missing() -> void:
 
 func _on_poll_timer_timeout() -> void:
 	check_for_decision_results()
+	if not study_order.is_empty() and Time.get_ticks_msec() - study_order_started > 15000:
+		var notice := "Still awaiting treasury confirmation. Check the simulation watcher."
+		if not FileAccess.file_exists(_resolve_request_path()):
+			study_order = {}
+			notice = "No confirmation received. You can retry without paying twice."
+		else:
+			study_order_started = Time.get_ticks_msec()
+		customisation_status_label.text = notice
+		status_ticker_label.text = notice
 
 	if not pending_appointment_request_id.is_empty():
 		if Time.get_ticks_msec() - pending_appointment_request_time > 15000:
@@ -4837,6 +4917,7 @@ func load_saved_customization(target_country_id: String = "") -> void:
 	var c_id := target_country_id
 	if c_id.is_empty():
 		c_id = str(latest_state.get("country_id", "player-country"))
+	furnished_country = c_id
 	active_customization = ExecutiveOfficeCatalog.load_customization(custom_save_path, c_id)
 	apply_customization(active_customization)
 
@@ -4892,6 +4973,8 @@ func apply_customization(custom_data: Dictionary) -> void:
 		var item_id: String = installed[cat]
 		_apply_item_visuals(item_id)
 
+	if study:
+		study.furnish(installed)
 	customization_applied.emit(active_customization)
 
 # ==============================================================================
@@ -5175,17 +5258,49 @@ func _apply_item_visuals(item_id: String) -> void:
 
 ## Temporarily previews an item in the office without saving
 func preview_furniture_item(item_id: String) -> void:
-	_apply_item_visuals(item_id)
 	var item: Dictionary = ExecutiveOfficeCatalog.get_item(item_id)
+	if item.is_empty():
+		return
+	var trial: Dictionary = active_customization.get("installed_items", {}).duplicate()
+	trial[item.category] = item_id
+	study.furnish(trial)
+	if customisation_modal.visible:
+		_show_study_preview(item.name)
 	var name_str := str(item.get("name", item_id))
 	if customisation_status_label:
 		customisation_status_label.text = "Previewing: %s. Click Install/Equip to apply." % name_str
 	if status_ticker_label:
 		status_ticker_label.text = "Office Décor Preview: Previewing %s." % name_str
 
-## Temporarily previews a portrait
+## Show the current trial without altering the saved design.
+func _show_study_preview(title: String) -> void:
+	$InterfaceLayer.hide()
+	$OfficeEnvironment.process_mode = Node.PROCESS_MODE_DISABLED
+	$OfficeEnvironment.offset_top = 0
+	$OfficeEnvironment.offset_left = 0
+	$OfficeEnvironment.offset_right = 0
+	$OfficeEnvironment.offset_bottom = 0
+	preview_return.text = "Preview   /   " + title + "       |       Return to catalog  [Esc]"
+	preview_return.show()
+	preview_return.grab_focus()
+
+func _finish_study_preview() -> void:
+	if not study:
+		return
+	study.furnish(active_customization.get("installed_items", {}))
+	set_flag_by_id(active_customization.get("selected_flag_id", "flag_navy_gold"))
+	set_portrait_by_id(active_customization.get("selected_portrait_id", "portrait_m1"))
+	if preview_return.visible:
+		preview_return.hide()
+		$OfficeEnvironment.process_mode = Node.PROCESS_MODE_INHERIT
+		$InterfaceLayer.show()
+		_layout_header()
+		status_ticker_label.text = "Office decor: showing installed furniture."
+
 func preview_portrait(portrait_id: String) -> void:
+	var previous = active_customization.get("selected_portrait_id", "portrait_m1")
 	set_portrait_by_id(portrait_id)
+	active_customization.selected_portrait_id = previous
 	var p: Dictionary = ExecutiveOfficeCatalog.get_portrait(portrait_id)
 	var name_str := str(p.get("name", portrait_id))
 	if customisation_status_label:
@@ -5195,8 +5310,12 @@ func preview_portrait(portrait_id: String) -> void:
 
 ## Temporarily previews a flag
 func preview_flag(flag_id: String) -> void:
+	var previous = active_customization.get("selected_flag_id", "flag_navy_gold")
 	set_flag_by_id(flag_id)
+	active_customization.selected_flag_id = previous
 	var f: Dictionary = ExecutiveOfficeCatalog.get_flag(flag_id)
+	if customisation_modal.visible and not f.is_empty():
+		_show_study_preview(f.name)
 	var name_str := str(f.get("name", flag_id))
 	if customisation_status_label:
 		customisation_status_label.text = "Previewing Flag: %s." % name_str
@@ -5215,6 +5334,7 @@ func select_and_install_item(item_id: String) -> void:
 	active_customization["installed_items"] = installed
 
 	_apply_item_visuals(item_id)
+	study.furnish(installed)
 	save_current_customization()
 
 	if customisation_status_label:
@@ -5293,53 +5413,53 @@ func confirm_purchase_pending_item() -> Dictionary:
 		_close_purchase_confirm_modal()
 		return { "success": false, "message": check.reason }
 
-	# 1. Write authoritative request file to simulation pipeline
-	var req_path := DEFAULT_STATE_FILE.replace("presidential_desk_state.json", "presidential_desk_request.json")
-	if request_file_override != "":
-		req_path = request_file_override
-	elif not current_state_path.is_empty():
-		req_path = current_state_path.replace("presidential_desk_state.json", "presidential_desk_request.json")
-	var req_id := "req_furniture_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	var item_id_str: String = str(item.get("id", ""))
-	var item_cat_str: String = str(item.get("category", ""))
-	var item_price_val: int = int(item.get("price_repu", 0))
-	var item_name_str: String = str(item.get("name", "Unknown Item"))
+	if check.can_install:
+		_close_purchase_confirm_modal()
+		select_and_install_item(item.id)
+		return {"success": true, "message": "Installed."}
 
-	var request_data := {
-		"request_id": req_id,
-		"action": "purchase_furniture",
-		"item_id": item_id_str,
-		"category": item_cat_str,
-		"price_repu": item_price_val,
+	if not study_order.is_empty() or not office_directive_id.is_empty() or not pending_appointment_request_id.is_empty() or FileAccess.file_exists(_resolve_request_path()):
+		customisation_status_label.text = "Another decision is awaiting confirmation."
+		return {"success": false, "message": customisation_status_label.text}
+	var request := {
+		"request_id": "req_furniture_" + str(Time.get_ticks_usec()),
+		"action": "purchase_furniture", "item_id": item.id,
+		"category": item.category, "price_repu": item.price_repu,
 		"country_name": latest_state.get("country_name", ""),
-		"timestamp": Time.get_datetime_string_from_system(true)
+		"country_id": latest_state.get("country_id", "player-country")
 	}
-
-	var req_file := FileAccess.open(req_path, FileAccess.WRITE)
-	if req_file:
-		req_file.store_string(JSON.stringify(request_data, "\t"))
-		req_file.close()
-
-	# 2. Add to player's persistent owned items
-	if not owned.has(item_id_str):
-		owned.append(item_id_str)
-		active_customization["owned_items"] = owned
-
-	# 3. Install item and save
+	study_order = request
+	study_order_started = Time.get_ticks_msec()
+	if not _write_request_file(request):
+		study_order = {}
+		return {"success": false, "message": "Could not submit the furniture request."}
 	_close_purchase_confirm_modal()
-	select_and_install_item(item_id_str)
+	var message := "Awaiting treasury confirmation for %s." % item.name
+	customisation_status_label.text = message
+	return {"success": true, "pending": true, "message": message}
 
-	var success_msg := "Procurement Order Confirmed: Acquired '%s' for R %s." % [item_name_str, _format_number_commas(item_price_val)]
-	if customisation_status_label:
-		customisation_status_label.text = success_msg
-	if status_ticker_label:
-		status_ticker_label.text = "Office Décor: " + success_msg
-
-	return { "success": true, "message": success_msg }
+func _complete_study_order(result: Dictionary) -> void:
+	var order := study_order
+	study_order = {}
+	if order.country_id != latest_state.get("country_id", "player-country"):
+		return
+	if result.get("success", result.get("Success", false)) != true:
+		customisation_status_label.text = str(result.get("message", "Purchase declined."))
+		return
+	var owned: Array = active_customization.get("owned_items", [])
+	if not owned.has(order.item_id):
+		owned.append(order.item_id)
+	active_customization.owned_items = owned
+	select_and_install_item(order.item_id)
+	if result.has("treasury_balance"):
+		latest_state.treasury_balance = result.treasury_balance
+		latest_state.treasury = "R " + _format_number_commas(float(result.treasury_balance))
+		customisation_treasury_label.text = "Available Treasury: " + latest_state.treasury
 
 ## Resets all office customisation to default
 func reset_customization_to_default() -> void:
 	var def := ExecutiveOfficeCatalog.get_default_customization()
+	def.owned_items = active_customization.get("owned_items", def.owned_items).duplicate()
 	apply_customization(def)
 	save_current_customization()
 	if customisation_status_label:
@@ -5368,9 +5488,19 @@ func set_presidential_portrait(portrait_texture: Texture2D, president_name: Stri
 			tr.texture = portrait_texture
 
 ## Updates the country flag colors and heraldry in the office
+func _sync_national_flag() -> void:
+	if not study or not study.national_standard:
+		return
+	var design := founding_flag
+	if design.is_empty():
+		design = flag_banner.to_flag_data()
+	study.national_standard.set_flag_data(design)
+	office_colours.set_flag_data(design)
+
 func set_country_flag(banner_color: Color, emblem_text: String = "") -> void:
 	if flag_banner:
 		flag_banner.set("primary_color", banner_color)
+	_sync_national_flag()
 	if flag_emblem_label and not emblem_text.is_empty():
 		flag_emblem_label.text = emblem_text
 
@@ -5423,11 +5553,14 @@ func _on_nav_briefings_pressed() -> void:
 	navigate_to_section(Section.BRIEFINGS)
 
 func _on_nav_customise_pressed() -> void:
-	open_customisation_modal("portraits")
+	navigate_to_section(Section.CUSTOMISE)
 
 ## Navigates to a specific game section reusing existing PresidentialDesk functionality
 func navigate_to_section(section: Section) -> void:
 	close_all_modals(false)
+	collapse_all_docks()
+	left_dock_pinned = false
+	right_dock_pinned = false
 	active_nav_section = section
 	_update_nav_button_highlights()
 
@@ -5446,7 +5579,7 @@ func navigate_to_section(section: Section) -> void:
 		open_economy_modal()
 		return
 
-	if section == Section.POLICY or section == Section.CAMPAIGN:
+	if section == Section.POLICY:
 		open_policy_modal()
 		return
 
@@ -5487,7 +5620,7 @@ func navigate_to_section(section: Section) -> void:
 
 	# Reuses PresidentialDesk functionality without duplicating simulation logic
 	var desk_script = load("res://PresidentialDesk.gd")
-	if desk_script and "requested_section" in desk_script:
+	if desk_script:
 		desk_script.requested_section = int(section)
 	get_tree().change_scene_to_file("res://PresidentialDesk.tscn")
 
@@ -5530,10 +5663,10 @@ func _update_nav_button_highlights() -> void:
 			else:
 				btn.modulate = Color(0.85, 0.9, 0.95, 1.0)
 
-	# Compatibility top buttons
-	var top_buttons := [nav_overview_button, nav_cabinet_button, nav_economy_button, nav_campaign_button, nav_diplomacy_button, nav_briefings_button, nav_customise_button]
-	for i in range(top_buttons.size()):
-		var b: Button = top_buttons[i]
+	# Office navigation rail
+	var rail_buttons := [nav_overview_button, nav_cabinet_button, nav_economy_button, nav_campaign_button, nav_diplomacy_button, nav_briefings_button, nav_customise_button]
+	for i in range(rail_buttons.size()):
+		var b: Button = rail_buttons[i]
 		if b:
 			if i == int(active_nav_section):
 				b.modulate = Color(1.0, 0.85, 0.3, 1.0)
@@ -5644,6 +5777,7 @@ func open_customisation_modal(category_id: String = "portraits") -> void:
 	_populate_catalog_category(category_id)
 
 func close_customisation_modal() -> void:
+	_finish_study_preview()
 	if customisation_modal:
 		customisation_modal.visible = false
 	if purchase_confirm_modal:
@@ -5654,6 +5788,8 @@ func close_customisation_modal() -> void:
 	_update_nav_button_highlights()
 
 func close_all_modals(reset_nav: bool = true) -> void:
+	if customisation_modal and customisation_modal.visible:
+		_finish_study_preview()
 	if modal_backdrop: modal_backdrop.visible = false
 	if briefing_modal: briefing_modal.visible = false
 	if media_desk_modal: media_desk_modal.visible = false
@@ -6127,7 +6263,7 @@ func _on_buy_buff1_pressed() -> void:
 
 func _on_econ_desk_link_pressed() -> void:
 	var desk_script = load("res://PresidentialDesk.gd")
-	if desk_script and "requested_section" in desk_script:
+	if desk_script:
 		desk_script.requested_section = 2
 	get_tree().change_scene_to_file("res://PresidentialDesk.tscn")
 
@@ -6386,7 +6522,7 @@ func _show_office_directive_feedback(action: String, message: String) -> void:
 
 func _submit_office_directive(request: Dictionary) -> void:
 	var action := str(request.get("action", ""))
-	if not office_directive_id.is_empty():
+	if not office_directive_id.is_empty() or not study_order.is_empty():
 		return
 	if not pending_appointment_request_id.is_empty() or FileAccess.file_exists(_resolve_request_path()):
 		_show_office_directive_feedback(action, "A directive is already waiting for the simulation.")
@@ -6542,19 +6678,32 @@ func collapse_all_docks() -> void:
 	set_left_dock_expanded(false)
 	set_right_dock_expanded(false)
 
+func _resize_dock(dock: Control, expanded: bool) -> void:
+	var room := $OfficeEnvironment as Control
+	dock.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	dock.size = Vector2(340 if expanded else 240, room.size.y - 24 if expanded else 42)
+	if dock == left_dock:
+		var center := room.position + room.size * Vector2(0.5, 0.79)
+		dock.position = Vector2(center.x - dock.size.x / 2, room.position.y + 12 if expanded else center.y - 21)
+	else:
+		dock.visible = expanded
+		dock.position = room.position + Vector2(room.size.x - dock.size.x - 12, 12)
+
 func set_left_dock_expanded(expanded: bool) -> void:
 	if left_dock:
 		var content := left_dock.find_child("LeftDockContent", true, false) as Control
 		if content:
 			content.visible = expanded
+		_resize_dock(left_dock, expanded)
 		if toggle_left_dock_button:
-			toggle_left_dock_button.text = "▲" if expanded else "▼"
+			toggle_left_dock_button.text = "Presidential Desk    " + ("▲" if expanded else "▼")
 
 func set_right_dock_expanded(expanded: bool) -> void:
 	if right_dock:
 		var content := right_dock.find_child("RightDockContent", true, false) as Control
 		if content:
 			content.visible = expanded
+		_resize_dock(right_dock, expanded)
 		if toggle_right_dock_button:
 			toggle_right_dock_button.text = "▲" if expanded else "▼"
 
@@ -7062,6 +7211,11 @@ func _populate_portraits_and_flags() -> void:
 	f_hdr.set("theme_override_font_sizes/font_size", 12)
 	catalog_grid.add_child(f_hdr)
 
+	if not founding_flag.is_empty():
+		var national := preload("res://FlagRenderer.gd").header(catalog_grid, catalog_grid.get_child_count())
+		national.set_flag_data(founding_flag)
+		f_hdr.text = "National flag  /  Established at founding"
+		return
 	var flags: Array = ExecutiveOfficeCatalog.get_flags()
 	var selected_f_id: String = str(active_customization.get("selected_flag_id", "flag_navy_gold"))
 	for f in flags:
@@ -7090,6 +7244,14 @@ func _create_furniture_card(item: Dictionary, installed_id: String, owned: Array
 	var hbox := HBoxContainer.new()
 	hbox.set("theme_override_constants/separation", 14)
 	card.add_child(hbox)
+
+	var sample := TextureRect.new()
+	sample.texture = Study.thumbnail(item)
+	sample.custom_minimum_size = Vector2(112, 80)
+	sample.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sample.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(sample)
 
 	# Info VBox
 	var info_vbox := VBoxContainer.new()
@@ -7917,7 +8079,7 @@ func _try_run_cli_request_processor() -> Dictionary:
 			args.append("--state-file=" + norm_state)
 		if not req_path.is_empty():
 			args.append("--request-file=" + norm_req)
-		if not custom_save_path.is_empty():
+		if not custom_save_path.is_empty() and study_order.is_empty():
 			var norm_save := ProjectSettings.globalize_path(custom_save_path).simplify_path()
 			if OS.get_name() == "Windows":
 				norm_save = norm_save.replace("/", "\\")
@@ -7948,7 +8110,7 @@ func _try_run_cli_request_processor() -> Dictionary:
 					args.append("--state-file=" + ProjectSettings.globalize_path(state_path))
 				if not req_path.is_empty():
 					args.append("--request-file=" + ProjectSettings.globalize_path(req_path))
-				if not custom_save_path.is_empty():
+				if not custom_save_path.is_empty() and study_order.is_empty():
 					args.append("--save-file=" + ProjectSettings.globalize_path(custom_save_path))
 				var pid := OS.create_process("dotnet", args)
 				if pid < 0:
@@ -8044,6 +8206,12 @@ func check_for_decision_results() -> bool:
 
 	var res_dict: Dictionary = parsed
 	var res_req_id: String = str(res_dict.get("request_id", res_dict.get("RequestId", "")))
+	if not study_order.is_empty() and res_req_id != study_order.request_id:
+		return false
+	if not study_order.is_empty() and res_req_id == study_order.request_id:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))
+		_complete_study_order(res_dict)
+		return true
 	if not office_directive_id.is_empty() and res_req_id == office_directive_id:
 		office_directive_id = ""
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))

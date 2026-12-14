@@ -42,11 +42,26 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("country_name")]
     public string CountryName { get; init; } = string.Empty;
 
+    [JsonPropertyName("flag_data")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NationalFlag? FlagData { get; init; }
+
     [JsonPropertyName("current_president")]
     public string CurrentPresident { get; init; } = string.Empty;
 
     [JsonPropertyName("presidential_terms")]
     public IReadOnlyList<PresidentialTerm> PresidentialTerms { get; init; } = Array.Empty<PresidentialTerm>();
+
+    [JsonPropertyName("international_news")]
+    public IReadOnlyList<Dispatch> InternationalNews { get; init; } = Array.Empty<Dispatch>();
+
+    [JsonPropertyName("shareable_projects")]
+    public IReadOnlyList<PublicationOption> ShareableProjects { get; init; } = Array.Empty<PublicationOption>();
+
+    public sealed record Dispatch([property: JsonPropertyName("category")] string Category,
+        [property: JsonPropertyName("summary")] string Summary);
+    public sealed record PublicationOption([property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("name")] string Name);
 
     [JsonPropertyName("national_history")]
     public IReadOnlyList<NationalEvent> NationalHistory { get; init; } = Array.Empty<NationalEvent>();
@@ -2112,8 +2127,11 @@ public sealed record PresidentialDeskSnapshot
         return new PresidentialDeskSnapshot
         {
             CountryName = country.Name,
+            FlagData = country.FlagData,
             CurrentPresident = country.History.Terms.LastOrDefault()?.President ?? string.Empty,
             PresidentialTerms = country.History.Terms.ToArray(),
+            ShareableProjects = (country.Projects ?? new()).Where(p => p.IsCompleted && !country.PublishedProjectIds.Contains(p.Id))
+                .Select(p => new PublicationOption(p.Id, p.Name)).ToArray(),
             NationalHistory = country.History.Events.TakeLast(100).ToArray(),
             CountryId = country.Id,
             TreasuryBalance = country.Treasury.Balance,
@@ -2491,7 +2509,20 @@ public sealed record PresidentialDeskSnapshot
             resolvedAiDecision = otherCountry?.LastAIDecision;
         }
 
-        return Create(country, simulationTime, simulationTick, saveFilePath, latestDecisionResult, statusMessage, resolvedAiDecision, world.Countries);
+        var news = new List<Dispatch>();
+        var countries = world.Countries ?? new();
+        foreach (var peer in countries.Where(c => c.Id != country.Id))
+        {
+            if (peer.CentralBank.ForexUnlocked)
+                news.Add(new Dispatch("FX markets", $"{peer.Name} has entered the foreign exchange market."));
+            foreach (var project in peer.Projects.Where(p => p.IsCompleted && peer.PublishedProjectIds.Contains(p.Id)))
+                news.Add(new Dispatch("National development", $"{peer.Name} announces completion of {project.Name}."));
+        }
+        string Nation(string id) => countries.FirstOrDefault(c => c.Id == id)?.Name ?? id;
+        news.AddRange(world.Bulletins.TakeLast(30).Select(b => new Dispatch(b.Category,
+            string.IsNullOrEmpty(b.To) ? b.Summary : $"{Nation(b.From)} / {Nation(b.To)} - {b.Summary}")));
+        return Create(country, simulationTime, simulationTick, saveFilePath, latestDecisionResult, statusMessage, resolvedAiDecision, world.Countries)
+            with { InternationalNews = news.TakeLast(60).ToArray() };
     }
 }
 

@@ -1003,11 +1003,6 @@ expand_mode = 1
 stretch_mode = 5
 tooltip_text = "Republic Sovereign Crest"
 
-[node name="FlagIcon" type="Label" parent="InterfaceLayer/TopBar/TopBarHBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "🇿🇦"
-
 [node name="CountryBox" type="VBoxContainer" parent="InterfaceLayer/TopBar/TopBarHBox"]
 layout_mode = 2
 alignment = 1
@@ -1501,58 +1496,70 @@ text = "🚪 Sign Out"
 
 [node name="NavBarPanel" type="PanelContainer" parent="InterfaceLayer"]
 layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 136.0
-offset_bottom = 170.0
-grow_horizontal = 2
+offset_top = 130.0
+offset_right = 216.0
+offset_bottom = 1014.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_navbar")
 
-[node name="NavBarHBox" type="HBoxContainer" parent="InterfaceLayer/NavBarPanel"]
+[node name="NavBarHBox" type="VBoxContainer" parent="InterfaceLayer/NavBarPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="NavOverviewButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "★ 1. Executive Office"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Executive Office"
+autowrap_mode = 2
+
 
 [node name="NavCabinetButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "2. Cabinet & Ministers"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Cabinet"
+autowrap_mode = 2
+
 
 [node name="NavEconomyButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "3. Economy & Taxes"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Economy & Taxes"
+autowrap_mode = 2
+
 
 [node name="NavCampaignButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "4. Campaign & Elections"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Campaign & Election"
+autowrap_mode = 2
+
 
 [node name="NavDiplomacyButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "5. Diplomacy & Trade"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Diplomacy & Trade"
+autowrap_mode = 2
+
 
 [node name="NavBriefingsButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "6. Presidential Briefings"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Presidential Briefings"
+autowrap_mode = 2
+
 
 [node name="NavCustomiseButton" type="Button" parent="InterfaceLayer/NavBarPanel/NavBarHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "🏛 7. Office Décor"
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 15
+text = "Office Decor"
+autowrap_mode = 2
+
 
 [node name="LeftDock" type="PanelContainer" parent="InterfaceLayer"]
 custom_minimum_size = Vector2(240, 0)
