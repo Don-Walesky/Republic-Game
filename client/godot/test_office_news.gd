@@ -24,6 +24,7 @@ func _run() -> void:
 	var office = load("res://ExecutiveOffice.tscn").instantiate()
 	root.add_child(office)
 	office.poll_timer.stop()
+	office.journal.set_layout(false)
 	var state: Dictionary = office.latest_state.duplicate(true)
 	state.flag_data = design
 	state.media_reports = [{"headline":"Public report"}, {"headline":"Withheld", "is_suppressed":true}]

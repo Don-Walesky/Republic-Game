@@ -172,9 +172,9 @@ func campaign(data: Dictionary) -> void:
 		var poll := float(data.get("campaign_polling", 0))
 		var detail := "Polling stood at %.1f%%. Reserves and endorsements added %.1f points. " % [poll, maxf(0, tally - poll)]
 		if data.get("election_won", false):
-			tip("won", "Victory • %.1f%%" % tally, detail + "Choose your official title and select Assume Office.", get_parent().btn_assume_office)
+			tip("won", "Victory • %.1f%%" % tally, detail + "Choose your official title and select Take office.", get_parent().btn_assume_office)
 		else:
-			tip("lost", "Short by %.1f points" % maxf(0, 50 - tally), detail + "Seek endorsements or build support before trying again.", get_parent().btn_tab_decisions)
+			tip("lost", "Short by %.1f points" % maxf(0, 50 - tally), detail + "Select Lead the opposition to organize for the next election.", get_parent().btn_assume_office)
 	elif data.get("campaign_polling", 0) >= 50:
 		tip("poll", "You have majority support", "Polling is an estimate. Check the campaign clock and your remaining funds before starting the election.", get_parent().btn_tab_election, "CAMPAIGN MANAGER")
 
@@ -185,7 +185,8 @@ func office(state: Dictionary, previous: Dictionary) -> void:
 	if decision.is_empty() and "Pending" in str(state.get("latest_decision_result", "")):
 		decision = str(state.latest_decision_result)
 	var project := str(state.get("active_project", "None"))
-	var days := int(state.get("next_election_day", -1)) - int(state.get("simulation_day", 0))
+	var cycle := preload("res://PlayingTime.gd").report(state)
+	var remaining := int(cycle.get("seconds_remaining",-1))
 	var resolved := (last_key.begins_with("crisis") and crisis in ["", "None"]) \
 		or (last_key.begins_with("decision") and decision in ["", "None"]) \
 		or (last_key == "approval" and float(state.get("approval_rating", 60)) >= 40) \
@@ -201,9 +202,9 @@ func office(state: Dictionary, previous: Dictionary) -> void:
 		tip("crisis" + crisis, "Crisis briefing", "%s is active. Open Presidential Briefings to review your options and their consequences." % crisis, room.nav_briefings_button)
 	elif decision not in ["", "None"] and (resolved or decision != str(previous.get("pending_decision", previous.get("latest_decision_result", "")))):
 		tip("decision" + decision, "A decision is waiting", "Open Presidential Briefings and compare the available responses before issuing a directive.", room.nav_briefings_button)
-	elif days >= 0 and days <= 3 and not shown.has(state.next_election_day):
-		shown[state.next_election_day] = true
-		tip("election" + str(state.next_election_day), "Election approaching", "Voting is scheduled for day %d. Open Campaign & Election to check your support." % state.next_election_day, room.nav_campaign_button)
+	elif remaining >= 0 and remaining <= 10800 and not shown.has(cycle.cycle):
+		shown[cycle.cycle] = true
+		tip("election" + str(cycle.cycle), "Election approaching", "Voting begins automatically within three hours of play. Review your support in Election.", room.nav_campaign_button)
 	elif float(state.get("approval_rating", 60)) < 40 and float(previous.get("approval_rating", 60)) >= 40:
 		tip("approval", "Approval below 40%", "Read the national headlines and check the impact of your tax policy before changing rates.", room.nav_economy_button)
 	elif project not in ["", "None"] and project != previous.get("active_project"):

@@ -146,5 +146,5 @@ func brief(role: int, manual := false) -> void:
 			var audit := str(data.get("campaign_accountant_general", {}).get("audit_status", "")).get_slice("—", 0)
 			say(role, "R %s remaining" % form._format_number(purse), audit + ". " + advice, form.btn_tab_decisions, manual)
 		4:
-			var advice := "Build a coalition before calling the election." if poll < 50 else "Protect your lead. Review outstanding commitments before voting."
+			var advice := "Build a coalition before election day." if poll < 50 else "Protect your lead. Review outstanding commitments before voting."
 			say(role, "Campaign assessment", (last_change + " " if last_change != "" else "Polling at %.1f%%. " % poll) + advice, form.btn_tab_groups if poll < 50 else form.btn_tab_election, manual)

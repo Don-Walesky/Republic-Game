@@ -47,6 +47,90 @@ using static Republic.Core.Client.PresidentialDeskBridge;
 
 internal static class InternationalDecisionService
 {
+    public static PresidentialActionResult HoldMeeting(string topic, bool delegated, string path, string? save, string? requestId)
+    {
+        var (envelope, country, time, tick, savePath, error) = ResolveAuthoritativeCountry(
+            path, save, requestId, "hold meeting");
+        if (error != null) return error;
+        var world = envelope?.State?.World;
+        var outcome = country!.History.Convene(country, time, topic, delegated);
+        var success = false;
+        var message = outcome ?? "Meeting unavailable. Check today's agenda, minister and funds.";
+        if (outcome != null)
+        {
+            try
+            {
+                if (world != null) SaveAuthoritativeState(world, time, tick + 1, savePath);
+                else SaveAuthoritativeState(country, time, tick + 1, savePath);
+                success = true;
+                var export = path.EndsWith(".sav", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".json") : path;
+                var snapshot = world != null
+                    ? PresidentialDeskSnapshot.Create(world, country, time, tick + 1, savePath)
+                    : PresidentialDeskSnapshot.Create(country, time, tick + 1, savePath, latestDecisionResult: outcome);
+                AtomicFileWriter.WriteAllTextSafely(export, Serialize(snapshot));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                message = success ? "Meeting saved. Refresh the desk to see the report." : "Could not save the meeting.";
+            }
+        }
+        var result = new PresidentialActionResult
+        {
+            RequestId = requestId ?? string.Empty, Success = success, Message = message,
+            Result = success ? "Success" : "Rejected", CountryName = country.Name
+        };
+        TryWriteResultFile(path, result);
+        return result;
+    }
+
+    public static PresidentialActionResult EnterpriseAction(string choice, string id, string market,
+        string path, string? save, string? requestId)
+    {
+        var (envelope, country, time, tick, savePath, error) = ResolveAuthoritativeCountry(
+            path,save,requestId,"review commercial agreement");
+        if (error != null) return error;
+        var nation = country!;
+        if (envelope?.State?.World == null)
+        {
+            var missing = CreateInvalidInputResult(path,"World unavailable.",requestId);
+            TryWriteResultFile(path,missing);
+            return missing;
+        }
+        var world = envelope.State.World;
+        var economy = nation.History.Enterprise;
+        var today = CivicEconomy.Today;
+        var collect = choice == "collect";
+        string? message = null;
+        if (envelope.State.Account == null || envelope.State.OnboardingStep == OnboardingStep.InOffice)
+        {
+            economy.Settle(nation,time,today);
+            message = collect ? economy.Receipt : economy.Act(nation,time,world.Countries,choice,id,market,today);
+        }
+        var saved = false;
+        if (message != null)
+        {
+            try
+            {
+                SaveAuthoritativeState(world,time,tick + 1,savePath);
+                saved = true;
+                var export = path.EndsWith(".sav",StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path,".json") : path;
+                AtomicFileWriter.WriteAllTextSafely(export, Serialize(PresidentialDeskSnapshot.Create(world,nation,time,tick+1,savePath)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                message = saved ? "Transaction saved. Refresh for the new report." : "Unable to save the transaction.";
+            }
+        }
+        var result = new PresidentialActionResult
+        {
+            RequestId = requestId ?? "", Success = saved, Result = saved ? "Success" : "Rejected",
+            Message = message ?? "Unavailable. Check the current offer, treasury, election result and market.",
+            CountryName = nation.Name
+        };
+        TryWriteResultFile(path,result);
+        return result;
+    }
+
     public static PresidentialActionResult PublishProject(string? id, string path, string? save, string? requestId)
     {
         var (envelope, country, time, tick, savePath, error) = ResolveAuthoritativeCountry(

@@ -88,6 +88,19 @@ func _piece(texture: Texture2D, coords: Array, tint := Color.WHITE, widen_desk :
 		points.append(position_uv * size)
 	draw_polygon(points, PackedColorArray([tint]), uvs, texture)
 
+var night := 0.0
+var city_lights := 0
+
+func update_capital(snapshot: Dictionary) -> void:
+	var clock := str(snapshot.get("simulation_time", "")).get_slice(", ", 1)
+	var hour := clock.get_slice(":", 0)
+	night = 0.0
+	if hour.is_valid_int():
+		var t := float(hour) + float(clock.get_slice(":", 1).get_slice(" ", 0)) / 60.0
+		night = smoothstep(5.0, 7.5, absf(t - 12.5))
+	city_lights = clampi(roundi(float(snapshot.get("infrastructure_condition", 0)) * 48), 0, 48)
+	queue_redraw()
+
 func _draw() -> void:
 	if installed.is_empty():
 		return
@@ -120,6 +133,22 @@ func _draw() -> void:
 		_piece(desk, [392,646,481,583,493,566,519,557,559,556,586,565,595,583,1066,583,1066,550,1190,550,1190,583,1224,583,1224,552,1243,552,1243,583,1293,644,1293,665,1260,685,1260,831,407,831,407,682,392,662])
 	else:
 		_piece(desk, [417,641,483,584,493,565,519,557,559,556,586,565,595,583,1066,583,1066,550,1190,550,1190,583,1224,583,1224,552,1243,552,1243,583,1295,642,1295,654,1270,663,1270,831,430,831,430,663,417,654], Color.WHITE, shell == MODERN or lighting == MODERN)
+
+	if night > 0:
+		draw_set_transform(Vector2.ZERO, 0, size / BOARD)
+		draw_rect(Rect2(0, 0, BOARD.x, BOARD.y), Color(0.035, 0.06, 0.18, 0.31 * night))
+		# Keep the velvet curtains, chair and hanging standards in the foreground.
+		for pane in [Rect2(488, 205, 120, 319), Rect2(736, 205, 200, 314), Rect2(1065, 205, 120, 319)]:
+			var tint := Color(0.02, 0.055, 0.16, 0.60 * night)
+			var fade := Color(tint, 0)
+			var a: Vector2 = pane.position
+			var b: Vector2 = pane.end
+			draw_polygon(PackedVector2Array([a, Vector2(b.x,a.y), b, Vector2(a.x,b.y)]),
+				PackedColorArray([tint, tint, fade, fade]))
+		for i in city_lights:
+			var pt := Vector2(746 + (i * 67) % 178, 413 + (i * 13) % 33)
+			draw_circle(pt, 1.45, Color(1, 0.83, 0.48, night * 0.9))
+		draw_set_transform(Vector2.ZERO)
 
 func place(node: Control, area: Rect2) -> void:
 	node.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)

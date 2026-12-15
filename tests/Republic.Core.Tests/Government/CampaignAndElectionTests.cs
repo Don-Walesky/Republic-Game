@@ -266,7 +266,7 @@ public sealed class CampaignAndElectionTests : IDisposable
     }
 
     [Fact]
-    public void ResolveElectionNight_UnderFiftyPercent_DefeatedAndAllowsRally()
+    public void ResolveElectionNight_UnderFiftyPercent_EntersOpposition()
     {
         SetupWorldAtAdvisersStage();
         PresidentialDeskBridge.EnterCampaignHeadquartersDecision(stateFilePath: _statePath, saveFilePath: _savePath);
@@ -295,5 +295,11 @@ public sealed class CampaignAndElectionTests : IDisposable
         Assert.False(electionResult.ElectionWon);
         Assert.True(electionResult.ElectionTally < 50.0m);
         Assert.Contains("DEFEAT", electionResult.ElectionSummary);
+        var saved = PresidentialDeskBridge.LoadAuthoritativeState(_savePath);
+        var nation = saved!.State!.World.Countries.First();
+        Assert.True(nation.History.Career.Opposition);
+        Assert.Equal(nation.OppositionParty!.Name,nation.History.Career.PlayerParty);
+        Assert.False(PresidentialDeskBridge.ResolveElectionDecisionAction(_statePath,_savePath).Success);
+        Assert.False(PresidentialDeskBridge.AssumeOfficeDecisionAction(_statePath,_savePath).Success);
     }
 }

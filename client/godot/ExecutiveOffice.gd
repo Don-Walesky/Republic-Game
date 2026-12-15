@@ -2147,6 +2147,16 @@ const Curves := preload("res://RepublicCurves.gd")
 func _enter_tree() -> void:
 	Curves.apply(self)
 
+const PlayClock := preload("res://PlayingTime.gd")
+var playing := PlayClock.new()
+
+func _send_playtime(value: int) -> bool:
+	if not office_directive_id.is_empty() or not pending_appointment_request_id.is_empty() or not study_order.is_empty() or FileAccess.file_exists(_resolve_request_path()):
+		return false
+	_submit_office_directive({"action":"play_clock","played_seconds":value})
+	return not office_directive_id.is_empty()
+
+var journal := preload("res://PresidentialJournal.gd").new()
 var news_rail := preload("res://OfficeNews.gd").new()
 
 func _layout_header() -> void:
@@ -2157,8 +2167,8 @@ func _layout_header() -> void:
 	var room := $OfficeEnvironment as Control
 	room.offset_top = below
 	room.offset_bottom = -100
-	room.offset_left = 142
-	room.offset_right = -300
+	room.offset_left = 0 if journal.compact else 142
+	room.offset_right = 0 if journal.compact else -300
 	nav_bar_panel.position = Vector2(0, below)
 	nav_bar_panel.size = Vector2(142, room.size.y)
 	news_rail.position = Vector2(room.position.x + room.size.x, below)
@@ -2237,7 +2247,9 @@ func _ready() -> void:
 
 	# Progressive Disclosure: Start docks collapsed
 	collapse_all_docks()
-
+	playing.attach(self,_send_playtime)
+	add_child(journal)
+	journal.setup(self, "user://journal.cfg" if custom_save_path.is_empty() else custom_save_path.get_base_dir().path_join("journal.cfg"))
 	load_live_state()
 
 const Study = preload("res://PresidentialStudy.gd")
@@ -2275,8 +2287,8 @@ func _install_office_scene_details() -> void:
 	study.hotspot("Intelligence briefing", Rect2(731, 571, 285, 72), Callable(), intelligence_dossier)
 	study.hotspot("Executive inbox", Rect2(1052, 534, 146, 109), Callable(), executive_inbox)
 	study.hotspot("Capital view", Rect2(750, 234, 172, 196), _on_capital_window_pressed)
-	study.hotspot("National archive", Rect2(30, 203, 264, 320), navigate_to_section.bind(Section.BRIEFINGS))
-	study.hotspot("Cabinet meeting", Rect2(90, 585, 251, 235), navigate_to_section.bind(Section.GOVERNMENT))
+	study.hotspot("National archive", Rect2(30, 203, 264, 320), journal.open.bind("Legacy"))
+	study.hotspot("Cabinet meeting", Rect2(90, 585, 251, 235), journal.open.bind("Cabinet"))
 	study.hotspot("Visitor seating", Rect2(1340, 583, 225, 241), open_customisation_modal.bind("visitor_seating"))
 	study.hotspot("Desk and presidential chair", Rect2(747, 436, 184, 134), open_customisation_modal.bind("desk_and_chair"))
 	study.hotspot("State flag and portrait", Rect2(622, 202, 116, 357), _on_presidential_portrait_pressed)
@@ -2904,6 +2916,11 @@ func load_state_from_file(file_path: String) -> bool:
 	return true
 
 func display_missing_state() -> void:
+	if journal.is_inside_tree():
+		playing.enabled = false
+		journal.sync({})
+		if study:
+			study.update_capital({})
 	latest_state = {}
 	if country_label:
 		country_label.text = "Country: [No State Loaded]"
@@ -2985,7 +3002,15 @@ func display_corrupted_state() -> void:
 		state_status_label.text = "Status: Corrupt State JSON"
 
 func apply_state(state: Dictionary) -> void:
-	guide.office(state, latest_state)
+	if journal.is_inside_tree():
+		playing.start(current_state_path,PlayClock.report(state))
+		journal.sync(state)
+	if study:
+		study.update_capital(state)
+	if guide.is_inside_tree():
+		guide.office(state, latest_state)
+	if journal.compact:
+		guide.dismiss()
 	news_rail.publish(state)
 	latest_state = state
 	var design = state.get("flag_data")
@@ -3349,10 +3374,11 @@ func apply_state(state: Dictionary) -> void:
 	# 11. Session Briefing Toast Update
 	update_session_briefing(state)
 	if session_briefing_toast and not session_briefing_toast.visible:
-		show_session_briefing(true)
+		if not journal.compact:
+			show_session_briefing(true)
 
 	# 12. Critical Alert Trigger
-	if has_crisis:
+	if has_crisis and not journal.compact:
 		trigger_dock_alert("right")
 
 	_update_modern_office_visuals(state)
@@ -3362,7 +3388,9 @@ func apply_state(state: Dictionary) -> void:
 func _update_modern_office_visuals(state: Dictionary) -> void:
 	# 1. TopBar President Card
 	if top_president_name:
-		var p_name := str(state.get("president_name", "")).strip_edges()
+		var p_name := str(state.get("current_president", "")).strip_edges()
+		if p_name.is_empty():
+			p_name = str(state.get("president_name", "")).strip_edges()
 		if p_name.is_empty():
 			top_president_name.text = str(state.get("player_display_name", "[Unavailable]"))
 		else:
@@ -3372,15 +3400,23 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 	var player_title: String = str(state.get("player_title", "Madam President" if player_gender.to_lower() == "female" else "Mr. President"))
 	var player_avatar: String = str(state.get("player_avatar", "👩‍💼" if player_gender.to_lower() == "female" else "👨‍💼"))
 	if top_president_avatar:
+		var serving := str(state.get("current_president",""))
+		if not serving.is_empty() and serving != str(state.get("player_display_name","")):
+			player_avatar = "★"
+			player_title = "President"
 		top_president_avatar.text = player_avatar
 	if top_president_role:
 		top_president_role.text = player_title
 
 	if top_president_term:
 		if state.has("simulation_day"):
-			var sim_day: int = int(state.get("simulation_day", 0))
-			var year_start: int = 2026 + int(sim_day / 365)
-			top_president_term.text = "Term 1 | %d - %d" % [year_start, year_start + 4]
+			var terms: Array = state.get("presidential_terms", [])
+			var serving := str(state.get("current_president",""))
+			var count := 0
+			for term in terms:
+				if term.get("President", term.get("president", "")) == serving:
+					count += 1
+			top_president_term.text = ("Term %d   |   " % count if count and not serving.is_empty() else "") + "Day %d" % state.simulation_day
 		else:
 			top_president_term.text = "[Unavailable]"
 
@@ -3462,12 +3498,10 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 			obj_bar2.value = 0.0
 
 	if obj_val3 and obj_bar3:
-		if state.has("next_election_day") and state.has("simulation_day"):
-			var sim_d: int = int(state.get("simulation_day", 0))
-			var next_e: int = int(state.get("next_election_day", 0))
-			var days_rem: int = max(0, next_e - sim_d)
-			obj_val3.text = "%d days" % days_rem
-			obj_bar3.value = max(0.0, min(100.0, (1.0 - (float(days_rem) / max(1.0, float(next_e)))) * 100.0))
+		var career := PlayClock.report(state)
+		if not career.is_empty():
+			obj_val3.text = "%dh" % ceili(float(career.seconds_remaining)/3600)
+			obj_bar3.value = 100.0 * (1.0 - float(career.seconds_remaining)/PlayClock.PERIOD)
 		else:
 			obj_val3.text = "[Unavailable]"
 			obj_bar3.value = 0.0
@@ -5702,6 +5736,11 @@ func _on_intelligence_dossier_pressed() -> void:
 	open_dossier_modal()
 
 func _on_blotter_button_pressed() -> void:
+	if journal.compact:
+		status_ticker_label.text = "Executive Desk: Presidential agenda."
+		if journal.is_inside_tree():
+			journal.open("Today")
+		return
 	if is_session_briefing_visible():
 		dismiss_session_briefing()
 	else:
@@ -5713,6 +5752,10 @@ func _on_blotter_button_pressed() -> void:
 		status_ticker_label.text = "Executive Desk: Presidential blotter and schedule reviewed."
 
 func _on_capital_window_pressed() -> void:
+	if journal.compact:
+		if journal.is_inside_tree():
+			journal.open("Nation")
+		return
 	var time_str := str(latest_state.get("simulation_time", "Day 0, 00:00 WAT"))
 	var stab_str := str(latest_state.get("stability", "Stable"))
 	if status_ticker_label:
@@ -6526,6 +6569,10 @@ var commitment_details: Label
 var commitment_actions: HBoxContainer
 
 func _show_office_directive_feedback(action: String, message: String) -> void:
+	if action == "play_clock":
+		return
+	if action in ["hold_meeting", "crisis_response", "refresh_governance", "opposition_action", "enterprise"]:
+		journal.notice.text = message
 	if status_ticker_label:
 		status_ticker_label.text = message
 	if action == "central_bank" and reserve_feedback:
@@ -6696,6 +6743,7 @@ func _resize_dock(dock: Control, expanded: bool) -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	dock.size = Vector2(340 if expanded else 240, room.size.y - 24 if expanded else 42)
 	if dock == left_dock:
+		dock.visible = expanded or not journal.compact
 		var center := room.position + room.size * Vector2(0.5, 0.79)
 		dock.position = Vector2(center.x - dock.size.x / 2, room.position.y + 12 if expanded else center.y - 21)
 	else:
@@ -6709,7 +6757,7 @@ func set_left_dock_expanded(expanded: bool) -> void:
 			content.visible = expanded
 		_resize_dock(left_dock, expanded)
 		if toggle_left_dock_button:
-			toggle_left_dock_button.text = "Presidential Desk    " + ("▲" if expanded else "▼")
+			toggle_left_dock_button.text = ("" if journal.compact else "Presidential Desk    ") + ("▲" if expanded else "▼")
 
 func set_right_dock_expanded(expanded: bool) -> void:
 	if right_dock:
@@ -8231,6 +8279,8 @@ func check_for_decision_results() -> bool:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))
 		if not current_state_path.is_empty():
 			load_state_from_file(current_state_path)
+		if office_directive_action != "play_clock" and journal.shade.visible and journal.page != "Review decision":
+			journal.refresh()
 		_show_office_directive_feedback(office_directive_action, str(res_dict.get("message", "Directive processed.")))
 		return true
 

@@ -839,6 +839,9 @@ internal static class DomesticDecisionService
             outcomeMessage = $"Emergency Austerity Decree enacted: Reallocated {RepuTreasury.Format(Influx)} to liquid operating reserves from ministerial reductions. Public approval adjusted to {country.HappinessRating:0.#}%, stability at {country.BaselineStability:0.#}%.";
         }
 
+        country.History.Publish(country, simTime, "Decree",
+            normalizedDecree is "civic_relief" or "relief" ? "President approves civic relief" : "President orders ministerial cuts",
+            outcomeMessage);
         envelope.State.CurrentTick = tick + 1;
         envelope.SavedAt = DateTimeOffset.UtcNow;
 

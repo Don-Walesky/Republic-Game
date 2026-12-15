@@ -71,7 +71,7 @@ static func launch_test(index: int, tree: SceneTree) -> String:
 		return "Test start failed. Rebuild Republic.Cli and check the .NET runtime."
 	select_slot(folder)
 	if index == 0:
-		Engine.set_meta("launch_to_campaign_hq", true)
+		Engine.set_meta("preview_campaign", true)
 		tree.change_scene_to_file("res://Onboarding.tscn")
 	else:
 		tree.change_scene_to_file("res://ExecutiveOffice.tscn")

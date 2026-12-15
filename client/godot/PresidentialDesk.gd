@@ -228,7 +228,27 @@ const Decision := preload("res://DecisionStyle.gd")
 const Nav := preload("res://RepublicNavigation.gd")
 var guide := preload("res://PlayerGuide.gd").new()
 
+const PlayClock := preload("res://PlayingTime.gd")
+var playing := PlayClock.new()
+
+func _send_playtime(value: int) -> bool:
+	var path := _resolve_request_path(_active_state_path)
+	if _is_waiting_for_decision or FileAccess.file_exists(path) or _user_is_adjusting:
+		return false
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	if not file:
+		return false
+	_active_request_id = "clock_" + str(Time.get_ticks_usec())
+	file.store_string(JSON.stringify({"action":"play_clock","played_seconds":value,"request_id":_active_request_id}))
+	file.close()
+	_pending_request_path = path
+	_is_waiting_for_decision = true
+	_request_wait_timer = 0
+	_try_run_cli_request_processor()
+	return true
+
 func _ready() -> void:
+	playing.attach(self,_send_playtime)
 	add_child(guide)
 	guide.card.position.y = 220
 	Decision.apply(accept_trade_button, Decision.Action.APPROVE)
@@ -529,7 +549,8 @@ func _init_controls() -> void:
 		if hold_town_hall_button:
 			hold_town_hall_button.disabled = false
 		if contest_election_button:
-			contest_election_button.disabled = false
+			contest_election_button.disabled = true
+			contest_election_button.text = "Automatic election"
 		if cancel_election_action_button:
 			cancel_election_action_button.disabled = false
 		if appoint_technocrat_finance_button:
@@ -580,7 +601,7 @@ func _setup_tooltips() -> void:
 	if hold_town_hall_button:
 		hold_town_hall_button.tooltip_text = "Hold Citizen Town Hall:\n• Cost: R 50,000\n• Effect: Public Approval +1.0%, Stability +1.5%, Polling +1.5%\n• Risk: Modest treasury expenditure"
 	if contest_election_button:
-		contest_election_button.tooltip_text = "Contest Democratic Election:\n• Cost: Zero\n• Effect: Renews presidential mandate (+2.5% Approval, +2.0% Stability) if polling exceeds opposition\n• Risk: Democratic defeat if opposition leads"
+		contest_election_button.tooltip_text = "Elections run automatically every 5,000 hours of play."
 	if proposed_rate_spinbox:
 		proposed_rate_spinbox.tooltip_text = "Income Tax Rate (%):\n• Baseline: 25.0%\n• Effect: Each 1% hike generates revenue but reduces Approval by 0.5% and Stability by 0.3%"
 	if start_road_project_button:
@@ -884,6 +905,10 @@ func load_state_from_file(path: String) -> bool:
 	_active_state_path = path
 	_last_modified_time = FileAccess.get_modified_time(path)
 	_latest_state = data
+	var career := PlayClock.report(data)
+	playing.start(path,career)
+	if career.get("opposition",false) and get_tree().current_scene == self:
+		_on_switch_to_executive_office_button_pressed.call_deferred()
 	_is_connected = true
 
 	apply_state(data)
@@ -947,7 +972,9 @@ func apply_state(data: Dictionary) -> void:
 		else:
 			ruling_party_label.text = "Ruling party: " + ruling_party
 	if election_label:
-		if next_election_day > 0:
+		if not PlayClock.report(data).is_empty():
+			election_label.text = "Next election in " + PlayClock.duration(int(PlayClock.report(data).seconds_remaining)) + " of play"
+		elif next_election_day > 0:
 			election_label.text = "Election: %s (Next Election: Day %d)" % [election, next_election_day]
 		else:
 			election_label.text = "Election: " + election
@@ -1462,8 +1489,8 @@ func _on_hold_campaign_rally_button_pressed() -> void:
 
 ## Handler for contest election button
 func _on_contest_election_button_pressed() -> void:
-	execute_contest_election(true)
-
+	if election_status_label:
+		election_status_label.text = "Next election after " + PlayClock.duration(maxi(0,playing.deadline - int(playing.elapsed))) + " of play."
 
 ## Handler for cancel election action button
 func _on_cancel_election_action_button_pressed() -> void:

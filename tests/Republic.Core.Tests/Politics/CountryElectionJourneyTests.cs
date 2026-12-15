@@ -49,7 +49,7 @@ public sealed class CountryElectionJourneyTests
             Assert.Equal("National Civic Front", snapshot.OppositionParty);
             Assert.True(snapshot.PollingSupport >= 50.0);
             Assert.True(snapshot.OppositionSupport >= 40.0);
-            Assert.True(snapshot.NextElectionDay > 0);
+            Assert.Equal(0, snapshot.NextElectionDay);
         }
         finally
         {
@@ -225,6 +225,7 @@ public sealed class CountryElectionJourneyTests
             Assert.NotNull(envelope.State);
             var country = envelope.State.World.Countries.First();
             country.HappinessRating = 85.0;
+            country.History.Career.PlayedSeconds = ElectoralCareer.Period;
             File.WriteAllText(tempSaveFile, serializer.Serialize(envelope));
 
             var result = PresidentialDeskBridge.ApplyElectionDecision(
@@ -278,6 +279,7 @@ public sealed class CountryElectionJourneyTests
             {
                 country.OppositionParty = country.OppositionParty with { Support = 70.0 };
             }
+            country.History.Career.PlayedSeconds = ElectoralCareer.Period;
             File.WriteAllText(tempSaveFile, serializer.Serialize(envelope));
 
             var result = PresidentialDeskBridge.ApplyElectionDecision(
@@ -348,7 +350,8 @@ public sealed class CountryElectionJourneyTests
             File.Delete(resultFile);
             var electionRequest = new
             {
-                action = "contest_election",
+                action = "play_clock",
+                played_seconds = ElectoralCareer.Period,
                 confirmed = true,
                 request_id = "req-election-002"
             };

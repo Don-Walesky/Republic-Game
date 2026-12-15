@@ -51,7 +51,7 @@ internal static class ElectionDecisionService
         bool confirmed = true,
         string? stateFilePath = null,
         string? saveFilePath = null,
-        string? requestId = null)
+        string? requestId = null, long? playedSeconds = null, string? oppositionAction = null)
     {
         var targetStatePath = stateFilePath ?? ResolveDefaultStateFilePath();
         string? snapshotCountryId = null;
@@ -277,6 +277,46 @@ internal static class ElectionDecisionService
             return cancelResult;
         }
 
+        if (envelope.State.Account != null && envelope.State.OnboardingStep != OnboardingStep.InOffice)
+        {
+            var blocked = CreateInvalidInputResult(targetStatePath, "Contest the founding ballot first.", requestId);
+            TryWriteResultFile(targetStatePath, blocked);
+            return blocked;
+        }
+        var career = country.History.Career;
+        career.Identify(country, envelope.State.Account?.GetPublicIdentity());
+        PresidentialActionResult Reject(string reason)
+        {
+            var blocked = new PresidentialActionResult { RequestId = requestId ?? "", Success = false,
+                Result = "Unavailable", Message = reason };
+            TryWriteResultFile(targetStatePath, blocked);
+            return blocked;
+        }
+        if (playedSeconds is long checkpoint)
+        {
+            if (checkpoint < career.PlayedSeconds || checkpoint > career.PlayedSeconds + career.Remaining)
+                return Reject("Invalid playtime checkpoint. Refresh the current profile.");
+            career.PlayedSeconds = checkpoint;
+            country.History.Enterprise.Settle(country,simTime,CivicEconomy.Today);
+        }
+        if (career.Remaining > 0)
+        {
+            if (playedSeconds == null && oppositionAction == null)
+                return Reject($"Election locked. {career.Remaining / 3600.0:N2} playing hours remain.");
+            var message = oppositionAction == null ? "Playtime saved." : career.Organize(country, simTime, oppositionAction);
+            if (message == null) return Reject("Outreach is unavailable. Check your role and organizing schedule.");
+            envelope.SavedAt = DateTimeOffset.UtcNow;
+            AtomicFileWriter.WriteAllTextSafely(targetSavePath, new JsonStateSerializer().Serialize(envelope));
+            var output = targetStatePath.EndsWith(".sav", StringComparison.OrdinalIgnoreCase)
+                ? Path.ChangeExtension(targetStatePath, ".json") : targetStatePath;
+            AtomicFileWriter.WriteAllTextSafely(output, Serialize(PresidentialDeskSnapshot.Create(
+                envelope.State.World, country, simTime, tick, targetSavePath)));
+            var receipt = new PresidentialActionResult { RequestId = requestId ?? "", Success = true,
+                Result = "Success", Message = message };
+            TryWriteResultFile(output, receipt);
+            return receipt;
+        }
+
         // Dynamically link public approval to voter sentiment
         var approvalDelta = (country.HappinessRating - 50.0) * 0.2;
         var effectiveRulingSupport = Math.Clamp((country.RulingParty?.Support ?? 55.0) + approvalDelta, 5.0, 95.0);
@@ -291,7 +331,7 @@ internal static class ElectionDecisionService
         }
 
         var electionBoundary = country.LastElection is { } last && last.Boundary.UtcTimestamp >= simTime.UtcTimestamp
-            ? last.Boundary.Add(TimeSpan.FromDays(30))
+            ? last.Boundary.Add(TimeSpan.FromSeconds(1))
             : simTime;
         if (country.History.Terms.Count == 0 && envelope.State.Account is { } account)
             country.History.Terms.Add(new(account.GetPublicIdentity(), country.RulingParty!.Name, null, null));
@@ -335,6 +375,17 @@ internal static class ElectionDecisionService
             outcomeMessage = $"Democratic Transition: {election.WinnerPartyName} won the national election with {election.WinnerSupport:0.#}% of the vote ({election.LoserPartyName}: {election.LoserSupport:0.#}%). Opposition assumes the ruling executive mandate. Ministerial portfolios vacated for incoming administration.";
         }
 
+        career.Elections++;
+        career.Opposition = election.WinnerPartyName != career.PlayerParty;
+        career.NextOutreach = career.PlayedSeconds;
+        career.LastAction = "";
+        career.LastResult = career.Opposition
+            ? $"{career.PlayerParty} is in opposition. Organize to regain office in the next election."
+            : $"{career.PlayerParty} holds the presidency for another 5,000 playing hours.";
+        outcomeMessage += " " + career.LastResult;
+        // Each new contest starts competitively. The certified totals remain in LastReturn.
+        country.RulingParty = country.RulingParty! with { Support = 55 };
+        country.OppositionParty = country.OppositionParty! with { Support = 45 };
         envelope.State.SaveTimestamp = electionBoundary.UtcTimestamp;
         simTime = electionBoundary;
         envelope.State.CurrentTick = tick + 1;
@@ -391,7 +442,7 @@ internal static class ElectionDecisionService
             RulingParty = country.RulingParty?.Name ?? "Democratic Union",
             OppositionParty = country.OppositionParty?.Name ?? "None",
             ElectionResult = election.ToString(),
-            IsReelected = isReelected
+            IsReelected = !career.Opposition, ElectionWon = !career.Opposition
         };
 
         TryWriteResultFile(exportPath, successResult);
@@ -489,20 +540,41 @@ internal static class ElectionDecisionService
             return noCountryResult;
         }
 
-        var (won, electionSummary, tally) = CampaignService.ResolveElectionNight(country);
-        var electionTime = new RepublicTime(envelope.State.SaveTimestamp, envelope.State.SaveTimestamp);
-        if (!won)
-            country.History.Publish(country, electionTime, "Election",
-                $"{country.Name} presidential contender falls short of a majority", electionSummary);
-
-        if (won)
+        if (country.CampaignOffice.ElectionResolved || envelope.State.OnboardingStep != OnboardingStep.CampaignHeadquarters)
         {
-            if (country.History.Terms.Count == 0)
-                country.History.Inaugurate(country, electionTime,
-                    envelope.State.Account.GetPublicIdentity(), country.RulingParty!.Name, (double)tally);
-            envelope.State.OnboardingStep = OnboardingStep.InOffice;
-            envelope.State.Account.CurrentStep = OnboardingStep.InOffice;
+            var denied = CreateInvalidInputResult(targetStatePath, "The founding ballot requires an open campaign and can only run once.", requestId);
+            TryWriteResultFile(targetStatePath, denied);
+            return denied;
         }
+        var electionTime = new RepublicTime(envelope.State.SaveTimestamp, envelope.State.SaveTimestamp);
+        country.History.Enterprise.Settle(country,electionTime,CivicEconomy.Today);
+        if (country.RulingParty == null) country.FoundParty("Democratic Union", electionTime,55);
+        if (country.OppositionParty == null) country.FoundParty("National Civic Front",electionTime);
+        var player = envelope.State.Account.GetPublicIdentity();
+        country.History.Career.Identify(country, player);
+        var (won, electionSummary, tally) = CampaignService.ResolveElectionNight(country);
+        var rival = country.CampaignOffice.ElectionBreakdown.Where(pair => pair.Key != "Player")
+            .MaxBy(pair => pair.Value);
+        var governing = country.RulingParty!;
+        var challenger = country.OppositionParty!;
+        if (!won)
+        {
+            country.RulingParty = challenger with { Role = PoliticalPartyRole.Ruling, Support = 55 };
+            country.OppositionParty = governing with { Role = PoliticalPartyRole.Opposition, Support = 45 };
+            country.History.Career.Opposition = true;
+        }
+        else
+        {
+            country.RulingParty = governing with { Support = 55 };
+            country.OppositionParty = challenger with { Support = 45 };
+            country.RuralRoadCommitment?.BeginTerm(electionTime);
+        }
+        country.History.Career.LastResult = electionSummary;
+        country.History.Publish(country,electionTime,"Election","Founding ballot certified",electionSummary);
+        country.History.Inaugurate(country,electionTime,won ? player : rival.Key,
+            country.RulingParty.Name,won ? (double)tally : (double)rival.Value);
+        envelope.State.OnboardingStep = OnboardingStep.InOffice;
+        envelope.State.Account.CurrentStep = OnboardingStep.InOffice;
 
         envelope.SavedAt = DateTimeOffset.UtcNow;
         var serializer = new JsonStateSerializer();

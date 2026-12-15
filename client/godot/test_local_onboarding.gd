@@ -53,6 +53,38 @@ func _run() -> void:
 		current_scene.btn_email_login.pressed.emit()
 		await scene_changed
 		check(current_scene.confirmed_panel.visible, "Return to own country")
+		form = current_scene
+		form._on_proceed_leadership_pressed()
+		form._on_technocrat_toggled()
+		form._on_visionary_toggled()
+		form._on_confirm_leadership_pressed()
+		form._on_plan_clicked("industrialisation_first",form.btn_plan_1)
+		form._on_plan_clicked("agricultural_transformation",form.btn_plan_2)
+		form._on_plan_clicked("technology_and_innovation",form.btn_plan_3)
+		form._on_plan_clicked("infrastructure_revolution",form.btn_plan_4)
+		form._on_confirm_plans_pressed()
+		form._on_proceed_phase4_pressed()
+		form._on_confirm_advisers_pressed()
+		check(form.campaign_panel.visible,"Founding campaign opens before government")
+		form._on_contest_election_pressed()
+		check(form.active_campaign_data.get("election_resolved",false),"Founding ballot resolved")
+		form._on_assume_office_pressed()
+		for frame in 8:
+			await process_frame
+		check(current_scene != form and current_scene.has_node("OfficeEnvironment"),"Enter the national game after the founding ballot")
+		var first := Profiles.session(Profiles.active())
+		check(first.get("onboarding_step","") == "InOffice","First term recorded")
+		check(first.get("election_resolved",false),"Founding result persists")
+		check(first.get("enterprise",{}).get("paid_date") == first.get("enterprise",{}).get("independence"),"Founding gift on Independence Day")
+		if current_scene.has_node("OfficeEnvironment"):
+			var clock = current_scene.playing
+			check(clock.enabled and clock.deadline == 18000000, "Play clock starts on first term")
+			clock.advance(18000000.0)
+			var until := Time.get_ticks_msec() + 20000
+			while not current_scene.office_directive_id.is_empty() and Time.get_ticks_msec() < until:
+				await create_timer(0.15).timeout
+			check(current_scene.journal.career().get("cycle") == 2, "First recurring ballot through desktop CLI")
+			check(current_scene.journal.page == "Election", "Scheduled result opens the broadcast")
 	for i in 4:
 		change_scene_to_file("res://Auth.tscn")
 		await scene_changed
@@ -65,7 +97,7 @@ func _run() -> void:
 			if i == 0:
 				check(current_scene.get_node("PanelContainer/VBox/ScreenCampaignHq").visible and data.get("campaign_purse", 0) > 0, "Campaign ready")
 			else:
-				check(int(data.next_election_day) > int(data.simulation_day), "Future election")
+				check(int(data.presidential_life.career.seconds_remaining) == 18000000, "Full playing-time election cycle")
 				check(data.shareable_projects.size() == [0, 0, 2, 5][i], "Completed projects")
 				check(data.cabinet.filter(func(seat): return seat.is_appointed).size() == [0, 0, 3, 9][i], "Minister appointments")
 				check(current_scene.latest_state.get("country_name") == "Republic of Neravia" and data.onboarding_step == "InOffice", "Office ready")

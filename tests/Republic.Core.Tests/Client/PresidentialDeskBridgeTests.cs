@@ -2806,6 +2806,7 @@ public sealed class PresidentialDeskBridgeTests
             }, CabinetPortfolio.Finance);
             Assert.Equal(0.90, country.StateCapacity?.CivilServiceQuality);
 
+            country.History.Career.PlayedSeconds = 18_000_000;
             PresidentialDeskBridge.ExportState(country, time, 1, tempStateFile, tempSaveFile);
 
             var result = PresidentialDeskBridge.ApplyElectionDecision(

@@ -46,6 +46,12 @@ public sealed record PresidentialDeskSnapshot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NationalFlag? FlagData { get; init; }
 
+    [JsonPropertyName("enterprise")]
+    public object? Enterprise { get; init; }
+
+    [JsonPropertyName("presidential_life")]
+    public object? PresidentialLife { get; init; }
+
     [JsonPropertyName("current_president")]
     public string CurrentPresident { get; init; } = string.Empty;
 
@@ -62,6 +68,12 @@ public sealed record PresidentialDeskSnapshot
         [property: JsonPropertyName("summary")] string Summary);
     public sealed record PublicationOption([property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("name")] string Name);
+
+    [JsonPropertyName("audit_due_day")]
+    public long? AuditDueDay { get; init; }
+
+    [JsonPropertyName("meetings_today")]
+    public IReadOnlyList<string> MeetingsToday { get; init; } = Array.Empty<string>();
 
     [JsonPropertyName("national_history")]
     public IReadOnlyList<NationalEvent> NationalHistory { get; init; } = Array.Empty<NationalEvent>();
@@ -154,7 +166,7 @@ public sealed record PresidentialDeskSnapshot
     /// Gets the scheduled simulation day for the next national election.
     /// </summary>
     [JsonPropertyName("next_election_day")]
-    public long NextElectionDay { get; init; } = 30;
+    public long NextElectionDay { get; init; }
 
     /// <summary>
     /// Gets the executive cabinet summary text showing ministerial appointments.
@@ -1287,9 +1299,7 @@ public sealed record PresidentialDeskSnapshot
         var oppositionPartyName = country.OppositionParty?.Name ?? "None";
         var pollingSupport = country.RulingParty?.Support ?? 0.0;
         var oppositionSupport = country.OppositionParty?.Support ?? 0.0;
-        long nextElectionDay = country.LastElection != null
-            ? country.LastElection.Boundary.DayNumber + 30
-            : simulationTime.DayNumber + 30;
+        const long nextElectionDay = 0; // Elections follow foreground playtime, independent of simulation days.
 
         string electionText;
         if (country.LastElection != null)
@@ -2128,10 +2138,15 @@ public sealed record PresidentialDeskSnapshot
         {
             CountryName = country.Name,
             FlagData = country.FlagData,
+            Enterprise = country.History.Enterprise.Report(country,CivicEconomy.Today),
+            PresidentialLife = country.History.LifeReport(country, simulationTime.DayNumber),
             CurrentPresident = country.History.Terms.LastOrDefault()?.President ?? string.Empty,
             PresidentialTerms = country.History.Terms.ToArray(),
             ShareableProjects = (country.Projects ?? new()).Where(p => p.IsCompleted && !country.PublishedProjectIds.Contains(p.Id))
                 .Select(p => new PublicationOption(p.Id, p.Name)).ToArray(),
+            AuditDueDay = country.History.AuditDueDay,
+            MeetingsToday = country.History.AgendaDay == simulationTime.DayNumber
+                ? country.History.Meetings.ToArray() : Array.Empty<string>(),
             NationalHistory = country.History.Events.TakeLast(100).ToArray(),
             CountryId = country.Id,
             TreasuryBalance = country.Treasury.Balance,

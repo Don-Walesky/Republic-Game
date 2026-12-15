@@ -334,7 +334,10 @@ func _campaign_card(panel: PanelContainer) -> void:
 
 var guide := preload("res://PlayerGuide.gd").new()
 
+var playing := preload("res://PlayingTime.gd").new()
+
 func _ready() -> void:
+	playing.attach(self)
 	add_child(guide)
 	_setup_campaign_ui()
 	onboarding_step_changed.connect(guide.stage)
@@ -352,11 +355,14 @@ func _ready() -> void:
 		campaign_art.visible = campaign_screen.is_visible_in_tree()
 	_init_controls()
 	_connect_signals()
+	if Engine.has_meta("preview_campaign"):
+		Engine.remove_meta("preview_campaign")
+		_populate_campaign_hq_view(_check_authoritative_session())
+		_show_stage(ScreenStage.CAMPAIGN_HQ)
+		return
 	if Engine.has_meta("launch_to_campaign_hq") and Engine.get_meta("launch_to_campaign_hq"):
 		Engine.remove_meta("launch_to_campaign_hq")
-		var session := _check_authoritative_session()
-		_populate_campaign_hq_view(session)
-		_show_stage(ScreenStage.CAMPAIGN_HQ)
+		_enter_campaign_hq.call_deferred()
 		return
 	Profiles.add_picker(register_panel, lbl_register_feedback)
 	input_email.text_submitted.connect(func(_email: String): _on_register_pressed())
@@ -877,9 +883,9 @@ func _refresh_detected_session() -> Dictionary:
 		var phase_color := Color(0.4, 1.0, 0.5)
 		var btn_text := "▶ Enter Executive Office"
 		if step == "CampaignHeadquarters" or step == "AdvisersIntroduced":
-			phase_text = "Phase: Campaign Headquarters (Presidential Campaign)"
+			phase_text = "Phase: Founding campaign"
 			phase_color = Color(1.0, 0.85, 0.3)
-			btn_text = "▶ Enter Campaign Headquarters"
+			btn_text = "▶ Enter campaign"
 		elif step == "InOffice" or (step.is_empty() and session_data.has("treasury_balance")):
 			phase_text = "Phase: In Office (Presidential Desk)"
 			phase_color = Color(0.4, 1.0, 0.5)
@@ -951,6 +957,7 @@ func _on_submit_login_pressed() -> void:
 	_launch_to_office_or_resume(session_data)
 
 func _launch_to_office_or_resume(session_data: Dictionary) -> void:
+	playing.start(active_state_path,{},true)
 	var step: String = str(session_data.get("onboarding_step", ""))
 	
 	# Check if player is in office
@@ -962,11 +969,9 @@ func _launch_to_office_or_resume(session_data: Dictionary) -> void:
 	
 	# Check if player is in campaign phase
 	if step == "CampaignHeadquarters" or step == "AdvisersIntroduced":
-		print("[AUTH/LAUNCH]: Player is in campaign. Launching straight to Campaign Headquarters.")
-		_populate_campaign_hq_view(session_data)
-		_show_stage(ScreenStage.CAMPAIGN_HQ)
+		_enter_campaign_hq()
 		return
-	
+
 	# In-progress founding journey
 	match step:
 		"DevelopmentPlansSelected":
@@ -1140,6 +1145,7 @@ func _on_register_pressed() -> void:
 	if btn_register: btn_register.disabled = false
 
 	if res.get("success", false) and res.get("result", "") == "Success":
+		playing.start(active_state_path,{},true)
 		registered_first_name = first_name
 		registered_last_name = last_name
 		registered_email = email
@@ -1440,7 +1446,12 @@ func _show_founded_flag(data: Dictionary) -> void:
 func _populate_confirmed_view(data: Dictionary) -> void:
 	_show_founded_flag(data)
 	if lbl_confirmed_title:
-		lbl_confirmed_title.text = "SOVEREIGN NATION ESTABLISHED: " + str(data.get("country_name", ""))
+		var founded := Profiles.read(active_state_path)
+		var details = founded.get("enterprise")
+		lbl_confirmed_title.text = "INDEPENDENCE DAY   /   " + str(data.get("country_name",""))
+		if details is Dictionary:
+			lbl_confirmed_title.text += "\n" + str(details.independence) + "    •    Daily gift    R 10,000 and 2 gems"
+			lbl_confirmed_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if lbl_stat_country: lbl_stat_country.text = str(data.get("country_name", ""))
 	if lbl_stat_capital: lbl_stat_capital.text = str(data.get("capital_city", "Solaria Prime"))
 	if lbl_stat_population: lbl_stat_population.text = "10,000,000 citizens"
@@ -1867,7 +1878,7 @@ func _on_confirm_advisers_pressed() -> void:
 
 	if res.get("success", false) and res.get("result", "") == "Success":
 		if lbl_advisers_feedback:
-			lbl_advisers_feedback.text = "Presidential Advisory Council Inducted! Entering Campaign Headquarters..."
+			lbl_advisers_feedback.text = "Presidential Advisory Council Inducted! Opening the founding campaign..."
 			lbl_advisers_feedback.modulate = Color(0.4, 1.0, 0.4)
 		_enter_campaign_hq()
 	else:
@@ -2100,7 +2111,8 @@ Latest Move: %s" % [drake_poll, drake_action]
 			lbl_election_result.text = election_summary
 			lbl_election_result.modulate = Color(0.4, 1.0, 0.4) if election_won else Color(1.0, 0.4, 0.4)
 		if btn_assume_office:
-			btn_assume_office.visible = election_won
+			btn_assume_office.visible = true
+			btn_assume_office.text = "Take office" if election_won else "Lead the opposition"
 		if card_executive_address:
 			card_executive_address.visible = election_won
 			var fname := registered_first_name if not registered_first_name.is_empty() else (input_first_name.text.strip_edges() if input_first_name else "Leader")
@@ -2114,13 +2126,13 @@ Latest Move: %s" % [drake_poll, drake_action]
 			if input_official_address and (input_official_address.text.is_empty() or input_official_address.text == "e.g. President Vance"):
 				input_official_address.text = "President " + (lname if not lname.is_empty() else fname)
 		if btn_contest_election:
-			btn_contest_election.disabled = election_won
+			btn_contest_election.disabled = true
 		if btn_start_election:
-			btn_start_election.disabled = election_won
-			btn_start_election.visible = not election_won
+			btn_start_election.disabled = true
+			btn_start_election.visible = false
 		if btn_conclude_early:
-			btn_conclude_early.visible = not election_won
-		if election_won:
+			btn_conclude_early.visible = false
+		if election_resolved:
 			campaign_timer_active = false
 			if lbl_campaign_countdown: lbl_campaign_countdown.text = "Election complete"
 			if lbl_election_tally: lbl_election_tally.text = "Final vote share: %.1f%%" % election_tally
@@ -2447,10 +2459,9 @@ func _on_contest_election_pressed() -> void:
 				lbl_campaign_feedback.text = "ELECTION VICTORY! Democratic mandate established."
 				lbl_campaign_feedback.modulate = Color(0.4, 1.0, 0.4)
 		else:
-			campaign_timer_active = campaign_time_remaining > 0
-			if btn_contest_election: btn_contest_election.disabled = false
+			campaign_timer_active = false
 			if lbl_campaign_feedback:
-				lbl_campaign_feedback.text = "Electoral shortfall: Tally fell below 50.0%. Court key groups or enact campaign actions to surge."
+				lbl_campaign_feedback.text = "Your coalition fell short. Lead the opposition and contest the next election in 5,000 hours of play."
 				lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 	else:
 		if btn_contest_election: btn_contest_election.disabled = false
@@ -2563,6 +2574,9 @@ func _get_plan_button_by_key(key: String) -> Button:
 		_: return null
 
 func _on_assume_office_pressed() -> void:
+	if active_campaign_data.get("election_resolved",false) and not active_campaign_data.get("election_won",false):
+		get_tree().change_scene_to_file("res://ExecutiveOffice.tscn")
+		return
 	if is_processing: return
 	is_processing = true
 	if btn_assume_office: btn_assume_office.disabled = true
@@ -2574,6 +2588,8 @@ func _on_assume_office_pressed() -> void:
 		var fname := registered_first_name if not registered_first_name.is_empty() else (input_first_name.text.strip_edges() if input_first_name else "")
 		pref_title = "President " + (lname if not lname.is_empty() else fname)
 
+	if pref_title.strip_edges() == "President":
+		pref_title = selected_title
 	selected_title = pref_title
 
 	var req := {

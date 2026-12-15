@@ -156,6 +156,46 @@ internal static class PresidentialRequestRouter
                     action = reqTypeEl.GetString();
                 }
 
+                var command = action?.Trim().ToLowerInvariant() ?? "";
+                if (command == "enterprise")
+                {
+                    string Field(string key) => root.TryGetProperty(key,out var item) && item.ValueKind == JsonValueKind.String
+                        ? item.GetString() ?? "" : "";
+                    try
+                    {
+                        return InternationalDecisionService.EnterpriseAction(Field("choice"),Field("id"),Field("market"),
+                            targetStatePath,saveFilePath,requestId);
+                    }
+                    finally { TryDeleteFile(targetRequestPath); }
+                }
+                if (command is "play_clock" or "opposition_action")
+                {
+                    try
+                    {
+                        long? seconds = command == "play_clock" && root.TryGetProperty("played_seconds", out var elapsed)
+                            && elapsed.ValueKind == JsonValueKind.Number && elapsed.TryGetInt64(out var value) ? value : null;
+                        var activity = command == "opposition_action" && root.TryGetProperty("activity", out var choice)
+                            && choice.ValueKind == JsonValueKind.String ? choice.GetString() : null;
+                        return ElectionDecisionService.ApplyElectionDecision(true, targetStatePath, saveFilePath,
+                            requestId, seconds, activity);
+                    }
+                    finally { TryDeleteFile(targetRequestPath); }
+                }
+
+                // Verify roles from the authoritative save, including legacy requests without an action.
+                if (command is not ("register_account" or "register_candidate" or "register" or "onboarding_status"
+                    or "get_onboarding_status" or "refresh_governance" or "login" or "login_account")
+                    && (File.Exists(saveFilePath) || File.Exists(Path.ChangeExtension(targetStatePath, ".sav"))))
+                {
+                    var (_, nation, _, _, _, _) = ResolveAuthoritativeCountry(targetStatePath, saveFilePath, requestId, "check mandate");
+                    if (nation?.History.Career.Opposition == true)
+                    {
+                        var denied = CreateInvalidInputResult(targetStatePath, "Only the governing party can issue executive orders. Open Opposition to organize.", requestId);
+                        TryWriteResultFile(targetStatePath, denied);
+                        TryDeleteFile(targetRequestPath);
+                        return denied;
+                    }
+                }
                 if (!string.IsNullOrWhiteSpace(action))
                 {
                     var normalizedAction = action.Trim().ToLowerInvariant();
@@ -1387,6 +1427,18 @@ internal static class PresidentialRequestRouter
                         {
                             TryDeleteFile(targetRequestPath);
                         }
+                    }
+
+                    if (normalizedAction == "hold_meeting")
+                    {
+                        try
+                        {
+                            var topic = root.TryGetProperty("topic", out var agendaTopic) && agendaTopic.ValueKind == JsonValueKind.String
+                                ? agendaTopic.GetString() : null;
+                            var delegated = root.TryGetProperty("delegate", out var chair) && chair.ValueKind == JsonValueKind.True;
+                            return InternationalDecisionService.HoldMeeting(topic ?? "", delegated, targetStatePath, saveFilePath, requestId);
+                        }
+                        finally { TryDeleteFile(targetRequestPath); }
                     }
 
                     if (normalizedAction == "publish_project")

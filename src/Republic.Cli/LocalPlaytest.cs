@@ -32,16 +32,16 @@ internal static class LocalPlaytest
         Check(EnterCampaignHeadquartersDecision(path, save));
         if (level == 0) return;
 
+        var setup = LoadAuthoritativeState(save)!;
+        var candidate = setup.State!.World!.Countries.Single(c => c.Id == setup.State.Account!.OwnedCountryId);
+        candidate.CampaignOffice.Polling = 55m;
+        File.WriteAllText(save, new Republic.Core.Persistence.JsonStateSerializer().Serialize(setup));
+        Check(ResolveElectionDecisionAction(path, save));
         Check(AssumeOfficeDecisionAction(path, save, preferredTitle: "President Morgan"));
         var envelope = LoadAuthoritativeState(save)!;
         var state = envelope.State!;
         var world = state.World!;
         var country = world.Countries.Single(c => c.Id == state.Account!.OwnedCountryId);
-        country.CampaignOffice.CampaignTimeRemainingSeconds = 0;
-        country.CampaignOffice.ElectionResolved = true;
-        country.CampaignOffice.ElectionWon = true;
-        country.CampaignOffice.ElectionTally = 55;
-        country.CampaignOffice.ElectionSummary = "Alex Morgan won the inaugural election with 55% of the vote.";
         var start = country.FoundingTime;
         var now = start.Add(TimeSpan.FromDays(level == 3 ? 180 : level == 2 ? 45 : 0));
         var advanced = level == 3;

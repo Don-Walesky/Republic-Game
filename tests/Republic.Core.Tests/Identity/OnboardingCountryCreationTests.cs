@@ -120,7 +120,7 @@ public sealed class OnboardingCountryCreationTests : IDisposable
         Assert.Equal("Success", foundResult.Result);
         Assert.Equal("CountryCreated", foundResult.OnboardingStep);
         Assert.Equal("Republic of Solaria", foundResult.CountryName);
-        Assert.Equal(CountryProfileFactory.StandardStartingTreasury, foundResult.TreasuryBalance);
+        Assert.Equal(CountryProfileFactory.StandardStartingTreasury + 10000, foundResult.TreasuryBalance);
         Assert.Equal(CountryProfileFactory.StandardStartingApproval, foundResult.ApprovalRating);
         Assert.Equal(CountryProfileFactory.StandardStartingStability, foundResult.StabilityRating);
         Assert.Equal(CountryProfileFactory.StandardStartingPopulation, foundResult.Population);
@@ -138,7 +138,7 @@ public sealed class OnboardingCountryCreationTests : IDisposable
         Assert.Equal(country.Id, envelope.State.Account.OwnedCountryId);
         Assert.NotNull(country.Profile);
         Assert.Equal(CountryProfileFactory.StandardStartingPopulation, country.Profile.Population);
-        Assert.Equal(CountryProfileFactory.StandardStartingTreasury, country.Treasury.Balance);
+        Assert.Equal(CountryProfileFactory.StandardStartingTreasury + 10000, country.Treasury.Balance);
         Assert.Equal(CountryProfileFactory.StandardStartingApproval, country.HappinessRating);
         Assert.Equal(CountryProfileFactory.StandardStartingStability, country.BaselineStability);
 

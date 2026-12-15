@@ -478,6 +478,13 @@ internal static class OnboardingDecisionService
             return noCountryResult;
         }
 
+        if (!country.CampaignOffice.ElectionResolved || !country.CampaignOffice.ElectionWon || country.History.Career.Opposition)
+        {
+            var blocked = CreateInvalidInputResult(targetStatePath, "Win the founding election before taking office.", requestId);
+            TryWriteResultFile(targetStatePath, blocked);
+            return blocked;
+        }
+
         if (!string.IsNullOrWhiteSpace(preferredTitle))
         {
             envelope.State.Account.DisplayName = preferredTitle.Trim();
@@ -486,6 +493,17 @@ internal static class OnboardingDecisionService
         envelope.State.OnboardingStep = OnboardingStep.InOffice;
         envelope.State.Account.CurrentStep = OnboardingStep.InOffice;
         envelope.SavedAt = DateTimeOffset.UtcNow;
+        var inauguralTime = new RepublicTime(envelope.SavedAt, envelope.SavedAt);
+        if (country.RulingParty == null) country.FoundParty("Democratic Union", inauguralTime, 55);
+        if (country.OppositionParty == null)
+        {
+            country.FoundParty("National Civic Front", inauguralTime);
+            country.OppositionParty = country.OppositionParty! with { Support = 45 };
+        }
+        country.History.Career.Identify(country, envelope.State.Account.GetPublicIdentity());
+        if (country.History.Terms.Count == 0)
+            country.History.Inaugurate(country, inauguralTime, country.History.Career.PlayerName,
+                country.RulingParty!.Name, country.RulingParty.Support);
         country.RuralRoadCommitment?.BeginTerm(new RepublicTime(envelope.SavedAt, envelope.SavedAt));
 
         var serializer = new JsonStateSerializer();

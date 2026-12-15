@@ -1516,6 +1516,9 @@ public static class PresidentialDeskBridge
             startingTreasury: CountryProfileFactory.StandardStartingTreasury,
             startingPopulation: CountryProfileFactory.StandardStartingPopulation);
 
+        country.History.Enterprise.Founded = CivicEconomy.Today;
+        if (existingEnvelope?.State?.Account != null)
+            country.History.Enterprise.Settle(country,simTime,CivicEconomy.Today);
         country.FlagData = flag;
         country.HappinessRating = CountryProfileFactory.StandardStartingApproval;
         country.BaselineStability = CountryProfileFactory.StandardStartingStability;
@@ -1537,7 +1540,7 @@ public static class PresidentialDeskBridge
         {
             country.OppositionParty = country.OppositionParty with { Support = 45.0 };
         }
-        country.HoldElection(simTime);
+        // Founding establishes government without consuming an electoral cycle.
 
         if (existingEnvelope?.State != null)
         {

@@ -1,5 +1,53 @@
 # Executive Office Redesign: Architecture & Foundation Plan
 
+## Playable office and journal
+
+The default office now uses one navigation bar. **Layout** restores the full dashboard. The diary opens **Today**, the shelves open **Legacy**, the visitor chair opens **Cabinet** and the window opens **Nation**. The original desk is still available. **Departments** includes journal text size, sound and animation controls.
+
+### Play through a decision
+
+1. Start the updated CLI watcher with `dotnet run --project src/Republic.Cli -- --watch-requests` from the repository root. Open the Godot client with a presidency in office. Use **Refresh** to export a current snapshot for an older save.
+2. Open **Today**. Chair a public hearing, appoint a finance minister if needed, then delegate an audit with at least R 25,000 available. Inspect approval, stability, press and the recorded minister reaction.
+3. Save and reload. Verify the daily slots and audit remain recorded. Advance the simulation to the following day. Compare publishing findings with an internal review. Either decision requires a personal slot. Waiting more than one day after the report arrives adds an approval penalty.
+4. Inspect **Legacy** for the outcome. Compare **Press** and **Nation** for media coverage and constituency demands. The office shows the most recent 100 national events supplied by the snapshot.
+
+### Government, opposition and elections
+
+Players keep their country, identity and party. After country setup, every new player contests the founding election. A win opens government and a loss opens opposition headquarters. Each 5,000 hours of foreground play triggers another national ballot. Registration starts the clock. Existing saves begin counting with the first tracked session, since historical playtime is unavailable. Simulation speed and offline time do not affect the clock. Focused reading and paused simulation time count. The desktop client stores fractional seconds per profile, checkpoints every ten seconds locally and sends cumulative seconds to the simulation every five minutes and at electoral or organizing deadlines. This is a local play clock, with no independent server verification.
+
+### Independence Day and enterprise
+
+The country records its creation date in West Africa Time (UTC+1). Older saves use the first recorded settlement date. Creation and each subsequent real calendar day of play award R10,000 to the treasury and two sovereign gems, including in opposition. Missed days award no gifts. Simulation speed never advances the gift date.
+
+Open Today → Enterprise and daily gift to read the receipt. In office, review rotating incoming offers or seek an agreement with any of six sponsors. Each proposal closes after one decision. Compare the public cost, oversight and political effects before signing or declining.
+
+The presidency can promote one foreign venture per eligible domestic firm. Each uses R20,000 of public funds and 10% of the firm's capital. Simulated markets use world peers where available. Overseas profits accrue even while away. The treasury receives corporate tax on settlement and can reinvest those receipts in local production. Host economies do not exchange funds between accounts.
+
+Losing opens **Opposition**. The executive retains spending and appointment authority. Players can inspect regional petitions, read the press, review the national record and organize listening tours, coalitions or spending inquiries. Activities have five, fifteen and ten playing minutes of recovery respectively. Repeating the last activity halves the gain. After each vote the governing party starts the next cycle at 55% and the opposition at 45%. The broadcast preserves the certified result. A player victory restores control of the same government and districts.
+
+### Government rooms and districts
+
+- Use **Enter room** on Cabinet, Press, Election, Legacy, Assembly or Diplomatic hall. The last two are under Departments. Escape leaves the room and returns to the journal.
+- Open **Nation → Regional map and citizen petitions**. Six fictional districts use the same schematic boundaries in each country. Trust starts at 50 and development at zero. Each case offers a funded project or an existing-resource option. The citizen responds the following simulation day. The partnership decision closes the case. Each action uses a personal slot and affects approval. Districts track their own projects separately from the national construction queue.
+- Cabinet profiles derive their priorities from political connections, integrity and competence. Personality changes how ministers respond to proposals. Each remembers up to five significant reactions. Consecutive objections amplify loyalty losses. An objecting minister below 20% loyalty resigns.
+- **Election** plays the national result from the simulation. Before a result exists, the studio identifies the figures as polls. Replay and skip are available. The reporting bar animates the published support figure. No precinct counts are inferred.
+- The office crossfades between three original arrangements for normal business, crisis and elections. **Departments → Adaptive music** controls playback. The source composition is in `Tools/compose-office.cjs`.
+- Old snapshots need **Refresh** with the updated CLI watcher running. The simulation stores district outcomes, cabinet memories, electoral career and the last election return under national history. The Godot client receives them in `presidential_life`.
+
+### Implementation boundaries
+
+| Area | Current implementation | Remaining work |
+|---|---|---|
+| Office and controls | Quiet layout, journal, desk objects, dashboard switch | Global scaling, typography and complete command desk redesign |
+| Day and decisions | Two personal meetings, one optional delegated meeting, spending review follow-up, crisis authorization | Hourly scheduling, postponement, opening-day story and broader event chains |
+| People and institutions | Cabinet dispositions, memories, ambition, resignations and six branching petitions | Political alliances and additional story arcs |
+| Places and national development | Six illustrated rooms, interactive district map, local development and trust | Weather and construction stages |
+| Press and elections | Reporting, response links, polling and animated national results | Interviews, debates, primaries and district election returns |
+| Legacy | Terms, opposition play, history and approval comparison | Historical assessment and visual timeline |
+| Sound and animation | Adaptive music, chime, fades, vote bars and preferences | Environmental soundscape and character animation |
+
+The C# model owns meeting limits, funds, loyalty and national history. The client requests `hold_meeting` with a topic and optional delegation flag. Older saves default to an empty schedule. A missing schedule in an older exported JSON snapshot requires a refresh. The journal never infers a free slot from missing data.
+
 ## 1. Project Overview & Redesign Objective
 
 Republic is a 2D political governance strategy game where the player acts as the head of state of a sovereign republic.

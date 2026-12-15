@@ -1308,6 +1308,10 @@ public sealed class Country
         var president = History.Terms.LastOrDefault(t => t.Party == winner.Name)?.President
             ?? CampaignOffice?.AiOpponents?.OrderByDescending(o => o.Polling).FirstOrDefault()?.Name
             ?? $"{winner.Name} leader";
+        if (winner.Name == History.Career.PlayerParty && History.Career.PlayerName.Length > 0)
+            president = History.Career.PlayerName;
+        History.LastReturn = new(boundary.DayNumber, winner.Name, winner.Support, loser.Name,
+            loser.Support, president, History.Terms[^1].President);
         History.Inaugurate(this, boundary, president, winner.Name, winner.Support);
         return election;
     }

@@ -733,7 +733,7 @@ internal static class CampaignDecisionService
             }
         }
 
-        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced)
+        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced || envelope.State.OnboardingStep == OnboardingStep.InOffice)
         {
             var invalidPrecondition = new PresidentialActionResult
             {
@@ -889,7 +889,7 @@ internal static class CampaignDecisionService
             }
         }
 
-        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced)
+        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced || envelope.State.OnboardingStep == OnboardingStep.InOffice)
         {
             var invalidPrecondition = new PresidentialActionResult
             {
@@ -1011,7 +1011,7 @@ internal static class CampaignDecisionService
             }
         }
 
-        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced)
+        if (envelope?.State?.Account == null || envelope.State.OnboardingStep < OnboardingStep.AdvisersIntroduced || envelope.State.OnboardingStep == OnboardingStep.InOffice)
         {
             var invalidPrecondition = new PresidentialActionResult
             {

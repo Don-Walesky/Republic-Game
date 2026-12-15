@@ -702,7 +702,7 @@ text = "Hold Citizen Town Hall (Cost: R50,000)"
 [node name="ContestElectionButton" type="Button" parent="VBoxContainer/ContentScroll/SectionsContainer/SectionCampaign/CampaignPanel/CampaignVBox/ElectionControlsHBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "Call & Contest National Election"
+text = "Automatic election"
 
 [node name="CancelElectionActionButton" type="Button" parent="VBoxContainer/ContentScroll/SectionsContainer/SectionCampaign/CampaignPanel/CampaignVBox/ElectionControlsHBox"]
 layout_mode = 2
@@ -713,13 +713,13 @@ text = "Cancel Order"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.439216, 0.627451, 0.815686, 1)
 theme_override_font_sizes/font_size = 13
-text = "Electoral Status: Ready (Campaign for public support or contest elections)"
+text = "Build public support before the next scheduled election."
 
 [node name="CampaignExplainerLabel" type="Label" parent="VBoxContainer/ContentScroll/SectionsContainer/SectionCampaign/CampaignPanel/CampaignVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.580392, 0.639216, 0.721569, 1)
 theme_override_font_sizes/font_size = 12
-text = "Electoral Rules: Holding a campaign rally costs R250,000 from the Treasury and rallies your grassroots base (+4.0% ruling party support, -2.0% opposition, +1.5% approval). Calling a national election tallies citizen votes: winning renews your constitutional mandate (+2.5% approval, +2.0% stability); losing enacts a peaceful democratic transfer of power to the opposition."
+text = "Electoral Rules: Holding a campaign rally costs R250,000 from the Treasury and rallies your grassroots base (+4.0% ruling party support, -2.0% opposition, +1.5% approval). Elections run every 5,000 hours of play. A defeat takes you into opposition, where you can organize to win back office."
 autowrap_mode = 2
 
 [node name="SectionDiplomacy" type="VBoxContainer" parent="VBoxContainer/ContentScroll/SectionsContainer"]

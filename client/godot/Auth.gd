@@ -116,9 +116,9 @@ func _refresh_detected_session() -> Dictionary:
 		var btn_text := "▶ Enter Executive Office"
 
 		if step == "CampaignHeadquarters" or step == "AdvisersIntroduced":
-			phase_text = "Phase: Campaign Headquarters (Presidential Race)"
+			phase_text = "Phase: Founding campaign"
 			phase_color = Color(1.0, 0.85, 0.3)
-			btn_text = "▶ Enter Campaign Headquarters"
+			btn_text = "▶ Enter campaign"
 		elif step == "InOffice" or step.is_empty():
 			phase_text = "Phase: In Office (Executive Office)"
 			phase_color = Color(0.4, 1.0, 0.5)
