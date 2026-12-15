@@ -58,5 +58,16 @@ func _run() -> void:
 	current_scene.switch_to_executive_office_button.pressed.emit()
 	await scene_changed
 	check(current_scene.has_node("InterfaceLayer/OfficeNews"), "Return to office")
+	for pair in [["nav_diplomacy_button","diplomacy"],["open_cabinet_button","cabinet"],["briefing_desk_button","briefings"],["econ_desk_link_button","economy"],["switch_to_desk_button","overview"]]:
+		var source = current_scene.get(pair[0])
+		if source == null:
+			check(false, pair[0])
+			continue
+		source.pressed.emit()
+		await scene_changed
+		check(current_scene.get("section_" + pair[1]).visible, pair[0] + " opens " + pair[1])
+		check(not current_scene.jump_cabinet_button.get_parent().visible, "No duplicate quick jumps")
+		current_scene.switch_to_executive_office_button.pressed.emit()
+		await scene_changed
 	print("Office news failures ", failures)
 	quit(failures)

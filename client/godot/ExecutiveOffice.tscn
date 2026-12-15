@@ -1487,7 +1487,7 @@ text = "⟳ Refresh"
 [node name="SwitchToDeskButton" type="Button" parent="InterfaceLayer/TopBar/TopBarHBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "Cabinet Data Desk ->"
+text = "Data Desk ->"
 
 [node name="SignOutButton" type="Button" parent="InterfaceLayer/TopBar/TopBarHBox"]
 layout_mode = 2
@@ -2513,7 +2513,7 @@ autowrap_mode = 2
 [node name="OpenDiplomacyButton" type="Button" parent="InterfaceLayer/RightDock/RightDockVBox/RightDockContent"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "Diplomacy Console ->"
+text = "Diplomatic hall ->"
 
 [node name="BottomDock" type="PanelContainer" parent="InterfaceLayer"]
 layout_mode = 1
@@ -2844,7 +2844,7 @@ alignment = 2
 [node name="CapitalProjectDeskButton" type="Button" parent="InterfaceLayer/CapitalProjectCard/CardVBox/CardActions"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "Open Projects in Desk ->"
+text = "Open Development ->"
 
 [node name="DismissProjectCardButton" type="Button" parent="InterfaceLayer/CapitalProjectCard/CardVBox/CardActions"]
 layout_mode = 2
@@ -3192,7 +3192,7 @@ text = "Austerity (+R500k)"
 [node name="DossierDeskButton" type="Button" parent="InterfaceLayer/DossierModal/DossierVBox/DossierActionsHBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "Open Defense & Decrees in Desk ->"
+text = "Open Security ->"
 
 [node name="CloseDossierButton" type="Button" parent="InterfaceLayer/DossierModal/DossierVBox/DossierActionsHBox"]
 layout_mode = 2

@@ -263,6 +263,12 @@ func _ready() -> void:
 			_local_client_id = arg.substr("--client-id=".length()).strip_edges()
 	_init_controls()
 	_wire_signals()
+	# Keep every destination in the persistent navigation row.
+	var jumps := jump_cabinet_button.get_parent()
+	jumps.hide()
+	jumps.get_node("../QuickJumpsLabel").hide()
+	for previous in [return_cabinet_button, return_economy_button, return_campaign_button, return_diplomacy_button, return_briefings_button]:
+		previous.hide()
 	if requested_section >= 0:
 		switch_to_section(requested_section as Section)
 		requested_section = -1
@@ -772,6 +778,7 @@ func _update_nav_button_styles() -> void:
 	for i in range(buttons.size()):
 		var b: Button = buttons[i]
 		if b:
+			b.disabled = i == active_section
 			Nav.select(b, i == active_section)
 
 

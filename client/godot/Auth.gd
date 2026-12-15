@@ -85,6 +85,8 @@ func _on_tab_login_pressed() -> void:
 	_show_login_tab()
 
 func _show_signup_tab() -> void:
+	btn_tab_sign_up.disabled = true
+	btn_tab_login.disabled = false
 	guide.tip("signup", "Start a republic", "Choose Sign Up to create a country. If you already have a local profile, switch to Log In.", btn_go_to_sign_up)
 	if sign_up_box: sign_up_box.visible = true
 	if login_box: login_box.visible = false
@@ -93,6 +95,8 @@ func _show_signup_tab() -> void:
 	if lbl_feedback: lbl_feedback.text = ""
 
 func _show_login_tab() -> void:
+	btn_tab_sign_up.disabled = false
+	btn_tab_login.disabled = true
 	guide.tip("login", "Welcome back", "Resume your saved republic or enter the email for a different local profile.", btn_resume_session if not detected_session.is_empty() else input_email)
 	if sign_up_box: sign_up_box.visible = false
 	if login_box: login_box.visible = true

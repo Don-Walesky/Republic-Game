@@ -46,7 +46,12 @@ func run() -> void:
 	report.enterprise = {"independence":"2026-12-15","receipt":"15 Dec 2026 · Independence Day gift · R 10,000 and 2 gems. Overseas tax received R 1,200.","reinvested":0,"available":1200,"output":14000,"ventures":[{"name":"Vanguard Heavy Industries & Steel","market":"Republic of Valerius","profit":6000,"tax":0.2,"paid":1200}],"firms":[{"name":"Meridian Technologies & Logistics","sector":"Technology","id":"meridian","capital":350000}],"offers":[{"id":"union","sponsor":"National Workers’ Union","aim":"Higher wages and bargaining rights","terms":"Fund safety inspections and paid training. Factories lose shifts during training.","approval":3,"stability":2,"cost":55000,"influence":-2,"output":-2500,"inbound":true,"decision":""}]}
 	journal.selected_firm = "meridian"
 	journal.sync(report)
-	for title in journal.PAGES + ["Regions","Assembly","Diplomatic hall","Offers","Negotiations","Enterprise","Foreign ventures"]:
+	for title in ["Legacy","Cabinet"]:
+		journal.visit_room(title)
+		if not journal.room_view.visible or journal.page != title:
+			quit(1)
+			return
+	for title in journal.PAGES + ["Agenda","Regions","Assembly","Diplomatic hall","Offers","Negotiations","Enterprise","Foreign ventures"]:
 		journal.open(title)
 		await process_frame
 		await process_frame
@@ -83,6 +88,7 @@ func run() -> void:
 	if journal.score.current != "crisis":
 		quit(1)
 		return
+	journal.open("Agenda")
 	if not journal.body.find_children("*", "Button", true, false).any(func(b): return b.text == "Publish findings"):
 		quit(1)
 		return
@@ -93,7 +99,7 @@ func run() -> void:
 		quit(1)
 		return
 	journal.large = true
-	for title in journal.PAGES + ["Regions","Assembly","Diplomatic hall","Offers","Negotiations","Enterprise","Foreign ventures"]:
+	for title in journal.PAGES + ["Agenda","Regions","Assembly","Diplomatic hall","Offers","Negotiations","Enterprise","Foreign ventures"]:
 		journal.open(title)
 		await process_frame
 		await process_frame
@@ -118,7 +124,7 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	await capture("Opposition")
-	if journal.page != "Opposition" or not journal.shade.visible:
+	if journal.page != "Opposition" or not journal.shade.visible or journal.close_button.visible or not journal.foot.get_child(0).disabled:
 		quit(1)
 		return
 	journal.open("Cabinet")
@@ -136,6 +142,9 @@ func run() -> void:
 			return
 	journal.confirm_order("District listening tour","Gain 0.60 support points. Your next activity will be available after 5 minutes of play.",{"action":"opposition_action","activity":"listen"})
 	await process_frame
+	if journal.foot.visible or journal.refresh_button.visible:
+		quit(1)
+		return
 	await capture("Opposition-review")
 	report.presidential_life.career.cycle = 3
 	journal.sync(report)

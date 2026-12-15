@@ -2194,6 +2194,14 @@ func _ready() -> void:
 	news_rail.setup()
 	Nav.install($InterfaceLayer/NavBarPanel/NavBarHBox, Nav.RAIL, Nav.ICONS, 52)
 	Nav.install($InterfaceLayer/BottomDock/BottomDockHBox/BottomNavPills, Nav.DOCK, Nav.SYMBOLS, 48)
+	# These destinations already have a permanent button on the office rail.
+	for duplicate in [btn_nav_overview, btn_nav_government, btn_nav_economy, btn_nav_diplomacy]:
+		duplicate.hide()
+	# Keep a single dismiss action in each dialog. Escape remains available.
+	for redundant in [close_briefing_button, close_hotline_button, close_dossier_button,
+			close_customisation_button, close_media_desk_button, close_cabinet_appointment_x_button,
+			dismiss_project_card_button, dossier_desk_button]:
+		redundant.hide()
 	bottom_dock.offset_top = -100
 	$InterfaceLayer/NavBarPanel/NavBarHBox.add_theme_constant_override("separation", 3)
 	news_rail.share_project.connect(func(id: String):
@@ -2201,7 +2209,7 @@ func _ready() -> void:
 	news_rail.minimum_size_changed.connect(_layout_header.call_deferred)
 	left_dock.find_child("LeftDockTitle", true, false).hide()
 	toggle_left_dock_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toggle_left_dock_button.icon = nav_briefings_button.icon
+	toggle_left_dock_button.icon = nav_cabinet_button.icon
 	toggle_left_dock_button.add_theme_font_size_override("font_size", 16)
 	resized.connect(_layout_header)
 	$InterfaceLayer/TopBar.resized.connect(_layout_header)
@@ -2286,12 +2294,12 @@ func _install_office_scene_details() -> void:
 	study.hotspot("Diplomatic correspondence", Rect2(601, 569, 122, 73), Callable(), diplomatic_folder)
 	study.hotspot("Intelligence briefing", Rect2(731, 571, 285, 72), Callable(), intelligence_dossier)
 	study.hotspot("Executive inbox", Rect2(1052, 534, 146, 109), Callable(), executive_inbox)
-	study.hotspot("Capital view", Rect2(750, 234, 172, 196), _on_capital_window_pressed)
-	study.hotspot("National archive", Rect2(30, 203, 264, 320), journal.open.bind("Legacy"))
-	study.hotspot("Cabinet meeting", Rect2(90, 585, 251, 235), journal.open.bind("Cabinet"))
+	study.hotspot("Capital and districts", Rect2(750, 234, 172, 196), _on_capital_window_pressed)
+	study.hotspot("National archive", Rect2(30, 203, 264, 320), journal.visit_room.bind("Legacy"))
+	study.hotspot("Cabinet meeting", Rect2(90, 585, 251, 235), journal.visit_room.bind("Cabinet"))
 	study.hotspot("Visitor seating", Rect2(1340, 583, 225, 241), open_customisation_modal.bind("visitor_seating"))
 	study.hotspot("Desk and presidential chair", Rect2(747, 436, 184, 134), open_customisation_modal.bind("desk_and_chair"))
-	study.hotspot("State flag and portrait", Rect2(622, 202, 116, 357), _on_presidential_portrait_pressed)
+	study.hotspot("Presidential portrait and history", Rect2(622, 202, 116, 357), _on_presidential_portrait_pressed)
 	study.hotspot("Artwork and gifts", Rect2(1494, 220, 162, 242), open_customisation_modal.bind("artwork_and_gifts"))
 	study.hotspot("Shelves and decor", Rect2(1371, 238, 115, 286), open_customisation_modal.bind("bookshelves_and_decor"))
 	study.hotspot("Walls and flooring", Rect2(1268, 211, 95, 301), open_customisation_modal.bind("wall_and_flooring"))
@@ -2411,38 +2419,12 @@ func _connect_signals() -> void:
 		speed_fast_btn.pressed.connect(_on_speed_fast_pressed)
 
 	# Top HUD Telemetry Cards Direct 1-Click Inspection
-	if card_yield and not card_yield.gui_input.is_connected(_on_card_yield_gui_input):
-		card_yield.gui_input.connect(_on_card_yield_gui_input)
-	if card_tax and not card_tax.gui_input.is_connected(_on_card_tax_gui_input):
-		card_tax.gui_input.connect(_on_card_tax_gui_input)
-	if card_capacity_top and not card_capacity_top.gui_input.is_connected(_on_card_capacity_gui_input):
-		card_capacity_top.gui_input.connect(_on_card_capacity_gui_input)
-	if card_treasury and not card_treasury.gui_input.is_connected(_on_card_treasury_gui_input):
-		card_treasury.gui_input.connect(_on_card_treasury_gui_input)
-	if card_approval and not card_approval.gui_input.is_connected(_on_card_approval_gui_input):
-		card_approval.gui_input.connect(_on_card_approval_gui_input)
-	if card_stability and not card_stability.gui_input.is_connected(_on_card_stability_gui_input):
-		card_stability.gui_input.connect(_on_card_stability_gui_input)
-	if card_corruption and not card_corruption.gui_input.is_connected(_on_card_corruption_gui_input):
-		card_corruption.gui_input.connect(_on_card_corruption_gui_input)
-	if card_economy and not card_economy.gui_input.is_connected(_on_card_economy_gui_input):
-		card_economy.gui_input.connect(_on_card_economy_gui_input)
-	if president_card and not president_card.gui_input.is_connected(_on_president_card_gui_input):
-		president_card.gui_input.connect(_on_president_card_gui_input)
-
-	# Floating Telemetry Deck Direct 1-Click Inspection
-	if deck_yield_card and not deck_yield_card.gui_input.is_connected(_on_deck_yield_card_gui_input):
-		deck_yield_card.gui_input.connect(_on_deck_yield_card_gui_input)
-	if deck_tax_card and not deck_tax_card.gui_input.is_connected(_on_deck_tax_card_gui_input):
-		deck_tax_card.gui_input.connect(_on_deck_tax_card_gui_input)
-	if deck_capacity_card and not deck_capacity_card.gui_input.is_connected(_on_deck_capacity_card_gui_input):
-		deck_capacity_card.gui_input.connect(_on_deck_capacity_card_gui_input)
-	if deck_welfare_card and not deck_welfare_card.gui_input.is_connected(_on_deck_welfare_card_gui_input):
-		deck_welfare_card.gui_input.connect(_on_deck_welfare_card_gui_input)
-	if deck_decisions_card and not deck_decisions_card.gui_input.is_connected(_on_deck_decisions_card_gui_input):
-		deck_decisions_card.gui_input.connect(_on_deck_decisions_card_gui_input)
-	if card_objectives and not card_objectives.gui_input.is_connected(_on_card_objectives_gui_input):
-		card_objectives.gui_input.connect(_on_card_objectives_gui_input)
+	for title in journal.REPORTS:
+		var card := get(journal.REPORTS[title].card) as Control
+		if card:
+			var handler := _inspect_indicator.bind(title)
+			if not card.gui_input.is_connected(handler):
+				card.gui_input.connect(handler)
 	if events_view_all and not events_view_all.pressed.is_connected(_on_events_view_all_pressed):
 		events_view_all.pressed.connect(_on_events_view_all_pressed)
 
@@ -2488,10 +2470,10 @@ func _connect_signals() -> void:
 		toggle_left_dock_button.pressed.connect(_on_toggle_left_dock_pressed)
 	if toggle_right_dock_button and not toggle_right_dock_button.pressed.is_connected(_on_toggle_right_dock_pressed):
 		toggle_right_dock_button.pressed.connect(_on_toggle_right_dock_pressed)
-	if open_cabinet_button and not open_cabinet_button.pressed.is_connected(_on_nav_cabinet_pressed):
-		open_cabinet_button.pressed.connect(_on_nav_cabinet_pressed)
-	if open_diplomacy_button and not open_diplomacy_button.pressed.is_connected(_on_nav_diplomacy_pressed):
-		open_diplomacy_button.pressed.connect(_on_nav_diplomacy_pressed)
+	if open_cabinet_button and not open_cabinet_button.pressed.is_connected(_open_cabinet_desk):
+		open_cabinet_button.pressed.connect(_open_cabinet_desk)
+	if open_diplomacy_button and not open_diplomacy_button.pressed.is_connected(_open_diplomatic_hall):
+		open_diplomacy_button.pressed.connect(_open_diplomatic_hall)
 	if open_projects_button and not open_projects_button.pressed.is_connected(open_development_modal):
 		open_projects_button.pressed.connect(open_development_modal)
 
@@ -2835,32 +2817,17 @@ func _apply_tooltips() -> void:
 		speed_fast_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	if events_view_all:
-		events_view_all.tooltip_text = "Open full Situation Briefing and Intel Reports"
+		events_view_all.tooltip_text = "Read all briefings at the data desk"
 		events_view_all.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if open_projects_button:
 		open_projects_button.tooltip_text = "National Infrastructure Projects: Construct roads, university, refinery, and mines."
 
-	# Interactive HUD and Telemetry Cards
-	var clickable_cards := [
-		{"node": president_card, "tip": "Presidential Profile: View executive mandate and customize portrait."},
-		{"node": card_treasury, "tip": "National Treasury: View central bank reserves and fiscal policy."},
-		{"node": card_approval, "tip": "Public Approval: View public sentiment and situation briefing."},
-		{"node": card_stability, "tip": "National Stability: View stability metrics and security reports."},
-		{"node": card_corruption, "tip": "Corruption Index: National integrity, transparency rating, and anti-corruption control."},
-		{"node": card_economy, "tip": "Military & Defense: View military readiness and command operations."},
-		{"node": deck_yield_card, "tip": "National Yield: View economic output and GDP breakdown."},
-		{"node": deck_tax_card, "tip": "Taxation: View tax revenue and fiscal adjustments."},
-		{"node": deck_capacity_card, "tip": "State Capacity: View infrastructure projects and civil service."},
-		{"node": deck_welfare_card, "tip": "Public Welfare: View health, education, and social programs."},
-		{"node": deck_decisions_card, "tip": "Strategic Decrees: Propose or enact legislative bills."},
-		{"node": card_objectives, "tip": "National Objectives: View priority milestones and infrastructure development."}
-	]
-	for item in clickable_cards:
-		var n: Control = item.get("node") as Control
-		if n:
-			n.mouse_filter = Control.MOUSE_FILTER_STOP
-			n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			n.tooltip_text = str(item.get("tip"))
+	for title in journal.REPORTS:
+		var card := get(journal.REPORTS[title].card) as Control
+		if card:
+			card.mouse_filter = Control.MOUSE_FILTER_STOP
+			card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			card.tooltip_text = "Inspect " + title.to_lower()
 
 # ==============================================================================
 # 5. STATE CONNECTOR & SYNCHRONIZATION
@@ -5571,9 +5538,19 @@ func set_desk_style(surface_color: Color, blotter_color: Color) -> void:
 # ==============================================================================
 # 8. INTERACTIVE NAVIGATION (GAME SECTIONS)
 # ==============================================================================
-func _on_switch_to_desk_button_pressed() -> void:
-	navigate_to_section(Section.OVERVIEW)
+func _open_data_desk(section: Section) -> void:
+	var desk = load("res://PresidentialDesk.gd")
+	desk.requested_section = desk.Section[Section.keys()[section]]
 	get_tree().change_scene_to_file("res://PresidentialDesk.tscn")
+
+func _open_cabinet_desk() -> void:
+	_open_data_desk(Section.CABINET)
+
+func _open_diplomatic_hall() -> void:
+	journal.open("Diplomatic hall")
+
+func _on_switch_to_desk_button_pressed() -> void:
+	_open_data_desk(Section.OVERVIEW)
 
 func _on_sign_out_button_pressed() -> void:
 	print("[EXECUTIVE OFFICE]: Signing out. Returning to Sovereign Gateway (Auth.tscn).")
@@ -5591,7 +5568,8 @@ func _on_nav_overview_pressed() -> void:
 	navigate_to_section(Section.OVERVIEW)
 
 func _on_nav_cabinet_pressed() -> void:
-	navigate_to_section(Section.CABINET)
+	navigate_to_section(Section.OVERVIEW)
+	journal.open("Cabinet")
 
 func _on_nav_economy_pressed() -> void:
 	navigate_to_section(Section.ECONOMY)
@@ -5640,11 +5618,8 @@ func navigate_to_section(section: Section) -> void:
 		open_development_modal()
 		return
 
-	if section == Section.DIPLOMACY:
-		set_right_dock_expanded(true)
-		open_dossier_modal()
-		active_nav_section = Section.DIPLOMACY
-		_update_nav_button_highlights()
+	if section in [Section.DIPLOMACY, Section.CAMPAIGN]:
+		_open_data_desk(section)
 		return
 
 	if section == Section.SECURITY:
@@ -5671,54 +5646,23 @@ func navigate_to_section(section: Section) -> void:
 		open_customisation_modal()
 		return
 
-	# Reuses PresidentialDesk functionality without duplicating simulation logic
-	var desk_script = load("res://PresidentialDesk.gd")
-	if desk_script:
-		desk_script.requested_section = int(section)
-	get_tree().change_scene_to_file("res://PresidentialDesk.tscn")
 
 func _update_nav_button_highlights() -> void:
-	# Primary 10 Bottom Nav Buttons
-	var btm_buttons := [
-		btn_nav_overview,
-		btn_nav_government,
-		btn_nav_economy,
-		btn_nav_policy,
-		btn_nav_development,
-		btn_nav_diplomacy,
-		btn_nav_security,
-		btn_nav_messages,
-		btn_nav_buffs,
-		btn_nav_command
-	]
-
-	var section_to_btm_idx := {
-		Section.OVERVIEW: 0,
-		Section.GOVERNMENT: 1,
-		Section.CABINET: 1,
-		Section.ECONOMY: 2,
-		Section.POLICY: 3,
-		Section.CAMPAIGN: 3,
-		Section.DEVELOPMENT: 4,
-		Section.DIPLOMACY: 5,
-		Section.SECURITY: 6,
-		Section.MESSAGES: 7,
-		Section.BUFFS: 8,
-		Section.COMMAND_CENTRE: 9
+	var dock := {
+		Section.POLICY: btn_nav_policy, Section.DEVELOPMENT: btn_nav_development,
+		Section.SECURITY: btn_nav_security, Section.MESSAGES: btn_nav_messages,
+		Section.BUFFS: btn_nav_buffs, Section.COMMAND_CENTRE: btn_nav_command
 	}
-
-	var active_btm_idx = section_to_btm_idx.get(active_nav_section, 0)
-	for i in range(btm_buttons.size()):
-		var btn: Button = btm_buttons[i]
-		if btn:
-			Nav.select(btn, i == active_btm_idx)
+	for section in dock:
+		if dock[section]:
+			Nav.select(dock[section], section == active_nav_section)
 
 	# Office navigation rail
 	var rail_buttons := [nav_overview_button, nav_cabinet_button, nav_economy_button, nav_campaign_button, nav_diplomacy_button, nav_briefings_button, nav_customise_button]
 	for i in range(rail_buttons.size()):
 		var b: Button = rail_buttons[i]
 		if b:
-			Nav.select(b, i == int(active_nav_section))
+			Nav.select(b, i == int(active_nav_section) or (i == Section.CABINET and active_nav_section == Section.GOVERNMENT))
 
 
 func _on_hotline_phone_pressed() -> void:
@@ -5728,18 +5672,24 @@ func _on_hotline_phone_pressed() -> void:
 
 func _on_executive_inbox_pressed() -> void:
 	mark_inbox_as_read()
-	open_briefing_modal()
+	if journal.compact:
+		open_briefing_modal()
+	else:
+		journal.open("Press")
 
 func _on_intelligence_dossier_pressed() -> void:
 	set_dossier_badge(false)
 	dossier_badge_dismissed = true
-	open_dossier_modal()
+	if journal.compact:
+		open_security_modal()
+	else:
+		journal.open("Security briefing")
 
 func _on_blotter_button_pressed() -> void:
 	if journal.compact:
 		status_ticker_label.text = "Executive Desk: Presidential agenda."
 		if journal.is_inside_tree():
-			journal.open("Today")
+			journal.open("Agenda")
 		return
 	if is_session_briefing_visible():
 		dismiss_session_briefing()
@@ -5754,7 +5704,7 @@ func _on_blotter_button_pressed() -> void:
 func _on_capital_window_pressed() -> void:
 	if journal.compact:
 		if journal.is_inside_tree():
-			journal.open("Nation")
+			journal.open("Regions")
 		return
 	var time_str := str(latest_state.get("simulation_time", "Day 0, 00:00 WAT"))
 	var stab_str := str(latest_state.get("stability", "Stable"))
@@ -5762,6 +5712,9 @@ func _on_capital_window_pressed() -> void:
 		status_ticker_label.text = "Capital Vista: Overlooking Arcadia capital district. Simulation time: %s | Stability: %s." % [time_str, stab_str]
 
 func _on_presidential_portrait_pressed() -> void:
+	if not journal.compact:
+		journal.open("Legacy")
+		return
 	if status_ticker_label:
 		status_ticker_label.text = "Presidential Mandate: Viewing head of state executive portrait and office customisation."
 	open_customisation_modal("portraits")
@@ -6053,68 +6006,12 @@ func _on_speed_fast_pressed() -> void:
 	set_simulation_speed(2)
 
 # Handlers for Interactive Dashboard Cards & Links
-func _on_card_yield_gui_input(event: InputEvent) -> void:
+func _inspect_indicator(event: InputEvent, title: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_economy_modal()
-
-func _on_card_tax_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_economy_modal()
-
-func _on_card_capacity_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_development_modal()
-
-func _on_card_treasury_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_economy_modal()
-
-func _on_card_approval_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_briefing_modal()
-
-func _on_card_stability_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_briefing_modal()
-
-func _on_card_corruption_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_briefing_modal()
-
-func _on_card_economy_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_command_centre_modal()
-
-func _on_president_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_customisation_modal("portraits")
-
-func _on_deck_yield_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_economy_modal()
-
-func _on_deck_tax_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_economy_modal()
-
-func _on_deck_capacity_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_development_modal()
-
-func _on_deck_welfare_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_briefing_modal()
-
-func _on_deck_decisions_card_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_policy_modal()
-
-func _on_card_objectives_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		open_development_modal()
+		journal.open(title)
 
 func _on_events_view_all_pressed() -> void:
-	open_briefing_modal()
+	_open_data_desk(Section.BRIEFINGS)
 
 # Handlers for New Portfolios
 func _on_appoint_defense_pressed() -> void:
@@ -6318,10 +6215,7 @@ func _on_buy_buff1_pressed() -> void:
 		status_ticker_label.text = "Presidential Decree: Infrastructure Surge enacted."
 
 func _on_econ_desk_link_pressed() -> void:
-	var desk_script = load("res://PresidentialDesk.gd")
-	if desk_script:
-		desk_script.requested_section = 2
-	get_tree().change_scene_to_file("res://PresidentialDesk.tscn")
+	_open_data_desk(Section.ECONOMY)
 
 func _on_rate_hike_pressed() -> void:
 	var req_id := "req_cb_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
@@ -6689,13 +6583,13 @@ func _update_national_record(state: Dictionary) -> void:
 		history.text = "National record\n" + "\n".join(PackedStringArray(entries))
 
 func _on_briefing_desk_button_pressed() -> void:
-	navigate_to_section(Section.BRIEFINGS)
+	_open_data_desk(Section.BRIEFINGS)
 
 func _on_hotline_desk_button_pressed() -> void:
-	navigate_to_section(Section.DIPLOMACY)
+	_open_data_desk(Section.DIPLOMACY)
 
 func _on_dossier_desk_button_pressed() -> void:
-	navigate_to_section(Section.BRIEFINGS)
+	navigate_to_section(Section.SECURITY)
 
 func _on_toggle_left_dock_pressed() -> void:
 	var now_expanded := not is_left_dock_expanded()
@@ -7007,6 +6901,9 @@ func is_diplomatic_badge_visible() -> bool:
 func _on_diplomatic_folder_pressed() -> void:
 	diplomatic_badge_dismissed = true
 	set_diplomatic_badge(false)
+	if not journal.compact:
+		open_messages_modal("Diplomatic")
+		return
 	set_right_dock_expanded(true)
 	right_dock_pinned = true
 	if status_ticker_label:
@@ -7129,7 +7026,7 @@ func _on_completed_project_marker_pressed() -> void:
 
 func _on_capital_project_desk_button_pressed() -> void:
 	dismiss_capital_project_card()
-	navigate_to_section(Section.ECONOMY)
+	navigate_to_section(Section.DEVELOPMENT)
 
 # ------------------------------------------------------------------------------
 # PROJECT COMPLETION MOMENT & TOAST API

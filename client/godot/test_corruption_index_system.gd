@@ -7,7 +7,7 @@ func _init() -> void:
 	print("\n==============================================================")
 	print("   REPUBLIC - CORRUPTION INDEX SYSTEM VERIFICATION TEST       ")
 	print("==============================================================\n")
-	_run_corruption_index_tests()
+	_run_corruption_index_tests.call_deferred()
 
 func _setup_sandbox() -> void:
 	if DirAccess.dir_exists_absolute(TEST_SANDBOX_DIR):
@@ -70,21 +70,21 @@ func _run_corruption_index_tests() -> void:
 			print("  [OK]: CorruptionLabel correctly displays: ", office.corruption_label.text)
 	print("Test 1 (CardCorruption Node & Initial UI): ", "PASS" if all_passed else "FAIL", "\n")
 
-	# --- Check 2: CardCorruption Interactivity (Opens Briefing) ---
+	# --- Check 2: CardCorruption Interactivity (Public integrity report) ---
 	print("--- Check 2: CardCorruption Interactivity ---")
 	var check2_passed := true
 	office.close_all_modals()
 	var click_event := InputEventMouseButton.new()
 	click_event.button_index = MOUSE_BUTTON_LEFT
 	click_event.pressed = true
-	office._on_card_corruption_gui_input(click_event)
-	if office.briefing_modal == null or not office.briefing_modal.visible:
-		printerr("  [FAIL]: Clicking CardCorruption did not open BriefingModal")
+	office.card_corruption.gui_input.emit(click_event)
+	if office.journal.page != "Public integrity" or not office.journal.shade.visible:
+		printerr("  [FAIL]: Clicking CardCorruption did not open Public integrity report")
 		check2_passed = false
 		all_passed = false
 	else:
-		print("  [OK]: Clicking CardCorruption successfully opens BriefingModal.")
-	office.close_all_modals()
+		print("  [OK]: Clicking CardCorruption successfully opens Public integrity report.")
+	office.journal.close()
 	print("Test 2 (CardCorruption Interactivity): ", "PASS" if check2_passed else "FAIL", "\n")
 
 	# --- Check 3: Media Desk Hush vs Approve Corruption Impact ---

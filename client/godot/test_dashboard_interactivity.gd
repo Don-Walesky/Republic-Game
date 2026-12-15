@@ -10,9 +10,12 @@ extends SceneTree
 ## 4. RightDock Events "View All →" and Objectives Card Navigation.
 ## 5. BottomDock "Projects" Button Navigation to Infrastructure Development.
 ## 6. All 9 Executive Cabinet Portfolios have active "Appoint / Reassign" buttons and candidate commissioning.
-## 7. Bottom Navigation 10 Destinations routing.
+## 7. Office rail and bottom navigation routing.
 
 func _init() -> void:
+	run.call_deferred()
+
+func run() -> void:
 	print("==============================================================")
 	print("   REPUBLIC - DASHBOARD INTERACTIVITY VERIFICATION SUITE      ")
 	print("==============================================================")
@@ -29,7 +32,11 @@ func _init() -> void:
 		quit(1)
 		return
 
+	office.cli_processor_override = "none"
 	root.add_child(office)
+	office.playing.enabled = false
+	office.journal.set_layout(false)
+	office.journal.sync({"country_name":"Nav test"})
 	office._init_controls()
 	office._connect_signals()
 	office._apply_tooltips()
@@ -54,7 +61,7 @@ func _init() -> void:
 	print("Test 6 (All 9 Cabinet Portfolio Commissioning): ", "PASS" if t6 else "FAIL")
 
 	var t7 := test_bottom_navigation_destinations(office)
-	print("Test 7 (10-Section Navigation Bar Switching): ", "PASS" if t7 else "FAIL")
+	print("Test 7 (Distinct office destinations): ", "PASS" if t7 else "FAIL")
 
 	office.queue_free()
 
@@ -118,101 +125,21 @@ func test_time_speed_controls(office) -> bool:
 func test_topbar_metric_cards_interactivity(office) -> bool:
 	office.close_all_modals()
 
-	# 1. CardTreasury -> EconomyModal
-	if office.card_treasury == null:
-		printerr("[FAIL]: card_treasury node not found")
-		return false
-	_simulate_card_click(office.card_treasury)
-	if office.economy_modal == null or not office.economy_modal.visible:
-		printerr("[FAIL]: Clicking CardTreasury did not open EconomyModal")
-		return false
-	office.close_all_modals()
-
-	# 2. CardApproval -> BriefingModal
-	if office.card_approval == null:
-		printerr("[FAIL]: card_approval node not found")
-		return false
-	_simulate_card_click(office.card_approval)
-	if office.briefing_modal == null or not office.briefing_modal.visible:
-		printerr("[FAIL]: Clicking CardApproval did not open BriefingModal")
-		return false
-	office.close_all_modals()
-
-	# 3. CardStability -> BriefingModal
-	if office.card_stability == null:
-		printerr("[FAIL]: card_stability node not found")
-		return false
-	_simulate_card_click(office.card_stability)
-	if office.briefing_modal == null or not office.briefing_modal.visible:
-		printerr("[FAIL]: Clicking CardStability did not open BriefingModal")
-		return false
-	office.close_all_modals()
-
-	# 3b. CardCorruption -> BriefingModal
-	if office.card_corruption == null:
-		printerr("[FAIL]: card_corruption node not found")
-		return false
-	_simulate_card_click(office.card_corruption)
-	if office.briefing_modal == null or not office.briefing_modal.visible:
-		printerr("[FAIL]: Clicking CardCorruption did not open BriefingModal")
-		return false
-	office.close_all_modals()
-
-	# 4. CardEconomy -> CommandCentreModal
-	if office.card_economy == null:
-		printerr("[FAIL]: card_economy node not found")
-		return false
-	_simulate_card_click(office.card_economy)
-	if office.command_centre_modal == null or not office.command_centre_modal.visible:
-		printerr("[FAIL]: Clicking CardEconomy did not open CommandCentreModal")
-		return false
-	office.close_all_modals()
-
-	# 5. PresidentCard -> CustomisationModal
-	if office.president_card == null:
-		printerr("[FAIL]: president_card node not found")
-		return false
-	_simulate_card_click(office.president_card)
-	if office.customisation_modal == null or not office.customisation_modal.visible:
-		printerr("[FAIL]: Clicking PresidentCard did not open CustomisationModal")
-		return false
-	office.close_all_modals()
-
-	return true
+	var seen := []
+	for title in office.journal.REPORTS:
+		var report = office.journal.REPORTS[title]
+		var card = office.get(report.card)
+		if card == null or report.card in seen:
+			return false
+		seen.append(report.card)
+		_simulate_card_click(card)
+		if not office.journal.shade.visible or office.journal.page != title or office.journal.body.get_child_count() < 4:
+			printerr("Missing indicator report ", title)
+			return false
+		office.journal.close()
+	return seen.size() == 11
 
 func test_topbar_country_metrics_and_scenery(office) -> bool:
-	office.close_all_modals()
-
-	# 1. CardYield -> EconomyModal
-	if office.card_yield == null:
-		printerr("[FAIL]: card_yield in TopBar not found")
-		return false
-	_simulate_card_click(office.card_yield)
-	if office.economy_modal == null or not office.economy_modal.visible:
-		printerr("[FAIL]: Clicking TopBar CardYield did not open EconomyModal")
-		return false
-	office.close_all_modals()
-
-	# 2. CardTax -> EconomyModal
-	if office.card_tax == null:
-		printerr("[FAIL]: card_tax in TopBar not found")
-		return false
-	_simulate_card_click(office.card_tax)
-	if office.economy_modal == null or not office.economy_modal.visible:
-		printerr("[FAIL]: Clicking TopBar CardTax did not open EconomyModal")
-		return false
-	office.close_all_modals()
-
-	# 3. CardCapacity -> DevelopmentModal
-	if office.card_capacity_top == null:
-		printerr("[FAIL]: card_capacity_top in TopBar not found")
-		return false
-	_simulate_card_click(office.card_capacity_top)
-	if office.development_modal == null or not office.development_modal.visible:
-		printerr("[FAIL]: Clicking TopBar CardCapacity did not open DevelopmentModal")
-		return false
-	office.close_all_modals()
-
 	# 4. Confirm FloatingTelemetryDeck removed from dashboard
 	var floating_deck: Node = office.get_node_or_null("InterfaceLayer/FloatingTelemetryDeck")
 	if floating_deck != null and (floating_deck is CanvasItem and floating_deck.visible):
@@ -238,27 +165,12 @@ func test_topbar_country_metrics_and_scenery(office) -> bool:
 func test_right_dock_events_and_objectives(office) -> bool:
 	office.close_all_modals()
 
-	# 1. EventsViewAll -> BriefingModal
-	if office.events_view_all == null:
-		printerr("[FAIL]: events_view_all node not found")
-		return false
-	office.events_view_all.emit_signal("pressed")
-	if office.briefing_modal == null or not office.briefing_modal.visible:
-		printerr("[FAIL]: Pressing EventsViewAll did not open BriefingModal")
-		return false
-	office.close_all_modals()
-
-	# 2. CardObjectives -> DevelopmentModal
-	if office.card_objectives == null:
-		printerr("[FAIL]: card_objectives node not found")
+	if not office.events_view_all.pressed.is_connected(office._on_events_view_all_pressed):
 		return false
 	_simulate_card_click(office.card_objectives)
-	if office.development_modal == null or not office.development_modal.visible:
-		printerr("[FAIL]: Clicking CardObjectives did not open DevelopmentModal")
-		return false
-	office.close_all_modals()
-
-	return true
+	var opened: bool = office.journal.page == "National objectives"
+	office.journal.close()
+	return opened
 
 func test_bottom_dock_projects_button(office) -> bool:
 	office.close_all_modals()
@@ -322,14 +234,20 @@ func test_all_nine_cabinet_portfolio_appointments(office) -> bool:
 func test_bottom_navigation_destinations(office) -> bool:
 	office.close_all_modals()
 
-	# Test each navigation pill button
+	for duplicate in [office.btn_nav_overview, office.btn_nav_government, office.btn_nav_economy, office.btn_nav_diplomacy]:
+		if duplicate.visible:
+			return false
+	office.nav_cabinet_button.pressed.emit()
+	if office.journal.page != "Cabinet" or not office.journal.shade.visible:
+		return false
+	office.journal.close()
 	var nav_tests := [
-		{"btn": office.btn_nav_overview, "sec": office.Section.OVERVIEW},
-		{"btn": office.btn_nav_government, "sec": office.Section.GOVERNMENT},
-		{"btn": office.btn_nav_economy, "sec": office.Section.ECONOMY},
+		{"btn": office.nav_overview_button, "sec": office.Section.OVERVIEW},
+		{"btn": office.nav_economy_button, "sec": office.Section.ECONOMY},
+		{"btn": office.nav_briefings_button, "sec": office.Section.BRIEFINGS},
+		{"btn": office.nav_customise_button, "sec": office.Section.CUSTOMISE},
 		{"btn": office.btn_nav_policy, "sec": office.Section.POLICY},
 		{"btn": office.btn_nav_development, "sec": office.Section.DEVELOPMENT},
-		{"btn": office.btn_nav_diplomacy, "sec": office.Section.DIPLOMACY},
 		{"btn": office.btn_nav_security, "sec": office.Section.SECURITY},
 		{"btn": office.btn_nav_messages, "sec": office.Section.MESSAGES},
 		{"btn": office.btn_nav_buffs, "sec": office.Section.BUFFS},

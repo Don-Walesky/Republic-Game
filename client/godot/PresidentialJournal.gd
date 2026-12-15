@@ -4,6 +4,41 @@ const GOLD := Color("edc57b")
 const PAPER := Color("f4efdf")
 const MUTED := Color("bacbd8")
 const PAGES := ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments"]
+const REPORTS := {
+	"National output": {"card":"card_yield", "value":"yield_label",
+		"advice":"Compare output with tax receipts to see how much production contributes to public finances.",
+		"comparison":"Tax receipts", "related":["tax_label"]},
+	"Tax receipts": {"card":"card_tax", "value":"tax_label",
+		"advice":"Check the available treasury balance before changing rates. A reduction can leave less money for public projects.",
+		"comparison":"Treasury", "related":["treasury_label"]},
+	"State capacity": {"card":"card_capacity_top", "value":"capacity_label",
+		"advice":"Compare infrastructure needs with available reserves before starting construction.",
+		"comparison":"Available reserves", "related":["treasury_label"]},
+	"National treasury": {"card":"card_treasury", "value":"treasury_label",
+		"advice":"Allow for recurring costs before committing reserves to a new project or agreement.",
+		"comparison":"Revenue", "related":["tax_label"]},
+	"Public approval": {"card":"card_approval", "value":"approval_label",
+		"advice":"Approval measures public sentiment. Check the election forecast separately before deciding when to campaign.",
+		"comparison":"National stability", "related":["stability_label"]},
+	"National stability": {"card":"card_stability", "value":"stability_label",
+		"advice":"Compare stability with public support when weighing an emergency response.",
+		"comparison":"Public support", "related":["approval_label"]},
+	"Public integrity": {"card":"card_corruption", "value":"corruption_label",
+		"advice":"Review oversight costs before signing agreements. Independent review can prevent an increase in corruption.",
+		"comparison":"Institutional capacity", "related":["capacity_label"]},
+	"Defence readiness": {"card":"card_economy", "value":"defcon_label",
+		"advice":"Review the national situation before changing priorities in Command.",
+		"comparison":"Stability", "related":["stability_label"]},
+	"Business confidence": {"card":"card_business_confidence", "value":"business_confidence_label",
+		"advice":"Compare investor sentiment with current output when considering industry agreements.",
+		"comparison":"National output", "related":["yield_label"]},
+	"Presidential profile": {"card":"president_card", "value":"top_president_name",
+		"advice":"Check Election for the party standings and the next ballot.",
+		"comparison":"Current approval", "related":["approval_label"]},
+	"National objectives": {"card":"card_objectives", "value":"obj_val1",
+		"advice":"Review the remaining milestones before setting the next development priority.",
+		"comparison":"Other priorities", "related":["obj_val2","obj_val3","obj_val4"]}
+}
 const AGENDA := {
 	"hearing": ["Cost of living", "Give citizen groups a hearing. Expect stronger approval and a more heated public debate."],
 	"coordination": ["Cabinet coordination", "Settle departmental disputes in private. Expect greater stability and criticism over secrecy."],
@@ -31,6 +66,7 @@ var settings_path := ""
 var slide: Tween
 var foot := HBoxContainer.new()
 var read_more := Button.new()
+var refresh_button: Button
 var close_button: Button
 var today_button: Button
 
@@ -87,7 +123,7 @@ func setup(host, path: String) -> void:
 	heading.modulate = GOLD
 	heading.custom_minimum_size.x = 660
 	top.add_child(heading)
-	button(top, "Refresh", func():
+	refresh_button = button(top, "Refresh", func():
 		refresh()
 		office._on_refresh_button_pressed())
 	close_button = button(top, "Close   Esc", close)
@@ -203,6 +239,7 @@ func sync(snapshot: Dictionary) -> void:
 	for tab in foot.get_children():
 		tab.visible = not rival or tab.get_index() in [0,2,3,4,5]
 	foot.get_child(0).text = "Opposition" if rival else "Today"
+	close_button.visible = not rival
 	if not before.is_empty() and int(career().get("cycle",0)) > int(before.get("cycle",0)):
 		office.close_all_modals()
 		open("Election")
@@ -260,6 +297,13 @@ func open(title: String) -> void:
 	if broadcast:
 		broadcast.kill()
 	page = title
+	# The footer owns the primary destinations, including the opposition home page.
+	close_button.visible = not in_opposition()
+	foot.visible = title != "Review decision"
+	refresh_button.visible = foot.visible
+	for tab in foot.get_children():
+		tab.disabled = tab.text == title
+		tab.modulate = GOLD if tab.disabled else Color.WHITE
 	soundtrack()
 	heading.text = title
 	status.text = "     •     ".join([str(state.get("country_name","")), str(state.get("simulation_time","")), str(state.get("treasury","")), str(state.get("approval","—")) + " approval", str(state.get("stability","—")) + " stability"])
@@ -271,16 +315,29 @@ func open(title: String) -> void:
 	if state.is_empty() and title != "Departments":
 		line("Waiting for a national report. Connect the simulation and refresh.")
 		return
-	close_button.visible = title != "Opposition"
 	if title in ROOMS:
 		var backdrop := room_art(ROOMS[title])
 		if title == "Election":
 			broadcast_results(backdrop)
+	if REPORTS.has(title):
+		var report: Dictionary = REPORTS[title]
+		line(office.get(report.value).text, GOLD, 32)
+		line(report.advice)
+		section(report.comparison)
+		for related in report.related:
+			line(office.get(related).text)
+		return
 	match title:
+		"Security briefing":
+			line(office.defcon_label.text, GOLD)
+			line(state.get("active_crisis_details", "No current crisis report."))
+			line(office.stability_label.text)
+			route(body, "Review security orders", office.open_security_modal)
 		"Assembly": assembly()
 		"Diplomatic hall": diplomatic_hall()
 		"Regions": regional_map()
 		"Today": today()
+		"Agenda": agenda()
 		"Opposition": opposition()
 		"Enterprise": enterprise()
 		"Offers": offers(true)
@@ -340,7 +397,7 @@ func confirm_order(title: String, summary: String, payload: Dictionary) -> void:
 	if payload.has("delegate") and payload.delegate:
 		line("Finance will chair this meeting. Its effect depends on the minister’s competence.", MUTED)
 	var actions := row()
-	button(actions, "Go back", open.bind(origin))
+	button(actions, "Return to " + origin, open.bind(origin))
 	button(actions, "Authorize", func():
 		open(origin)
 		if cycle != career().get("cycle") or role != in_opposition() or day != state.get("simulation_day") or crisis != state.get("active_crisis"):
@@ -367,7 +424,6 @@ func today() -> void:
 		button(body,"Citizen follow-ups awaiting a decision    /    %d" % awaiting,open.bind("Regions"))
 	var actions := row()
 	route(actions, "Open briefings", office.open_briefing_modal)
-	button(actions, "Consult cabinet", open.bind("Cabinet"))
 	button(actions, "Pause simulation" if office.simulation_speed != 0 else "Resume simulation", func():
 		office.set_simulation_speed(0 if office.simulation_speed != 0 else 1)
 		open("Today"))
@@ -386,6 +442,16 @@ func today() -> void:
 		var last := event_record(history.back())
 		line(last.headline, GOLD)
 		line(last.summary, MUTED)
+	button(body, "Presidential agenda and meetings", open.bind("Agenda"))
+	for item in state.get("chief_of_staff_recommendations", []):
+		if item.get("status") == "Pending":
+			section(str(item.get("priority", "")) + "    /    " + item.title)
+			line(item.summary)
+	section("Evening report")
+	line(state.get("offline_briefing_summary", "No report available."))
+	line(state.get("latest_decision_result", ""), MUTED)
+
+func agenda() -> void:
 	if state.has("meetings_today"):
 		var held: Array = state.meetings_today
 		var delegated := held.has("delegated")
@@ -430,16 +496,9 @@ func today() -> void:
 				button(options, label, confirm_order.bind(topic[0], topic[1], {"action":"hold_meeting","topic":key,"delegate":assign}))
 	else:
 		line("Refresh with the updated simulation to schedule meetings.", MUTED)
-	for item in state.get("chief_of_staff_recommendations", []):
-		if item.get("status") == "Pending":
-			section(str(item.get("priority", "")) + "    /    " + item.title)
-			line(item.summary)
-	section("Evening report")
-	line(state.get("offline_briefing_summary", "No report available."))
-	line(state.get("latest_decision_result", ""), MUTED)
 
 func cabinet() -> void:
-	route(body, "Appointments and cabinet orders", office._on_nav_cabinet_pressed)
+	route(body, "Appointments and cabinet orders", office._on_btn_nav_government_pressed)
 	for member in state.get("cabinet", []):
 		if not member.is_appointed:
 			route(body, "Appoint minister    /    " + member.portfolio, office.open_appointment_modal.bind(member.portfolio))
@@ -561,7 +620,7 @@ func departments() -> void:
 	for title in ["Regions","Assembly","Diplomatic hall"]:
 		button(rooms,title,open.bind(title))
 	section("Government")
-	var links := {"Briefings":office._on_nav_briefings_pressed, "Government":office._on_btn_nav_government_pressed, "Economy":office._on_btn_nav_economy_pressed, "Policy":office._on_btn_nav_policy_pressed, "Development":office._on_btn_nav_development_pressed, "Diplomacy":office._on_btn_nav_diplomacy_pressed, "Security":office._on_btn_nav_security_pressed, "Messages":office._on_btn_nav_messages_pressed, "Buffs":office._on_btn_nav_buffs_pressed, "Command":office._on_btn_nav_command_pressed, "Office decor":office._on_nav_customise_pressed, "Data desk":office._on_switch_to_desk_button_pressed}
+	var links := {"Briefings":office._on_nav_briefings_pressed, "Cabinet appointments":office._on_btn_nav_government_pressed, "Economy":office._on_btn_nav_economy_pressed, "Policy":office._on_btn_nav_policy_pressed, "Development":office._on_btn_nav_development_pressed, "Diplomacy":office._on_btn_nav_diplomacy_pressed, "Security":office._on_btn_nav_security_pressed, "Messages":office._on_btn_nav_messages_pressed, "Buffs":office._on_btn_nav_buffs_pressed, "Command":office._on_btn_nav_command_pressed, "Office decor":office._on_nav_customise_pressed, "Data desk":office._on_switch_to_desk_button_pressed}
 	var actions: HBoxContainer
 	var count := 0
 	for title in links:
@@ -597,6 +656,11 @@ func soundtrack() -> void:
 func life() -> Dictionary:
 	var report = state.get("presidential_life")
 	return report if report is Dictionary else {}
+
+func visit_room(title: String) -> void:
+	open(title)
+	if page == title and not state.is_empty():
+		enter_room(body.get_child(0).texture)
 
 func room_art(id: int) -> TextureRect:
 	var art := TextureRect.new()
@@ -674,7 +738,6 @@ func regional_map() -> void:
 			else:
 				line(current.ending, GOLD)
 	line("Select a district for its petition. Green marks completed work. Gold marks your selection.",MUTED,20)
-	button(body,"National overview",open.bind("Nation"))
 
 func broadcast_results(studio: TextureRect) -> void:
 	var frames: Array[String] = []
@@ -720,7 +783,6 @@ func broadcast_results(studio: TextureRect) -> void:
 	if result is Dictionary:
 		line("%s   %.1f%%     •     %s   %.1f%%" % [result.winner,result.support,result.runner,result.runner_support], GOLD)
 		line("Presidency    /    " + result.outgoing + "   →   " + result.incoming)
-		button(body, "View election history",open.bind("Legacy"))
 
 func finish_frames(text: String) -> void:
 	if broadcast:
@@ -753,7 +815,7 @@ func assembly() -> void:
 
 func diplomatic_hall() -> void:
 	line(state.get("diplomacy_summary","No diplomatic report available."))
-	route(body,"Open the diplomatic dossier",office._on_nav_diplomacy_pressed)
+	route(body,"Open diplomacy and trade",office._on_nav_diplomacy_pressed)
 	route(body,"Review correspondence",office._on_btn_nav_messages_pressed)
 
 
@@ -786,8 +848,8 @@ func enter_room(atlas: AtlasTexture) -> void:
 	button(controls,"Return to " + page,room_view.hide)
 	match page:
 		"Cabinet":
-			route(controls,"Appointments",office._on_nav_cabinet_pressed)
-			button(controls,"Chair a meeting",open.bind("Today"))
+			route(controls,"Appointments",office._on_btn_nav_government_pressed)
+			button(controls,"Chair a meeting",open.bind("Agenda"))
 		"Assembly":
 			route(controls,"Bills and policy",office._on_btn_nav_policy_pressed)
 			button(controls,"Hear petitions",open.bind("Regions"))
@@ -795,7 +857,6 @@ func enter_room(atlas: AtlasTexture) -> void:
 			route(controls,"Press responses",office.open_media_desk_modal)
 			button(controls,"Visit the studio",open.bind("Election"))
 		"Election":
-			button(controls,"Watch results",open.bind("Election"))
 			route(controls,"Campaign headquarters",office._on_nav_campaign_pressed)
 		"Legacy":
 			button(controls,"Election record",open.bind("Election"))
@@ -827,7 +888,6 @@ func cycle_summary() -> void:
 
 func opposition() -> void:
 	var links := row()
-	button(links,"Election coverage",open.bind("Election"))
 	button(links,"District reports",open.bind("Regions"))
 	button(links,"Sign out",office._on_sign_out_button_pressed)
 	cycle_summary()

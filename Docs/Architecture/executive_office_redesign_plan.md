@@ -2,12 +2,16 @@
 
 ## Playable office and journal
 
-The default office now uses one navigation bar. **Layout** restores the full dashboard. The diary opens **Today**, the shelves open **Legacy**, the visitor chair opens **Cabinet** and the window opens **Nation**. The original desk is still available. **Departments** includes journal text size, sound and animation controls.
+The default office now uses one navigation bar. **Layout** restores the full dashboard. In the compact office the diary opens **Agenda**, the shelves enter the archive room, the visitor chair enters the cabinet room and the window opens **Regions**. The journal tabs open the reports for each area. A selected tab stays disabled until the player leaves its page. The original desk is still available. **Departments** includes journal text size, sound and animation controls.
+
+The full dashboard uses the side rail for Office, Cabinet, Economy, Campaign, Diplomacy, Briefings and Decor. The bottom row contains Policy, Development, Security, Messages, Buffs and Command. Each indicator opens a separate report with a comparison or related priorities. The data desk has a single row for Overview, Cabinet, Economy, Campaign, Diplomacy and Briefings.
+
+The same destination may be reachable in different contexts. For example, a hotline call can lead directly to the diplomacy desk, and a player can open that desk from the office rail. On a decision review the footer and refresh controls are hidden to keep the terms on screen until the player returns, authorizes or leaves the journal.
 
 ### Play through a decision
 
 1. Start the updated CLI watcher with `dotnet run --project src/Republic.Cli -- --watch-requests` from the repository root. Open the Godot client with a presidency in office. Use **Refresh** to export a current snapshot for an older save.
-2. Open **Today**. Chair a public hearing, appoint a finance minister if needed, then delegate an audit with at least R 25,000 available. Inspect approval, stability, press and the recorded minister reaction.
+2. Open **Today → Presidential agenda and meetings**. Chair a public hearing, appoint a finance minister if needed, then delegate an audit with at least R 25,000 available. Inspect approval, stability, press and the recorded minister reaction.
 3. Save and reload. Verify the daily slots and audit remain recorded. Advance the simulation to the following day. Compare publishing findings with an internal review. Either decision requires a personal slot. Waiting more than one day after the report arrives adds an approval penalty.
 4. Inspect **Legacy** for the outcome. Compare **Press** and **Nation** for media coverage and constituency demands. The office shows the most recent 100 national events supplied by the snapshot.
 

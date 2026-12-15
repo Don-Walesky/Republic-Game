@@ -805,6 +805,10 @@ func _setup_navigation() -> void:
 		button.hide()
 		header.add_child(button)
 	header.move_child(back_button, 0)
+	# Sign-in and profile selection live at the start screen.
+	btn_mode_resume.get_parent().hide()
+	btn_resume_session.hide()
+	btn_verify_phase3_reload.hide()
 	btn_back_to_summary.hide()
 	btn_back_to_advisers.hide()
 
@@ -843,6 +847,8 @@ func _update_navigation(stage: ScreenStage) -> void:
 	reviewing = back_button.visible and stage != visited.back() and (
 		stage <= ScreenStage.COUNTRY_NAME or visited.back() == ScreenStage.CAMPAIGN_HQ)
 	forward_button.visible = reviewing
+	btn_campaign_signout.visible = visited.find(stage) > 0
+	back_button.text = "‹ Start" if visited.find(stage) == 0 else "‹ Back"
 	back_button.tooltip_text = "Return to sign in (Esc)" if visited.find(stage) == 0 else "Previous page (Esc)"
 	if stage <= ScreenStage.VERIFY_EMAIL or reviewing:
 		$PanelContainer/VBox/Header/TitleBox/Title.text = "REPUBLIC"

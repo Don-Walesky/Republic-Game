@@ -101,6 +101,16 @@ func _init() -> void:
 
 ## Cleans up ONLY test-owned temporary artifacts inside ISOLATED_TEST_DIR.
 ## Never targets or deletes real player files.
+func finish_hearing(office) -> bool:
+	if not office.is_appointment_active:
+		return true
+	office.execute_complete_appointment()
+	var result: Dictionary = office.run_cli_request_processor_sync(15000)
+	if not result.get("success", false):
+		printerr("  [FAIL] Could not complete the previous hearing ", result)
+		return false
+	return true
+
 func _cleanup_all() -> void:
 	var global_iso := ProjectSettings.globalize_path(ISOLATED_TEST_DIR)
 	if DirAccess.dir_exists_absolute(global_iso):
@@ -533,8 +543,8 @@ func test_navigation_integration(office: Node) -> bool:
 		printerr("  [FAIL]: open_cabinet_button missing from LeftDock.")
 		return false
 
-	if not office.open_cabinet_button.pressed.is_connected(office._on_nav_cabinet_pressed):
-		printerr("  [FAIL]: open_cabinet_button not connected to _on_nav_cabinet_pressed.")
+	if not office.open_cabinet_button.pressed.is_connected(office._open_cabinet_desk):
+		printerr("  [FAIL]: open_cabinet_button not connected to _open_cabinet_desk.")
 		return false
 
 	print("  [OK]: Navigation to PresidentialDesk cabinet section preserved and verified.")
@@ -910,6 +920,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 5b. Finance Loyalist
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Finance", "loyalist", true)
 	var sync_f_loy: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_f_loy.get("success", false):
@@ -926,6 +937,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 5c. Finance Dismiss / Vacate
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Finance", "dismiss", true)
 	var sync_f_dis: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_f_dis.get("success", false):
@@ -942,6 +954,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 	print("  -> Verifying Interior Portfolio actions...")
 
 	# 6a. Interior Technocrat
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Interior", "technocrat", true)
 	var sync_i_tech: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_i_tech.get("success", false):
@@ -961,6 +974,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 6b. Interior Loyalist
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Interior", "loyalist", true)
 	var sync_i_loy: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_i_loy.get("success", false):
@@ -974,6 +988,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 6c. Interior Dismiss / Vacate
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Interior", "dismiss", true)
 	var sync_i_dis: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_i_dis.get("success", false):
@@ -990,6 +1005,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 	print("  -> Verifying Infrastructure Portfolio actions...")
 
 	# 7a. Infrastructure Technocrat
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Infrastructure", "technocrat", true)
 	var sync_inf_tech: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_inf_tech.get("success", false):
@@ -1006,6 +1022,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 7b. Infrastructure Loyalist
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Infrastructure", "loyalist", true)
 	var sync_inf_loy: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_inf_loy.get("success", false):
@@ -1019,6 +1036,7 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 		return false
 
 	# 7c. Infrastructure Dismiss / Vacate
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Infrastructure", "dismiss", true)
 	var sync_inf_dis: Dictionary = office.run_cli_request_processor_sync(15000)
 	if not sync_inf_dis.get("success", false):
@@ -1031,12 +1049,14 @@ func test_real_csharp_cli_appointment_pipeline(office: Node) -> bool:
 	# 8. Verify Cancelled Appointment (Zero mutation to state or save)
 	print("  -> Verifying Cancelled appointment causes zero state mutation...")
 	# First appoint Technocrat to Finance to have an established state
+	if not finish_hearing(office): return false
 	office.execute_cabinet_appointment("Finance", "technocrat", true)
 	office.run_cli_request_processor_sync(10000)
 	if not office.finance_minister_label.text.contains("Dr. Elena Rostova"):
 		printerr("  [FAIL]: Finance should be Dr. Elena Rostova before cancellation test.")
 		return false
 
+	if not finish_hearing(office): return false
 	# Submit unconfirmed appointment (confirmed = false)
 	office.execute_cabinet_appointment("Finance", "loyalist", false)
 	office.run_cli_request_processor_sync(10000)
