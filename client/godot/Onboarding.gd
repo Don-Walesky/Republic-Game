@@ -812,7 +812,7 @@ func _refresh_detected_session() -> Dictionary:
 			phase_text = "Phase: Campaign Headquarters (Presidential Campaign)"
 			phase_color = Color(1.0, 0.85, 0.3)
 			btn_text = "▶ Enter Campaign Headquarters"
-		elif step == "InOffice" or session_data.has("treasury_balance"):
+		elif step == "InOffice" or (step.is_empty() and session_data.has("treasury_balance")):
 			phase_text = "Phase: In Office (Presidential Desk)"
 			phase_color = Color(0.4, 1.0, 0.5)
 			btn_text = "▶ Enter Executive Office"
@@ -1034,10 +1034,6 @@ func _on_register_pressed() -> void:
 	if not Profiles.session(folder).is_empty():
 		_display_register_error("This email already has a local profile. Select Log In to continue.")
 		return
-	if year <= 1900 or year > 2014:
-		year = 1990
-		if spin_dob_year: spin_dob_year.value = 1990
-
 	var dob_str := "%04d-%02d-%02d" % [year, month, day]
 
 	if selected_gender.is_empty():

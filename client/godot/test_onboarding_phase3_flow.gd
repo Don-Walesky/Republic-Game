@@ -21,6 +21,7 @@ const TEST_REQUEST_PATH := "res://presidential_desk_request.json"
 const TEST_RESULT_PATH := "res://presidential_desk_result.json"
 
 func _init() -> void:
+	preload("res://LocalProfiles.gd").profile_root = "user://tests/" + Crypto.new().generate_random_bytes(12).hex_encode()
 	print("\n==============================================================")
 	print("   REPUBLIC - ONBOARDING UI FLOW VERIFICATION TEST (PHASE 3)  ")
 	print("==============================================================\n")
@@ -273,9 +274,13 @@ func _run_tests() -> void:
 	onboarding._on_confirm_plans_pressed()
 
 	print("\n--- Check 9: PII Isolation in Public Snapshot ---")
-	var glob_state := ProjectSettings.globalize_path(TEST_STATE_PATH)
+	var glob_state := ProjectSettings.globalize_path(onboarding.active_state_path)
 	var state_file := FileAccess.open(glob_state, FileAccess.READ)
-	if state_file != null:
+	if state_file == null:
+		printerr("[FAIL]: Missing profile snapshot")
+		quit(1)
+		return
+	else:
 		var state_text := state_file.get_as_text()
 		state_file.close()
 

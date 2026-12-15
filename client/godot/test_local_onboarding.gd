@@ -4,6 +4,7 @@ const Profiles := preload("res://LocalProfiles.gd")
 var failures := 0
 
 func _init() -> void:
+	preload("res://LocalProfiles.gd").profile_root = "user://tests/" + Crypto.new().generate_random_bytes(12).hex_encode()
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -29,8 +30,20 @@ func _run() -> void:
 	form.btn_register.pressed.emit()
 	check(form.verify_panel.visible, "Registration " + form.lbl_register_feedback.text)
 	if form.verify_panel.visible:
+		change_scene_to_file("res://Auth.tscn")
+		await scene_changed
+		current_scene.btn_resume_session.pressed.emit()
+		await scene_changed
+		form = current_scene
+		check(form.verify_panel.visible and not form.verification_token.is_empty(), "Resume pending verification")
 		form.btn_verify_email_action.pressed.emit()
 		check(form.name_panel.visible, "Verify " + form.lbl_verify_feedback.text)
+		change_scene_to_file("res://Auth.tscn")
+		await scene_changed
+		current_scene.btn_resume_session.pressed.emit()
+		await scene_changed
+		form = current_scene
+		check(form.name_panel.visible, "Resume verified account before founding")
 		form.input_country_name.text = "Republic of Neravia"
 		form._on_confirm_founding_pressed()
 		check(form.confirmed_panel.visible, "Founding " + form.lbl_name_feedback.text)

@@ -43,7 +43,7 @@ The new interface establishes:
 ## 2. Technical Inspection of Existing Systems
 
 ### Current Main Scene & Launch Mechanism
-- **Main Scene**: `res://PresidentialDesk.tscn` (configured in `client/godot/project.godot`).
+- **Main Scene**: `res://Auth.tscn` (configured in `client/godot/project.godot`).
 - **Script**: `res://PresidentialDesk.gd` (2,940+ lines of GDScript).
 - **Execution Mode**: Runs directly in Godot 4.7+ standard engine, supports headless testing via `godot --headless -s <test_script>.gd`.
 - **Backend Service**: `Republic.Cli` (`dotnet run --project src/Republic.Cli -- --watch-requests`).
@@ -129,12 +129,12 @@ All automated suites were executed against the Godot 4.7.2 engine and .NET 8 tes
 | **Total** | | **875** | **100% PASS** | **0** |
 
 ### Launch Behaviour Analysis (`project.godot`)
-- **Current Main Scene**: `res://PresidentialDesk.tscn`
-- **Confirmation of Intent**: Intentionally preserved. `PresidentialDesk.tscn` houses the full feature-complete gameplay and decision loops (cabinet appointments, economic projects, campaign rallies, diplomacy, and multiplayer).
+- **Current Main Scene**: `res://Auth.tscn`
+- New players enter `Onboarding.tscn` for registration, email verification, country founding, leadership, development plans, advisers and the campaign.
 - **Bidirectional Bridge**: Both scenes are tightly integrated:
   - `PresidentialDesk.tscn` provides a title button (`SwitchToExecutiveOfficeButton`) to enter the Executive Office.
   - `ExecutiveOffice.tscn` provides direct navigation (`SwitchToDeskButton` / section tabs) to seamlessly jump into specific tabs of `PresidentialDesk.tscn` via `PresidentialDesk.requested_section`.
-- **Verdict**: Retaining `PresidentialDesk.tscn` as the launch scene guarantees stability and regression safety until user sign-off authorizes making `ExecutiveOffice.tscn` the primary entrypoint.
+- Returning players resume the saved setup or campaign stage. Players who have assumed office enter `ExecutiveOffice.tscn` directly.
 
 ---
 

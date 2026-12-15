@@ -17,6 +17,7 @@ const TEST_REQUEST_PATH := "res://presidential_desk_request.json"
 const TEST_RESULT_PATH := "res://presidential_desk_result.json"
 
 func _init() -> void:
+	preload("res://LocalProfiles.gd").profile_root = "user://tests/" + Crypto.new().generate_random_bytes(12).hex_encode()
 	print("\n==============================================================")
 	print("   REPUBLIC - ONBOARDING UI FLOW VERIFICATION TEST (PHASE 2)  ")
 	print("==============================================================\n")

@@ -5,6 +5,8 @@ const STAGES := ["campaign", "beginner", "intermediate", "advanced"]
 const TITLES := ["Campaign", "Beginner development", "Intermediate development", "Advanced development"]
 const STATE := "presidential_desk_state.json"
 
+static var profile_root := "user://"
+
 static func active() -> String:
 	return str(Engine.get_meta("republic_slot", ""))
 
@@ -12,21 +14,21 @@ static func select_slot(folder: String) -> void:
 	Engine.set_meta("republic_slot", folder)
 
 static func remember() -> void:
-	if active().begins_with("user://profiles/"):
-		var file := FileAccess.open("user://last_profile", FileAccess.WRITE)
+	if active().begins_with(profile_root.path_join("profiles/")):
+		var file := FileAccess.open(profile_root.path_join("last_profile"), FileAccess.WRITE)
 		if file:
 			file.store_string(active().get_file())
 			file.close()
 
 static func last_profile() -> String:
-	if FileAccess.file_exists("user://last_profile"):
-		var id := FileAccess.get_file_as_string("user://last_profile")
+	if FileAccess.file_exists(profile_root.path_join("last_profile")):
+		var id := FileAccess.get_file_as_string(profile_root.path_join("last_profile"))
 		if id.length() == 64 and id.is_valid_hex_number():
-			return "user://profiles/" + id
+			return profile_root.path_join("profiles/") + id
 	return ""
 
 static func folder_for(email: String) -> String:
-	return "user://profiles/" + email.strip_edges().to_lower().sha256_text()
+	return profile_root.path_join("profiles/") + email.strip_edges().to_lower().sha256_text()
 
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

@@ -1,8 +1,8 @@
 # ==============================================================================
 # Republic - Simplified Onboarding UI Integration Test
 # Verifies:
-# 1. Registration Screen: Only First Name, Last Name, Username are visible.
-#    Email, DOB, Gender form nodes are hidden from user while preserving state pipeline.
+# 1. Registration Screen: Only First Name, Last Name, Username and Email are visible.
+#    DOB, Gender form nodes are hidden from user while preserving state pipeline.
 # 2. Randomization:
 #    - BtnRandomLeadership randomizes exactly 2 archetypes and updates doctrine text.
 #    - BtnRandomPlans randomizes exactly 4 development plans and updates count label.
@@ -27,6 +27,7 @@ const TEST_RES_PATH := "res://presidential_desk_result.json"
 const OnboardingScript = preload("res://Onboarding.gd")
 
 func _init() -> void:
+	preload("res://LocalProfiles.gd").profile_root = "user://tests/" + Crypto.new().generate_random_bytes(12).hex_encode()
 	print("\n==============================================================")
 	print("   REPUBLIC - SIMPLIFIED ONBOARDING UI VERIFICATION TEST      ")
 	print("==============================================================")
@@ -61,7 +62,7 @@ func _run_ui_verification() -> void:
 	# --------------------------------------------------------------------------
 	# Check 1: 3-Field Registration & Hidden Legacy Elements
 	# --------------------------------------------------------------------------
-	print("\n--- Check 1: 3-Field Registration (First, Last, Username) ---")
+	print("\n--- Check 1: Registration (First, Last, Username, Email) ---")
 	_assert(onboarding.input_first_name != null, "FirstNameInput node missing")
 	_assert(onboarding.input_last_name != null, "LastNameInput node missing")
 	_assert(onboarding.input_username != null, "UsernameInput node missing")
@@ -74,19 +75,20 @@ func _run_ui_verification() -> void:
 	var dob_node: Control = onboarding.get_node_or_null("PanelContainer/VBox/ScreenRegister/Form/HBoxDOB")
 	var gender_node: Control = onboarding.get_node_or_null("PanelContainer/VBox/ScreenRegister/Form/HBoxGender")
 
-	_assert(email_node != null and not email_node.visible, "EmailInput must exist but be hidden (visible = false)")
+	_assert(email_node != null and email_node.visible, "EmailInput should be visible")
 	_assert(dob_node != null and not dob_node.visible, "HBoxDOB must exist but be hidden (visible = false)")
 	_assert(gender_node != null and not gender_node.visible, "HBoxGender must exist but be hidden (visible = false)")
-	print("  [OK]: Only First Name, Last Name, and Username are visible on ScreenRegister.")
+	print("  [OK]: Only First Name, Last Name, Username, and Email are visible on ScreenRegister.")
 
 	# Fill 3 fields only and register
 	onboarding.input_first_name.text = "Amara"
 	onboarding.input_last_name.text = "Sterling"
+	onboarding.input_email.text = "amara@example.test"
 	onboarding.input_username.text = "a_sterling"
 	onboarding._on_register_pressed()
 
 	_assert(onboarding.registered_username == "a_sterling", "Registered username should match 'a_sterling'")
-	_assert(onboarding.registered_email.begins_with("a_sterling@republic"), "Default email should derive from username")
+	_assert(onboarding.registered_email == "amara@example.test", "Registration should preserve the supplied email")
 	print("  [OK]: Registration succeeded with 3 fields; account initialized.")
 
 	# Verify email
