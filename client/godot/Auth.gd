@@ -11,6 +11,8 @@
 class_name AuthController
 extends Control
 
+const Profiles := preload("res://LocalProfiles.gd")
+
 var active_state_path: String = "res://presidential_desk_state.json"
 var active_save_path: String = "res://session.sav"
 
@@ -34,6 +36,9 @@ func _enter_tree() -> void:
 	Curves.apply(self)
 
 func _ready() -> void:
+	Profiles.select_slot("")
+	Profiles.add_picker($MainPanel/VBox, lbl_feedback)
+	input_email.text_submitted.connect(func(_email: String): _on_email_login_pressed())
 	$MainPanel/VBox/Header.add_child(preload("res://DisplayModeButton.gd").new())
 	_init_controls()
 	_connect_signals()
@@ -109,7 +114,7 @@ func _refresh_detected_session() -> Dictionary:
 			phase_text = "Phase: Campaign Headquarters (Presidential Race)"
 			phase_color = Color(1.0, 0.85, 0.3)
 			btn_text = "▶ Enter Campaign Headquarters"
-		elif step == "InOffice" or detected_session.has("treasury_balance"):
+		elif step == "InOffice" or step.is_empty():
 			phase_text = "Phase: In Office (Executive Office)"
 			phase_color = Color(0.4, 1.0, 0.5)
 			btn_text = "▶ Enter Executive Office"
@@ -153,6 +158,9 @@ func _on_resume_session_pressed() -> void:
 	if lbl_feedback:
 		lbl_feedback.text = "Session verified. Launching..."
 		lbl_feedback.modulate = Color(0.4, 1.0, 0.4)
+	var last := Profiles.last_profile()
+	if not last.is_empty() and Profiles.session(last) == detected_session:
+		Profiles.select_slot(last)
 	_route_to_phase(detected_session)
 
 func _on_email_login_pressed() -> void:
@@ -168,18 +176,17 @@ func _on_email_login_pressed() -> void:
 			lbl_feedback.modulate = Color(1.0, 0.4, 0.4)
 		return
 
-	if detected_session.is_empty():
-		_refresh_detected_session()
-	if detected_session.is_empty():
-		if lbl_feedback:
-			lbl_feedback.text = "No Republic found. Please select 'Sign Up' to create one."
-			lbl_feedback.modulate = Color(1.0, 0.6, 0.3)
+	if OS.has_feature("editor") and email.to_lower() == Profiles.TEST_EMAIL:
+		$MainPanel/VBox/TestPlayer.button_pressed = true
 		return
-
-	if lbl_feedback:
-		lbl_feedback.text = "Signed in as " + email + ". Launching to office..."
-		lbl_feedback.modulate = Color(0.4, 1.0, 0.4)
-	_route_to_phase(detected_session)
+	var folder := Profiles.folder_for(email)
+	var session := Profiles.session(folder)
+	if session.is_empty():
+		lbl_feedback.text = "No local profile found for this email. Choose Sign Up."
+		return
+	Profiles.select_slot(folder)
+	Profiles.remember()
+	_route_to_phase(session)
 
 func _route_to_phase(session_data: Dictionary) -> void:
 	var step: String = str(session_data.get("onboarding_step", ""))
@@ -200,11 +207,15 @@ func _route_to_phase(session_data: Dictionary) -> void:
 		return
 
 	# 3. In-Progress Founding
+	Engine.set_meta("resume_founding", session_data)
 	print("[AUTH/LAUNCH]: Routing player to Onboarding founding stage (", step, ").")
 	if is_inside_tree() and get_tree() != null:
 		get_tree().change_scene_to_file("res://Onboarding.tscn")
 
 func _load_session_data_from_disk() -> Dictionary:
+	var last := Profiles.last_profile()
+	if not last.is_empty():
+		return Profiles.session(last)
 	var paths := [
 		active_state_path,
 		"user://presidential_desk_state.json",

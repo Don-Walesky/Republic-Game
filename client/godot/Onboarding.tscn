@@ -111,7 +111,7 @@ text = "🔑 Log In / Sign In"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.85, 0.95, 1)
 theme_override_font_sizes/font_size = 14
-text = "Register candidate account credentials. Personal data is isolated and protected."
+text = "Use the same email to return to your saved republic on this device."
 horizontal_alignment = 1
 
 [node name="Form" type="VBoxContainer" parent="PanelContainer/VBox/ScreenRegister"]
@@ -149,13 +149,12 @@ custom_minimum_size = Vector2(0, 36)
 placeholder_text = "e.g. a_vance"
 
 [node name="LblEmail" type="Label" parent="PanelContainer/VBox/ScreenRegister/Form"]
-visible = false
 layout_mode = 2
 text = "Email Address:"
 
 [node name="EmailInput" type="LineEdit" parent="PanelContainer/VBox/ScreenRegister/Form"]
-visible = false
 layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
 placeholder_text = "Enter email address"
 
 [node name="LblDOB" type="Label" parent="PanelContainer/VBox/ScreenRegister/Form"]

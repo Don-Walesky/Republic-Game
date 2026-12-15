@@ -13,6 +13,8 @@
 class_name OnboardingController
 extends Control
 
+const Profiles := preload("res://LocalProfiles.gd")
+
 signal onboarding_completed(country_data: Dictionary)
 signal onboarding_step_changed(step_name: String)
 
@@ -276,7 +278,16 @@ const Curves := preload("res://RepublicCurves.gd")
 func _enter_tree() -> void:
 	Curves.apply(self)
 
+func _use_slot(folder: String) -> void:
+	Profiles.select_slot(folder)
+	active_state_path = folder.path_join(Profiles.STATE)
+	active_save_path = active_state_path.get_basename() + ".sav"
+	active_request_path = folder.path_join("presidential_desk_request.json")
+	active_result_path = folder.path_join("presidential_desk_result.json")
+
 func _ready() -> void:
+	if not Profiles.active().is_empty():
+		_use_slot(Profiles.active())
 	office_colours = preload("res://FlagRenderer.gd").header($PanelContainer/VBox/Header, 1)
 	office_colours.hide()
 	$PanelContainer/VBox/Header.add_child(preload("res://DisplayModeButton.gd").new())
@@ -294,6 +305,14 @@ func _ready() -> void:
 		var session := _check_authoritative_session()
 		_populate_campaign_hq_view(session)
 		_show_stage(ScreenStage.CAMPAIGN_HQ)
+		return
+	Profiles.add_picker(register_panel, lbl_register_feedback)
+	input_email.text_submitted.connect(func(_email: String): _on_register_pressed())
+	input_login_email.text_submitted.connect(func(_email: String): _on_submit_login_pressed())
+	if Engine.has_meta("resume_founding"):
+		var saved: Dictionary = Engine.get_meta("resume_founding")
+		Engine.remove_meta("resume_founding")
+		_launch_to_office_or_resume(saved)
 		return
 	_load_initial_stage()
 
@@ -690,8 +709,31 @@ func _load_initial_stage() -> void:
 	_show_sign_up_mode()
 	_refresh_detected_session()
 
+func _style_entry(compact: bool) -> void:
+	var panel := $PanelContainer as PanelContainer
+	if not compact:
+		panel.remove_theme_stylebox_override("panel")
+		panel.offset_top = 20
+		panel.offset_bottom = -20
+		return
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("101c30")
+	style.border_color = Color("344d69")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(22)
+	style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.offset_top = 112
+	panel.offset_bottom = -112
+
 func _show_stage(stage: ScreenStage) -> void:
 	current_stage = stage
+	var compact := stage == ScreenStage.REGISTER or stage == ScreenStage.VERIFY_EMAIL
+	_style_entry(compact)
+	$PanelContainer.anchor_left = 0.25 if compact else 0.0
+	$PanelContainer.anchor_right = 0.75 if compact else 1.0
+	$PanelContainer.offset_left = 16 if compact else 32
+	$PanelContainer.offset_right = -16 if compact else -32
 	if register_panel: register_panel.visible = (stage == ScreenStage.REGISTER)
 	if verify_panel: verify_panel.visible = (stage == ScreenStage.VERIFY_EMAIL)
 	if name_panel:
@@ -807,6 +849,8 @@ func _on_quick_login_pressed() -> void:
 	if lbl_login_feedback:
 		lbl_login_feedback.text = "Session verified. Launching straight to office..."
 		lbl_login_feedback.modulate = Color(0.4, 1.0, 0.4)
+	if Profiles.active().is_empty() and not Profiles.last_profile().is_empty():
+		_use_slot(Profiles.last_profile())
 	_launch_to_office_or_resume(session_data)
 
 func _on_submit_login_pressed() -> void:
@@ -822,13 +866,16 @@ func _on_submit_login_pressed() -> void:
 			lbl_login_feedback.modulate = Color(1.0, 0.4, 0.4)
 		return
 	
-	var session_data := _refresh_detected_session()
-	if session_data.is_empty():
-		if lbl_login_feedback:
-			lbl_login_feedback.text = "No Republic found. Please select 'Sign Up' above to register candidate."
-			lbl_login_feedback.modulate = Color(1.0, 0.7, 0.2)
+	if OS.has_feature("editor") and email.to_lower() == Profiles.TEST_EMAIL:
+		register_panel.get_node("TestPlayer").button_pressed = true
 		return
-	
+	var folder := Profiles.folder_for(email)
+	var session_data := Profiles.session(folder)
+	if session_data.is_empty():
+		lbl_login_feedback.text = "No local profile found for this email. Choose Sign Up."
+		return
+	_use_slot(folder)
+	Profiles.remember()
 	registered_email = email
 	if lbl_login_feedback:
 		lbl_login_feedback.text = "Login successful for " + email + ". Launching to office..."
@@ -865,6 +912,9 @@ func _launch_to_office_or_resume(session_data: Dictionary) -> void:
 		"EmailVerified":
 			_show_stage(ScreenStage.COUNTRY_NAME)
 		"AccountRegistered":
+			verification_token = str(session_data.get("verification_token", ""))
+			verification_email_data = session_data.get("mail", {})
+			_populate_email_view()
 			_show_stage(ScreenStage.VERIFY_EMAIL)
 		_:
 			_show_stage(ScreenStage.REGISTER)
@@ -878,6 +928,11 @@ func _on_campaign_signout_pressed() -> void:
 		_show_sign_up_mode()
 
 func _check_authoritative_session() -> Dictionary:
+	if not Profiles.active().is_empty():
+		return Profiles.session(Profiles.active())
+	var last := Profiles.last_profile()
+	if not last.is_empty():
+		return Profiles.session(last)
 	var paths := [
 		active_state_path,
 		"user://presidential_desk_state.json",
@@ -964,11 +1019,21 @@ func _on_register_pressed() -> void:
 		_display_register_error("Username must be at least 3 characters.")
 		return
 
-	# Default email and date of birth if not set via hidden form
-	if email.is_empty():
-		email = "%s@republic.net" % username.to_lower()
-		if input_email: input_email.text = email
-
+	email = email.to_lower()
+	if email == Profiles.TEST_EMAIL and OS.has_feature("editor"):
+		register_panel.get_node("TestPlayer").button_pressed = true
+		return
+	if email.get_slice("@", 0).is_empty() or email.count("@") != 1 or not email.get_slice("@", 1).contains("."):
+		_display_register_error("Enter your email address.")
+		return
+	var folder := Profiles.folder_for(email)
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder)) != OK:
+		_display_register_error("Cannot create your local profile folder.")
+		return
+	_use_slot(folder)
+	if not Profiles.session(folder).is_empty():
+		_display_register_error("This email already has a local profile. Select Log In to continue.")
+		return
 	if year <= 1900 or year > 2014:
 		year = 1990
 		if spin_dob_year: spin_dob_year.value = 1990
@@ -1023,10 +1088,24 @@ func _on_register_pressed() -> void:
 			"body": str(res.get("verification_email_body", "Your 6-digit verification security code is: " + verification_token)),
 			"button_text": str(res.get("verification_button_text", "Verify Email"))
 		}
+		Profiles.remember()
+		_save_pending("AccountRegistered")
 		_populate_email_view()
 		_show_stage(ScreenStage.VERIFY_EMAIL)
 	else:
 		_display_register_error(str(res.get("message", "Registration failed. Please check inputs.")))
+
+func _save_pending(step: String) -> void:
+	if Profiles.active().is_empty():
+		return
+	var file := FileAccess.open(Profiles.active().path_join("pending.json"), FileAccess.WRITE)
+	if file:
+		var data := {"onboarding_step":step}
+		if step == "AccountRegistered":
+			data["verification_token"] = verification_token
+			data["mail"] = verification_email_data
+		file.store_string(JSON.stringify(data))
+		file.close()
 
 func _display_register_error(msg: String) -> void:
 	if lbl_register_feedback:
@@ -1078,6 +1157,7 @@ func _execute_verification(code: String) -> void:
 		if lbl_verify_feedback:
 			lbl_verify_feedback.text = "Email verified successfully! Proceeding to nation founding..."
 			lbl_verify_feedback.modulate = Color(0.4, 1.0, 0.4)
+		_save_pending("EmailVerified")
 		_show_stage(ScreenStage.COUNTRY_NAME)
 	else:
 		_display_verify_error(str(res.get("message", "Verification token invalid or expired.")))
@@ -1098,6 +1178,7 @@ func _on_resend_email_pressed() -> void:
 	if res.get("success", false) and res.get("result", "") == "Success":
 		verification_token = str(res.get("verification_token", "")).strip_edges()
 		verification_email_data["body"] = str(res.get("verification_email_body", ""))
+		_save_pending("AccountRegistered")
 		_populate_email_view()
 		resend_cooldown_timer = 10.0
 		if lbl_verify_feedback:
@@ -1526,6 +1607,9 @@ func _on_resume_session_pressed() -> void:
 # Backend IPC Request Helper
 # ==============================================================================
 func _submit_request_and_wait(req: Dictionary) -> Dictionary:
+	var dll_path := Profiles.cli()
+	if dll_path.is_empty():
+		return {"success":false, "message":"The local simulation is unavailable. Build Republic.Cli for desktop testing."}
 	var req_full := ProjectSettings.globalize_path(active_request_path)
 	var res_full := ProjectSettings.globalize_path(active_result_path)
 
@@ -1539,21 +1623,6 @@ func _submit_request_and_wait(req: Dictionary) -> Dictionary:
 	f.store_string(JSON.stringify(req, "\t"))
 	f.close()
 
-	# Execute CLI bridge synchronously
-	var dll_candidates := [
-		ProjectSettings.globalize_path("res://../../src/Republic.Cli/bin/Debug/net8.0/Republic.Cli.dll"),
-		ProjectSettings.globalize_path("res://../../src/Republic.Cli/bin/Release/net8.0/Republic.Cli.dll")
-	]
-
-	var dll_path := ""
-	for c in dll_candidates:
-		if FileAccess.file_exists(c):
-			dll_path = c
-			break
-
-	if dll_path.is_empty():
-		return { "success": false, "result": "ConfigError", "message": "Republic.Cli.dll not found." }
-
 	var cli_args: PackedStringArray = [
 		dll_path,
 		"--process-request",
@@ -1563,7 +1632,9 @@ func _submit_request_and_wait(req: Dictionary) -> Dictionary:
 	]
 
 	var output := []
-	OS.execute("dotnet", cli_args, output, true)
+	var exit_code := OS.execute("dotnet", cli_args, output, true)
+	if exit_code != 0 and not FileAccess.file_exists(res_full):
+		return {"success":false, "message":"The simulation could not start. Check the .NET 8 runtime and CLI build."}
 
 	var rf := FileAccess.open(res_full, FileAccess.READ)
 	if rf != null:

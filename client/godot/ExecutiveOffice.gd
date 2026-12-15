@@ -1,5 +1,7 @@
 extends Control
 
+const Profiles := preload("res://LocalProfiles.gd")
+
 const ExecutiveOfficeCatalog = preload("res://ExecutiveOfficeCatalog.gd")
 
 ## ExecutiveOffice.gd
@@ -2167,6 +2169,8 @@ func _layout_header() -> void:
 	layer.get_node("ProjectCompletionToast").position.y = below + 96
 
 func _ready() -> void:
+	if not Profiles.active().is_empty():
+		custom_save_path = Profiles.active().path_join("office.json")
 	$InterfaceLayer.add_child(news_rail)
 	$InterfaceLayer.move_child(news_rail, nav_bar_panel.get_index())
 	news_rail.size = Vector2(300, 880)
@@ -2839,6 +2843,8 @@ func _apply_tooltips() -> void:
 # 5. STATE CONNECTOR & SYNCHRONIZATION
 # ==============================================================================
 func load_live_state() -> bool:
+	if not Profiles.active().is_empty():
+		return load_state_from_file(Profiles.active().path_join(Profiles.STATE))
 	var path_to_load := DEFAULT_STATE_FILE
 	var cl_args := OS.get_cmdline_args()
 	for arg in cl_args:
@@ -8079,7 +8085,7 @@ func _try_run_cli_request_processor() -> Dictionary:
 			args.append("--state-file=" + norm_state)
 		if not req_path.is_empty():
 			args.append("--request-file=" + norm_req)
-		if not custom_save_path.is_empty() and study_order.is_empty():
+		if Profiles.active().is_empty() and not custom_save_path.is_empty() and study_order.is_empty():
 			var norm_save := ProjectSettings.globalize_path(custom_save_path).simplify_path()
 			if OS.get_name() == "Windows":
 				norm_save = norm_save.replace("/", "\\")
@@ -8110,7 +8116,7 @@ func _try_run_cli_request_processor() -> Dictionary:
 					args.append("--state-file=" + ProjectSettings.globalize_path(state_path))
 				if not req_path.is_empty():
 					args.append("--request-file=" + ProjectSettings.globalize_path(req_path))
-				if not custom_save_path.is_empty() and study_order.is_empty():
+				if Profiles.active().is_empty() and not custom_save_path.is_empty() and study_order.is_empty():
 					args.append("--save-file=" + ProjectSettings.globalize_path(custom_save_path))
 				var pid := OS.create_process("dotnet", args)
 				if pid < 0:

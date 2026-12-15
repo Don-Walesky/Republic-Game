@@ -61,9 +61,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -280.0
+offset_left = -205.0
 offset_top = -290.0
-offset_right = 280.0
+offset_right = 205.0
 offset_bottom = 290.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -81,7 +81,7 @@ theme_override_constants/separation = 6
 layout_mode = 2
 
 [node name="LogoBanner" type="TextureRect" parent="MainPanel/VBox/Header/LogoContainer" unique_id=297226775]
-custom_minimum_size = Vector2(280, 140)
+custom_minimum_size = Vector2(180, 90)
 layout_mode = 2
 texture = ExtResource("2_banner_tex")
 expand_mode = 1

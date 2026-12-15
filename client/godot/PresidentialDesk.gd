@@ -1,5 +1,7 @@
 extends Control
 
+const Profiles := preload("res://LocalProfiles.gd")
+
 var _warned_missing_nodes: Dictionary = {}
 
 ## Retrieves a required node or pushes a one-time warning to the Godot Output panel
@@ -812,6 +814,8 @@ func refresh() -> bool:
 
 ## Resolves the authoritative state file path from arguments, environment, or default paths
 func _resolve_state_path() -> String:
+	if not Profiles.active().is_empty():
+		return Profiles.active().path_join(Profiles.STATE)
 	# 0. Prioritize active state path if currently loaded and exists
 	if not _active_state_path.is_empty() and FileAccess.file_exists(_active_state_path):
 		return _active_state_path

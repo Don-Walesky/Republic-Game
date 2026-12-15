@@ -35,6 +35,31 @@ public static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Console.Title = "REPUBLIC - Executive Sovereign Desktop";
 
+        if (args is ["--local-playtest", var stage, var directory])
+        {
+            LocalPlaytest.Create(stage, directory);
+            return;
+        }
+
+        // Handle one-off request processing if specified
+        if (args.Contains("--process-request"))
+        {
+            string? customStatePath = args.FirstOrDefault(a => a.StartsWith("--state-file="))?.Split('=', 2)[1].Trim();
+            string? customSavePath = args.FirstOrDefault(a => a.StartsWith("--save-file="))?.Split('=', 2)[1].Trim();
+            string? customRequestPath = args.FirstOrDefault(a => a.StartsWith("--request-file="))?.Split('=', 2)[1].Trim();
+
+            var result = PresidentialDeskBridge.ProcessPendingDecisionRequest(customStatePath, customSavePath, customRequestPath);
+            if (result != null)
+            {
+                Console.WriteLine($"[PRESIDENTIAL ACTION]: Result={result.Result}, Success={result.Success}, Country={result.CountryName}, TaxRate={result.IncomeTaxRate * 100:0.#}%, ActiveProject={result.ActiveProject}, Message=\"{result.Message}\"");
+            }
+            else
+            {
+                Console.WriteLine("[GODOT BRIDGE]: No pending presidential decision request found.");
+            }
+            return;
+        }
+
         var bootstrapper = new ApplicationBootstrapper();
         var app = bootstrapper.Bootstrap();
 
@@ -216,25 +241,6 @@ public static class Program
 
             Console.WriteLine($"[MULTIPLAYER HOST]: Hosting '{exportCountry.Name}'. Listening for clients on localhost:{port}. Press Enter or Ctrl+C to stop.");
             Console.ReadLine();
-            return;
-        }
-
-        // Handle one-off request processing if specified
-        if (args != null && args.Contains("--process-request"))
-        {
-            string? customStatePath = args.FirstOrDefault(a => a.StartsWith("--state-file="))?.Split('=', 2)[1].Trim();
-            string? customSavePath = args.FirstOrDefault(a => a.StartsWith("--save-file="))?.Split('=', 2)[1].Trim();
-            string? customRequestPath = args.FirstOrDefault(a => a.StartsWith("--request-file="))?.Split('=', 2)[1].Trim();
-
-            var result = PresidentialDeskBridge.ProcessPendingDecisionRequest(customStatePath, customSavePath, customRequestPath);
-            if (result != null)
-            {
-                Console.WriteLine($"[PRESIDENTIAL ACTION]: Result={result.Result}, Success={result.Success}, Country={result.CountryName}, TaxRate={result.IncomeTaxRate * 100:0.#}%, ActiveProject={result.ActiveProject}, Message=\"{result.Message}\"");
-            }
-            else
-            {
-                Console.WriteLine("[GODOT BRIDGE]: No pending presidential decision request found.");
-            }
             return;
         }
 
