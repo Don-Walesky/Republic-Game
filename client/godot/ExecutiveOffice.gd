@@ -2156,25 +2156,36 @@ func _layout_header() -> void:
 	var below: float = layer.get_node("TopBar").size.y + 2
 	var room := $OfficeEnvironment as Control
 	room.offset_top = below
-	room.offset_bottom = -66
-	room.offset_left = 216
+	room.offset_bottom = -100
+	room.offset_left = 142
 	room.offset_right = -300
 	nav_bar_panel.position = Vector2(0, below)
-	nav_bar_panel.size = Vector2(216, room.size.y)
+	nav_bar_panel.size = Vector2(142, room.size.y)
 	news_rail.position = Vector2(room.position.x + room.size.x, below)
 	news_rail.size = Vector2(300, room.size.y)
 	_resize_dock(left_dock, is_left_dock_expanded())
 	_resize_dock(right_dock, is_right_dock_expanded())
 	layer.get_node("SessionBriefingToast").position.y = below
+	layer.get_node("SessionBriefingToast").size.y = 92
+	layer.get_node("ProjectCompletionToast").size.y = 92
 	layer.get_node("ProjectCompletionToast").position.y = below + 96
 
+const Decision := preload("res://DecisionStyle.gd")
+const Nav := preload("res://RepublicNavigation.gd")
+var guide := preload("res://PlayerGuide.gd").new()
+
 func _ready() -> void:
+	add_child(guide)
 	if not Profiles.active().is_empty():
 		custom_save_path = Profiles.active().path_join("office.json")
 	$InterfaceLayer.add_child(news_rail)
 	$InterfaceLayer.move_child(news_rail, nav_bar_panel.get_index())
 	news_rail.size = Vector2(300, 880)
-	news_rail.setup(nav_bar_panel.get_node("NavBarHBox"))
+	news_rail.setup()
+	Nav.install($InterfaceLayer/NavBarPanel/NavBarHBox, Nav.RAIL, Nav.ICONS, 52)
+	Nav.install($InterfaceLayer/BottomDock/BottomDockHBox/BottomNavPills, Nav.DOCK, Nav.SYMBOLS, 48)
+	bottom_dock.offset_top = -100
+	$InterfaceLayer/NavBarPanel/NavBarHBox.add_theme_constant_override("separation", 3)
 	news_rail.share_project.connect(func(id: String):
 		_submit_office_directive({"action": "publish_project", "project_id": id}))
 	news_rail.minimum_size_changed.connect(_layout_header.call_deferred)
@@ -2974,6 +2985,7 @@ func display_corrupted_state() -> void:
 		state_status_label.text = "Status: Corrupt State JSON"
 
 func apply_state(state: Dictionary) -> void:
+	guide.office(state, latest_state)
 	news_rail.publish(state)
 	latest_state = state
 	var design = state.get("flag_data")
@@ -4444,6 +4456,7 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			acc_style.set_corner_radius_all(Curves.ACTION)
 			accept_btn.add_theme_stylebox_override("normal", acc_style)
 			accept_btn.pressed.connect(func(): _on_accept_global_business_pressed(b_id))
+			Decision.apply(accept_btn, Decision.Action.APPROVE)
 			btn_row.add_child(accept_btn)
 
 			var decline_btn := Button.new()
@@ -5664,20 +5677,14 @@ func _update_nav_button_highlights() -> void:
 	for i in range(btm_buttons.size()):
 		var btn: Button = btm_buttons[i]
 		if btn:
-			if i == active_btm_idx:
-				btn.modulate = Color(1.0, 0.9, 0.4, 1.0)
-			else:
-				btn.modulate = Color(0.85, 0.9, 0.95, 1.0)
+			Nav.select(btn, i == active_btm_idx)
 
 	# Office navigation rail
 	var rail_buttons := [nav_overview_button, nav_cabinet_button, nav_economy_button, nav_campaign_button, nav_diplomacy_button, nav_briefings_button, nav_customise_button]
 	for i in range(rail_buttons.size()):
 		var b: Button = rail_buttons[i]
 		if b:
-			if i == int(active_nav_section):
-				b.modulate = Color(1.0, 0.85, 0.3, 1.0)
-			else:
-				b.modulate = Color(0.85, 0.9, 0.95, 1.0)
+			Nav.select(b, i == int(active_nav_section))
 
 
 func _on_hotline_phone_pressed() -> void:
@@ -7080,6 +7087,7 @@ func _on_capital_project_desk_button_pressed() -> void:
 # PROJECT COMPLETION MOMENT & TOAST API
 # ------------------------------------------------------------------------------
 func trigger_project_completion(project_name: String, app_change: String = "", stab_change: String = "", cap_change: String = "") -> void:
+	guide.tip("done" + project_name, "Project complete", "%s is complete. Open Development to review the next available project." % project_name, btn_nav_development)
 	if city_scenery and city_scenery.has_method("highlight_project_completion"):
 		city_scenery.highlight_project_completion(project_name, 6.0)
 	if completed_project_marker_button:
@@ -8614,6 +8622,7 @@ func _update_chief_of_staff_briefing_ui(state: Dictionary) -> void:
 					status_lbl.text = "Status: Accepted"
 					accept_btn.disabled = true
 				)
+				Decision.apply(accept_btn, Decision.Action.APPROVE)
 				btn_hbox.add_child(accept_btn)
 
 				var reject_btn := Button.new()
@@ -8624,6 +8633,7 @@ func _update_chief_of_staff_briefing_ui(state: Dictionary) -> void:
 					status_lbl.text = "Status: Rejected"
 					reject_btn.disabled = true
 				)
+				Decision.apply(reject_btn, Decision.Action.REJECT)
 				btn_hbox.add_child(reject_btn)
 
 				var defer_btn := Button.new()
@@ -8634,6 +8644,7 @@ func _update_chief_of_staff_briefing_ui(state: Dictionary) -> void:
 					status_lbl.text = "Status: Deferred"
 					defer_btn.disabled = true
 				)
+				Decision.apply(defer_btn, Decision.Action.DEFER)
 				btn_hbox.add_child(defer_btn)
 
 				card_vbox.add_child(btn_hbox)
@@ -9165,6 +9176,7 @@ func _update_media_desk_modal(state: Dictionary) -> void:
 		approve_btn.text = "✅ Approve / Let It Run"
 		approve_btn.add_theme_font_size_override("font_size", 10)
 		approve_btn.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5))
+		Decision.apply(approve_btn, Decision.Action.APPROVE)
 		act_hbox.add_child(approve_btn)
 
 		var hush_btn := Button.new()
@@ -9172,12 +9184,14 @@ func _update_media_desk_modal(state: Dictionary) -> void:
 		hush_btn.text = "🤫 Hush / Buy & Kill"
 		hush_btn.add_theme_font_size_override("font_size", 10)
 		hush_btn.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4))
+		Decision.apply(hush_btn, Decision.Action.REJECT)
 		act_hbox.add_child(hush_btn)
 
 		var ignore_btn := Button.new()
 		ignore_btn.name = "IgnoreStoryButton"
 		ignore_btn.text = "⏭️ Ignore (Auto-Publish)"
 		ignore_btn.add_theme_font_size_override("font_size", 10)
+		Decision.apply(ignore_btn, Decision.Action.DEFER)
 		act_hbox.add_child(ignore_btn)
 
 		card_vbox.add_child(act_hbox)
@@ -9321,6 +9335,7 @@ func _update_private_sector_investment_briefing_ui(state: Dictionary) -> void:
 					status_lbl.text = "Status: Accepted"
 					accept_btn.disabled = true
 				)
+				Decision.apply(accept_btn, Decision.Action.APPROVE)
 				btn_hbox.add_child(accept_btn)
 
 				if p_status == "Pending":
@@ -9332,6 +9347,7 @@ func _update_private_sector_investment_briefing_ui(state: Dictionary) -> void:
 						status_lbl.text = "Status: Negotiated"
 						negotiate_btn.disabled = true
 					)
+					Decision.apply(negotiate_btn, Decision.Action.REVIEW)
 					btn_hbox.add_child(negotiate_btn)
 
 				var reject_btn := Button.new()
@@ -9342,6 +9358,7 @@ func _update_private_sector_investment_briefing_ui(state: Dictionary) -> void:
 					status_lbl.text = "Status: Rejected"
 					reject_btn.disabled = true
 				)
+				Decision.apply(reject_btn, Decision.Action.REJECT)
 				btn_hbox.add_child(reject_btn)
 
 				card_vbox.add_child(btn_hbox)

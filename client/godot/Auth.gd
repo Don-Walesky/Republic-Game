@@ -35,7 +35,10 @@ const Curves := preload("res://RepublicCurves.gd")
 func _enter_tree() -> void:
 	Curves.apply(self)
 
+var guide := preload("res://PlayerGuide.gd").new()
+
 func _ready() -> void:
+	add_child(guide)
 	Profiles.select_slot("")
 	Profiles.add_picker($MainPanel/VBox, lbl_feedback)
 	input_email.text_submitted.connect(func(_email: String): _on_email_login_pressed())
@@ -82,6 +85,7 @@ func _on_tab_login_pressed() -> void:
 	_show_login_tab()
 
 func _show_signup_tab() -> void:
+	guide.tip("signup", "Start a republic", "Choose Sign Up to create a country. If you already have a local profile, switch to Log In.", btn_go_to_sign_up)
 	if sign_up_box: sign_up_box.visible = true
 	if login_box: login_box.visible = false
 	if btn_tab_sign_up: btn_tab_sign_up.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -89,6 +93,7 @@ func _show_signup_tab() -> void:
 	if lbl_feedback: lbl_feedback.text = ""
 
 func _show_login_tab() -> void:
+	guide.tip("login", "Welcome back", "Resume your saved republic or enter the email for a different local profile.", btn_resume_session if not detected_session.is_empty() else input_email)
 	if sign_up_box: sign_up_box.visible = false
 	if login_box: login_box.visible = true
 	if btn_tab_sign_up: btn_tab_sign_up.modulate = Color(0.7, 0.7, 0.7, 0.8)

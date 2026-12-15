@@ -2,29 +2,12 @@ extends PanelContainer
 
 signal share_project(id: String)
 
-const ICONS := [
-	"M2 9L12 3L22 9Z M5 11V18 M10 11V18 M14 11V18 M19 11V18 M2 21H22",
-	"M3 7H21V20H3Z M8 7V4H16V7 M3 12L12 14L21 12 M12 12V16",
-	"M3 3V21H22 M7 17V13 M12 17V9 M17 17V5",
-	"M7 11L3 17V21H21V17L17 11 M3 17H21 M6 3H18V14H6Z M9 8L11 10L15 6",
-	"M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12 M2 12H22 M12 2Q3 12 12 22Q21 12 12 2",
-	"M5 3H15L20 8V21H5Z M14 3V9H20 M9 13H16 M9 17H14",
-	"M3 3H18V10H3Z M18 6H21V13H11V16 M9 16H13V22H9Z"
-]
 var national: VBoxContainer
 var international: VBoxContainer
 var previous: Array
 
-func setup(menu: VBoxContainer) -> void:
+func setup() -> void:
 	name = "OfficeNews"
-	for i in ICONS.size():
-		var button := menu.get_child(i) as Button
-		var image := Image.new()
-		image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24"><path fill="none" stroke="#eac478" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="%s"/></svg>' % ICONS[i])
-		button.icon = ImageTexture.create_from_image(image)
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("v_separation", 8)
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("0c1b2c")
 	panel.set_content_margin_all(16)

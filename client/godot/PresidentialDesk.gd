@@ -224,7 +224,16 @@ func _enter_tree() -> void:
 
 var office_colours: Control
 
+const Decision := preload("res://DecisionStyle.gd")
+const Nav := preload("res://RepublicNavigation.gd")
+var guide := preload("res://PlayerGuide.gd").new()
+
 func _ready() -> void:
+	add_child(guide)
+	guide.card.position.y = 220
+	Decision.apply(accept_trade_button, Decision.Action.APPROVE)
+	Decision.apply(reject_trade_button, Decision.Action.REJECT)
+	Nav.install($VBoxContainer/NavBarPanel/NavBarHBox, Nav.DESK, Nav.ICONS, 44)
 	office_colours = preload("res://FlagRenderer.gd").header($VBoxContainer/ExecutiveHeaderPanel/HeaderVBox/TitleRow, 1)
 	$VBoxContainer/ExecutiveHeaderPanel/HeaderVBox/TitleRow.add_child(preload("res://DisplayModeButton.gd").new())
 	if _local_client_id.is_empty():
@@ -719,6 +728,16 @@ func switch_to_section(section: Section) -> void:
 	if section_briefings:
 		section_briefings.visible = (section == Section.BRIEFINGS)
 	_update_nav_button_styles()
+	var advice := [
+		"Review national indicators and check your treasury before spending.",
+		"Review vacant ministries and compare candidates before making appointments.",
+		"Compare tax revenue and public approval before changing rates.",
+		"Check your election date, funding and public support before campaigning.",
+		"Review your trading partners and compare the terms of available deals.",
+		"Read each briefing before selecting a response or issuing a decree."
+	]
+	if guide.is_inside_tree():
+		guide.tip("desk" + str(section), Nav.DESK[section].replace("\n", " "), advice[section], $VBoxContainer/NavBarPanel/NavBarHBox.get_child(section))
 
 
 ## Returns immediately to the main Presidential Overview section
@@ -732,10 +751,7 @@ func _update_nav_button_styles() -> void:
 	for i in range(buttons.size()):
 		var b: Button = buttons[i]
 		if b:
-			if i == active_section:
-				b.modulate = Color(1.0, 0.85, 0.3, 1.0) # Gold accent for active tab
-			else:
-				b.modulate = Color(0.85, 0.9, 0.95, 1.0)
+			Nav.select(b, i == active_section)
 
 
 func _on_nav_overview_pressed() -> void:
