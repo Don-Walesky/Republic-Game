@@ -30,6 +30,10 @@ func _run() -> void:
 	form.btn_register.pressed.emit()
 	check(form.verify_panel.visible, "Registration " + form.lbl_register_feedback.text)
 	if form.verify_panel.visible:
+		form.back_button.pressed.emit()
+		check(form.register_panel.visible and form.input_email.text == email and form.btn_register.disabled, "Back to registered details")
+		form.forward_button.pressed.emit()
+		check(form.verify_panel.visible, "Continue after registration review")
 		change_scene_to_file("res://Auth.tscn")
 		await scene_changed
 		current_scene.btn_resume_session.pressed.emit()
@@ -62,12 +66,20 @@ func _run() -> void:
 		form._on_plan_clicked("agricultural_transformation",form.btn_plan_2)
 		form._on_plan_clicked("technology_and_innovation",form.btn_plan_3)
 		form._on_plan_clicked("infrastructure_revolution",form.btn_plan_4)
+		form.back_button.pressed.emit()
+		check(form.leadership_panel.visible and form.selected_archetypes.size() == 2, "Back to leadership")
+		form._on_confirm_leadership_pressed()
+		check(form.plans_panel.visible and form.selected_plans.size() == 4, "Back retains plans")
 		form._on_confirm_plans_pressed()
 		form._on_proceed_phase4_pressed()
 		form._on_confirm_advisers_pressed()
 		check(form.campaign_panel.visible,"Founding campaign opens before government")
 		form._on_contest_election_pressed()
 		check(form.active_campaign_data.get("election_resolved",false),"Founding ballot resolved")
+		form.back_button.pressed.emit()
+		check(form.advisers_panel.visible and form.btn_confirm_advisers.disabled, "Back to council review")
+		form.forward_button.pressed.emit()
+		check(form.campaign_panel.visible and form.active_campaign_data.get("election_resolved",false), "Back preserves ballot")
 		form._on_assume_office_pressed()
 		for frame in 8:
 			await process_frame

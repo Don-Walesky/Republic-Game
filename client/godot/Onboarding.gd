@@ -355,6 +355,7 @@ func _ready() -> void:
 		campaign_art.visible = campaign_screen.is_visible_in_tree()
 	_init_controls()
 	_connect_signals()
+	_setup_navigation()
 	if Engine.has_meta("preview_campaign"):
 		Engine.remove_meta("preview_campaign")
 		_populate_campaign_hq_view(_check_authoritative_session())
@@ -578,7 +579,7 @@ func _init_controls() -> void:
 func _process(delta: float) -> void:
 	if resend_cooldown_timer > 0.0:
 		resend_cooldown_timer = max(0.0, resend_cooldown_timer - delta)
-		if btn_resend_email:
+		if btn_resend_email and not reviewing:
 			if resend_cooldown_timer > 0.0:
 				btn_resend_email.text = "Resend Verification Email (%ds)" % [ceil(resend_cooldown_timer)]
 				btn_resend_email.disabled = true
@@ -754,6 +755,7 @@ func _connect_card_click(node_path: String, callback: Callable) -> void:
 		card.gui_input.connect(_on_card_gui_input.bind(callback))
 
 func _on_card_gui_input(event: InputEvent, callback: Callable) -> void:
+	if reviewing: return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		callback.call()
 
@@ -783,6 +785,79 @@ func _style_entry(compact: bool) -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	panel.offset_top = 112
 	panel.offset_bottom = -112
+
+var back_button := Button.new()
+var forward_button := Button.new()
+var visited: Array[ScreenStage] = []
+var reviewing := false
+var locked_controls: Array[Control] = []
+
+func _setup_navigation() -> void:
+	var header := $PanelContainer/VBox/Header
+	back_button.text = "‹ Back"
+	back_button.tooltip_text = "Previous page (Esc)"
+	back_button.pressed.connect(_go_back)
+	forward_button.text = "Continue ›"
+	forward_button.pressed.connect(_continue_review)
+	for button in [back_button, forward_button]:
+		button.custom_minimum_size.y = 40
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.hide()
+		header.add_child(button)
+	header.move_child(back_button, 0)
+	btn_back_to_summary.hide()
+	btn_back_to_advisers.hide()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and back_button.visible:
+		get_viewport().set_input_as_handled()
+		_go_back()
+
+func _go_back() -> void:
+	if is_processing or current_stage == ScreenStage.GENERATING: return
+	if confirmation_modal.visible:
+		_on_cancel_modal_pressed()
+		return
+	var index := visited.find(current_stage)
+	if index <= 0:
+		get_tree().change_scene_to_file("res://Auth.tscn")
+		return
+	_show_stage(visited[index - 1])
+
+func _continue_review() -> void:
+	if reviewing and not is_processing:
+		_show_stage(visited[visited.find(current_stage) + 1])
+
+func _update_navigation(stage: ScreenStage) -> void:
+	for control in locked_controls:
+		if control is LineEdit: control.editable = true
+		elif control is BaseButton: control.disabled = false
+	locked_controls.clear()
+	back_button.visible = stage != ScreenStage.GENERATING
+	$PanelContainer/VBox/Header/CrestBadge.hide()
+	if back_button.visible and not visited.has(stage):
+		while not visited.is_empty() and visited.back() > stage:
+			visited.pop_back()
+		visited.append(stage)
+	# Completed identity and founding actions must never be submitted twice.
+	reviewing = back_button.visible and stage != visited.back() and (
+		stage <= ScreenStage.COUNTRY_NAME or visited.back() == ScreenStage.CAMPAIGN_HQ)
+	forward_button.visible = reviewing
+	back_button.tooltip_text = "Return to sign in (Esc)" if visited.find(stage) == 0 else "Previous page (Esc)"
+	if stage <= ScreenStage.VERIFY_EMAIL or reviewing:
+		$PanelContainer/VBox/Header/TitleBox/Title.text = "REPUBLIC"
+		$PanelContainer/VBox/Header/TitleBox/Subtitle.text = "Review only" if reviewing else "Electoral Registry"
+	if reviewing:
+		guide.dismiss()
+		for panel in [register_panel, verify_panel, name_panel, confirmed_panel, leadership_panel, plans_panel, summary_panel, advisers_panel]:
+			if not panel.visible: continue
+			for control in panel.find_children("*", "Control", true, false):
+				if control is BaseButton and not control.disabled:
+					control.disabled = true
+					locked_controls.append(control)
+				elif control is LineEdit and control.editable:
+					control.editable = false
+					locked_controls.append(control)
 
 func _show_stage(stage: ScreenStage) -> void:
 	current_stage = stage
@@ -836,7 +911,8 @@ func _show_stage(stage: ScreenStage) -> void:
 		ScreenStage.ADVISERS: stage_name = "Advisers"
 		ScreenStage.CAMPAIGN_HQ: stage_name = "CampaignHeadquarters"
 
-	onboarding_step_changed.emit(stage_name)
+	_update_navigation(stage)
+	if not reviewing: onboarding_step_changed.emit(stage_name)
 
 # ==============================================================================
 # Entry Navigation: Sign Up vs Log In / Sign In
