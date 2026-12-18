@@ -401,6 +401,7 @@ public sealed class Country
     /// Defaults to the standard national baseline (450,000,000,000.0).
     /// </summary>
     public double GrossDomesticProduct { get; set; } = 450_000_000_000.0;
+    public NationalAccounts Accounts { get; set; } = new();
 
     /// <summary>
     /// Alias for <see cref="GrossDomesticProduct"/>.
@@ -959,6 +960,7 @@ public sealed class Country
         }
 
         var trimmedTitle = title.Trim();
+        if (_bills.Any(b => b.Title.Equals(trimmedTitle, StringComparison.OrdinalIgnoreCase))) return null;
         var bill = new CountryBill(trimmedTitle, Id, CountryBillStatus.Pending, null);
         _bills.Add(bill);
         return bill;
@@ -992,6 +994,9 @@ public sealed class Country
             return null;
         }
 
+        var recorded = _bills.FirstOrDefault(b => b.Title.Equals(bill.Title, StringComparison.OrdinalIgnoreCase));
+        if (recorded != null && !recorded.IsPending) return recorded;
+
         // Voting the same bill twice does nothing; preserves existing status and voted boundary
         if (bill.Status != CountryBillStatus.Pending)
         {
@@ -1021,9 +1026,14 @@ public sealed class Country
             AbstentionsCount = 0
         };
 
-        if (passed)
+        var policy = NationalAccounts.Policies.GetValueOrDefault(bill.Category, NationalAccounts.Policies["Governance"]);
+        // A parliamentary vote alone cannot create money or deliver an unfunded programme.
+        if (passed && (policy.Cash >= 0 || Treasury.TryWithdraw(-policy.Cash)))
         {
+            if (policy.Cash > 0) Treasury.Deposit(policy.Cash);
+            passedBill = passedBill with { EffectsFunded = true };
             ApplyLegislativeBillEffects(passedBill);
+            Accounts.Legislate(this, passedBill, false);
         }
 
         var index = _bills.FindIndex(b => b.Title.Equals(bill.Title, StringComparison.OrdinalIgnoreCase));
@@ -1138,7 +1148,19 @@ public sealed class Country
         var index = _bills.FindIndex(b => b.Title.Equals(bill.Title, StringComparison.OrdinalIgnoreCase));
         if (index >= 0) _bills[index] = vetoedBill;
 
-        RollbackLegislativeBillEffects(bill);
+        if (bill.EffectsFunded)
+        {
+            var policy = NationalAccounts.Policies.GetValueOrDefault(bill.Category, NationalAccounts.Policies["Governance"]);
+            if (policy.Cash > 0 && !Treasury.TryWithdraw(policy.Cash))
+            {
+                _bills[index] = bill;
+                outcomeMessage = "Insufficient funds to reverse the levy.";
+                return false;
+            }
+            if (policy.Cash < 0) Treasury.Deposit(-policy.Cash);
+            RollbackLegislativeBillEffects(bill);
+            Accounts.Legislate(this, bill, true);
+        }
 
         outcomeMessage = $"Executive veto sustained. Bill '{bill.Title}' nullified and removed from active statutory law.";
         return true;
@@ -1150,37 +1172,30 @@ public sealed class Country
         if (cat.Contains("infra"))
         {
             StateCapacity.InfrastructureCondition = Math.Clamp((StateCapacity.InfrastructureCondition ?? 0.3) + 0.05, 0.0, 1.0);
-            Treasury.TryWithdraw(350_000.0);
         }
         else if (cat.Contains("health"))
         {
             HappinessRating = Math.Clamp(HappinessRating + 3.0, 0.0, 100.0);
-            Treasury.TryWithdraw(200_000.0);
         }
         else if (cat.Contains("security") || cat.Contains("defense"))
         {
             BaselineStability = Math.Clamp(BaselineStability + 4.0, 0.0, 100.0);
-            Treasury.TryWithdraw(400_000.0);
         }
         else if (cat.Contains("econ"))
         {
-            Treasury.Deposit(450_000.0);
             HappinessRating = Math.Clamp(HappinessRating - 2.0, 0.0, 100.0);
         }
         else if (cat.Contains("energy"))
         {
             Yield.EnergyCapacity += 5.0;
-            Treasury.TryWithdraw(300_000.0);
         }
         else if (cat.Contains("education"))
         {
             Yield.ScienceCapacity += 5.0;
-            Treasury.TryWithdraw(250_000.0);
         }
         else
         {
             StateCapacity.CivilServiceQuality = Math.Clamp((StateCapacity.CivilServiceQuality ?? 0.3) + 0.03, 0.0, 1.0);
-            Treasury.TryWithdraw(150_000.0);
         }
     }
 
@@ -1190,37 +1205,30 @@ public sealed class Country
         if (cat.Contains("infra"))
         {
             StateCapacity.InfrastructureCondition = Math.Clamp((StateCapacity.InfrastructureCondition ?? 0.3) - 0.05, 0.0, 1.0);
-            Treasury.Deposit(350_000.0);
         }
         else if (cat.Contains("health"))
         {
             HappinessRating = Math.Clamp(HappinessRating - 3.0, 0.0, 100.0);
-            Treasury.Deposit(200_000.0);
         }
         else if (cat.Contains("security") || cat.Contains("defense"))
         {
             BaselineStability = Math.Clamp(BaselineStability - 4.0, 0.0, 100.0);
-            Treasury.Deposit(400_000.0);
         }
         else if (cat.Contains("econ"))
         {
-            Treasury.TryWithdraw(450_000.0);
             HappinessRating = Math.Clamp(HappinessRating + 2.0, 0.0, 100.0);
         }
         else if (cat.Contains("energy"))
         {
             Yield.EnergyCapacity = Math.Max(0.0, Yield.EnergyCapacity - 5.0);
-            Treasury.Deposit(300_000.0);
         }
         else if (cat.Contains("education"))
         {
             Yield.ScienceCapacity = Math.Max(0.0, Yield.ScienceCapacity - 5.0);
-            Treasury.Deposit(250_000.0);
         }
         else
         {
             StateCapacity.CivilServiceQuality = Math.Clamp((StateCapacity.CivilServiceQuality ?? 0.3) - 0.03, 0.0, 1.0);
-            Treasury.Deposit(150_000.0);
         }
     }
 
@@ -2877,6 +2885,7 @@ public sealed class Country
             Completed = false
         };
 
+        project.StartedPlayingSecond = History.Career.PlayedSeconds;
         Projects.Add(project);
         return project;
     }
@@ -3104,6 +3113,7 @@ public sealed class Country
 
         if (!Projects.Contains(project))
         {
+            project.StartedPlayingSecond = History.Career.PlayedSeconds;
             Projects.Add(project);
         }
 
@@ -3276,6 +3286,8 @@ public sealed class Country
         TaxPolicy.ImportTariffRate = clampedTariff;
 
         var incomeDelta = clampedIncome - prevIncome;
+        Accounts.AdjustPolicy(this, "Tax rates revised", (Accounts.OpeningGdp ?? GDP) *
+            (-.01 * incomeDelta - .015 * (clampedCorp - prevCorp) - .005 * (clampedTariff - prevTariff)));
         var prevApproval = HappinessRating;
         var prevStability = BaselineStability;
 

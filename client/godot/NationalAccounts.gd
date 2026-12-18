@@ -1,0 +1,131 @@
+extends RefCounted
+
+const GOLD := Color("f4cd7f")
+const MUTED := Color("bfd2e5")
+const GREEN := Color("91e3bd")
+const RED := Color("ffaaa1")
+
+static func money(value: float) -> String:
+	var digits := str(roundi(absf(value)))
+	var amount := ""
+	for i in digits.length():
+		if i and (digits.length() - i) % 3 == 0: amount += ","
+		amount += digits[i]
+	return ("−R " if value < 0 else "R ") + amount
+
+static func change(value: float) -> String:
+	return ("+" if value > 0 else "") + money(value)
+
+static func links(book) -> void:
+	var data: Dictionary = book.state.get("national_accounts", {})
+	if data.is_empty():
+		book.button(book.body, "Load economic report", book.submit.bind({"action":"refresh_governance"}))
+		return
+	var row: HBoxContainer = book.row()
+	book.button(row, "GDP  %s    •    HDI  %.4f" % [money(data.gdp), data.hdi], book.open.bind("National accounts"), 20)
+	if not book.in_opposition():
+		book.button(row, "Development", book.open.bind("Public works"), 20)
+		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
+
+static func report(book) -> void:
+	var data: Dictionary = book.state.national_accounts
+	var delta := float(data.change)
+	book.line("GDP    %s" % money(data.gdp), GOLD, 32)
+	book.line("%s since the opening report    •    %s per resident" % [change(delta), money(data.per_person)], GREEN if delta >= 0 else RED)
+	book.line("Annual domestic output is separate from the treasury. Construction costs are paid once. Benefits enter output on completion.", MUTED, 20)
+	for pair in [["Completed projects", data.works_output], ["Enacted laws", data.policy_output], ["Enterprise and other changes", data.other_output]]:
+		book.line("%s     %s" % [pair[0], change(pair[1])], MUTED, 21)
+	book.section("Simulated HDI    %.6f" % data.hdi)
+	for pair in [["Health access", data.health], ["Education access", data.education], ["Income proxy", data.income]]:
+		var row: HBoxContainer = book.row()
+		var label := Label.new()
+		label.text = "%s   %.3f" % [pair[0], pair[1]]
+		label.custom_minimum_size.x = 320
+		label.add_theme_font_size_override("font_size", 21)
+		row.add_child(label)
+		var bar := ProgressBar.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.show_percentage = false
+		bar.value = pair[1] * 100.0
+		row.add_child(bar)
+	book.line("Game estimate using the geometric mean of health access, education access and log GDP per resident. The income scale runs from R 100 to R 75,000.", MUTED, 19)
+	links(book)
+	book.section("Recent decisions    /    newest first")
+	if data.history.is_empty(): book.line("Your first funded project or law will appear here.", MUTED)
+	for item in data.history:
+		book.line(item.title, GOLD, 22)
+		book.line("Treasury   %s      •      GDP   %s" % [change(item.cash), change(item.output)], MUTED, 20)
+
+static func works(book) -> void:
+	var data: Dictionary = book.state.national_accounts
+	book.line("Treasury   %s    •    Full cost paid on authorization" % money(book.state.treasury_balance), GOLD)
+	book.line("GDP and HDI figures are estimates at completion. Each project has its own construction schedule.", MUTED, 20)
+	links(book)
+	for item in data.projects:
+		book.section(item.title + "    /    " + money(item.cost))
+		book.line(item.effect, MUTED, 21)
+		if item.active:
+			book.line("Funded    •    %.1f hours of play remaining    •    No balance due" % (item.remaining / 3600.0), GREEN, 21)
+			continue
+		if item.commissioned:
+			book.line("Operational", GREEN)
+			continue
+		book.line("%d hours    •    GDP %s    •    HDI %+.6f" % [int(item.hours), change(item.output), item.hdi - data.hdi], MUTED, 21)
+		var eligible: bool = item.minister == ""
+		for member in book.state.get("cabinet", []):
+			if member.is_appointed and member.portfolio in item.minister.split(" or "): eligible = true
+		if not eligible:
+			book.button(book.body, "Appoint minister    /    " + item.minister, book.open.bind("Cabinet"), 20)
+		elif item.cost > book.state.treasury_balance:
+			book.line("Funding shortfall    " + money(item.cost - book.state.treasury_balance), RED)
+		else:
+			book.button(book.body, "Review investment    •    " + money(item.cost), review_project.bind(book, item.key), 21)
+
+static func review_project(book, key: String) -> void:
+	var data: Dictionary = book.state.get("national_accounts", {})
+	for item in data.get("projects", []):
+		if item.key != key: continue
+		var cash := float(book.state.treasury_balance)
+		if item.active or item.commissioned or item.cost > cash:
+			book.notice.text = "Project unavailable. Check active works and available funds."
+			return
+		var terms := "Pay %s in full now. No further construction balance.\nTreasury    %s → %s\n\nAfter %d hours of play    •    %s\nEstimated annual GDP    %s → %s\nSimulated HDI    %.6f → %.6f" % [money(item.cost), money(cash), money(cash-item.cost), int(item.hours), item.effect, money(data.gdp), money(data.gdp+item.output), data.hdi, item.hdi]
+		var payload := {"action":"start_project", "project_type":key, "confirmed":true}
+		if key == "InvestigativeBureau": payload.action = "commission_investigative_bureau"
+		else: terms += "\nOpen tender    •    Corruption index −3 points, subject to the zero floor."
+		book.confirm_order(item.title, terms, payload)
+		return
+	book.notice.text = "Refresh the national report before authorizing a project."
+
+static func laws(book) -> void:
+	var data: Dictionary = book.state.national_accounts
+	var cash := float(book.state.treasury_balance)
+	var pending := false
+	for item in data.policies:
+		if item.status == "Pending": pending = true
+	book.line("Treasury    " + money(cash), GOLD)
+	book.line("Proposals are free. Parliament votes on one bill at a time. Only an enacted law changes the budget.", MUTED, 21)
+	links(book)
+	for item in data.policies:
+		book.section(item.title + "    /    " + item.status)
+		book.line(item.effect, MUTED, 21)
+		var terms := "On enactment    •    Treasury %s    •    GDP %s    •    HDI %+.6f" % [change(item.cash), change(item.output), item.hdi-data.hdi]
+		var action := "propose_bill"
+		var title := "Propose bill"
+		if item.status == "Passed":
+			action = "veto_bill"
+			title = "Review veto"
+			terms = "If the veto stands, reverse the law. Treasury %s    •    GDP %s. Parliament may override your veto." % [change(-item.cash), change(-item.output)]
+		elif item.status == "Pending":
+			action = "vote_bill"
+			title = "Call a vote"
+		elif item.status != "Draft": continue
+		book.line(terms, MUTED, 21)
+		if pending and action == "propose_bill": continue
+		var balance: float = cash + (-item.cash if action == "veto_bill" else item.cash)
+		if balance < 0 and action != "propose_bill":
+			book.line("Funding shortfall    " + money(-balance), RED)
+			continue
+		var summary := terms + "\nProjected balance    " + money(balance)
+		if action == "propose_bill": summary = "No charge at proposal.\n" + summary
+		book.button(book.body, title, book.confirm_order.bind(item.title, summary, {"action":action,"title":item.title,"confirmed":true}), 21)

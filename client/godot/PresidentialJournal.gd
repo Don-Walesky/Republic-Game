@@ -3,6 +3,7 @@ extends CanvasLayer
 const GOLD := Color("edc57b")
 const PAPER := Color("f4efdf")
 const MUTED := Color("bacbd8")
+const Accounts := preload("res://NationalAccounts.gd")
 const PAGES := ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments"]
 const REPORTS := {
 	"National output": {"card":"card_yield", "value":"yield_label",
@@ -93,7 +94,7 @@ func setup(host, path: String) -> void:
 	ui.add_child(bar)
 	ui.move_child(bar, office.bottom_dock.get_index())
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -94
+	bar.offset_top = -114
 	bar.offset_bottom = -8
 	bar.offset_left = 16
 	bar.offset_right = -16
@@ -355,6 +356,9 @@ func open(title: String) -> void:
 		"Cabinet": cabinet()
 		"Appointments": formation.show_page(self)
 		"Nation": nation()
+		"National accounts": Accounts.report(self)
+		"Public works": Accounts.works(self)
+		"Fiscal notes": Accounts.laws(self)
 		"Press": press()
 		"Election": election()
 		"Legacy": legacy()
@@ -409,15 +413,18 @@ func confirm_order(title: String, summary: String, payload: Dictionary) -> void:
 	var actions := row()
 	button(actions, "Return to " + origin, open.bind(origin))
 	var signature := "Spend %d gems and appoint" % int(state.cabinet_formation.gem_price) if payload.get("appointment_mode") == "gems" else "Authorize"
-	button(actions, signature, func():
+	var authorize := button(actions, signature, func():
 		open(origin)
 		if cycle != career().get("cycle") or role != in_opposition() or day != state.get("simulation_day") or crisis != state.get("active_crisis"):
 			notice.text = "Conditions changed. Review the current agenda before signing."
 			return
 		submit(payload))
+	preload("res://DecisionStyle.gd").apply(authorize, preload("res://DecisionStyle.gd").Action.APPROVE)
+	authorize.text = "✓  " + signature
 
 
 func today() -> void:
+	Accounts.links(self)
 	var incoming := 0
 	for entry in economy().get("offers",[]):
 		if entry.inbound and entry.decision == "":
@@ -536,6 +543,7 @@ func cabinet() -> void:
 				break
 
 func nation() -> void:
+	Accounts.links(self)
 	button(body,"Regional map and citizen petitions",open.bind("Regions"))
 	var actions := row()
 	route(actions, "Development", office._on_btn_nav_development_pressed)

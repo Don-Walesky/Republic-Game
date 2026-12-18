@@ -24,6 +24,7 @@ public enum CountryBillStatus
 /// </summary>
 public sealed record CountryBill
 {
+    public bool EffectsFunded { get; init; }
     private readonly string _title = string.Empty;
 
     /// <summary>

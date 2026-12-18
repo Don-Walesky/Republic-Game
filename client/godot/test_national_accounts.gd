@@ -1,0 +1,109 @@
+extends SceneTree
+
+const Profiles := preload("res://LocalProfiles.gd")
+var failures := 0
+var book
+var visits := 0
+
+func check(ok: bool, title: String) -> void:
+	if not ok: failures += 1
+	print("PASS " if ok else "FAIL ", title)
+
+func _init() -> void:
+	Profiles.profile_root = "user://tests/" + Crypto.new().generate_random_bytes(12).hex_encode()
+	run.call_deferred()
+
+func inspect(page: String) -> void:
+	for frame in 3: await process_frame
+	visits += 1
+	var small := 0
+	var outside := 0
+	for node in current_scene.find_children("*", "Control", true, false):
+		if not node.is_visible_in_tree() or not (node is Label or node is Button): continue
+		if node.get_theme_font_size("font_size") < 16: small += 1
+		var parent = node.get_parent()
+		while parent and not parent is ScrollContainer: parent = parent.get_parent()
+		if parent or node.text.is_empty(): continue
+		var rect = node.get_global_rect()
+		if rect.end.y > 1082 or rect.end.x > 1922 or rect.position.x < -2 or rect.position.y < -2:
+			outside += 1
+			if outside <= 3: print("OFFSCREEN ",page," ",node.name," ",rect)
+	print("VIEW ", page," tiny ",small," outside ",outside)
+
+func click(prefix: String) -> bool:
+	for item in book.body.find_children("*", "Button", true, false):
+		if item.text.trim_prefix("✓  ").begins_with(prefix) and not item.disabled:
+			item.pressed.emit()
+			return true
+	check(false, "Missing " + prefix + " in " + book.page)
+	return false
+
+func settle() -> void:
+	var until := Time.get_ticks_msec() + 45000
+	while not current_scene.office_directive_id.is_empty() and Time.get_ticks_msec() < until:
+		await create_timer(0.15).timeout
+	print("Receipt ", book.notice.text)
+
+func run() -> void:
+	for scene in ["Auth", "Onboarding", "PresidentialDesk", "Auth"]:
+		change_scene_to_file("res://" + scene + ".tscn")
+		await scene_changed
+		await inspect(scene)
+		if scene == "Onboarding":
+			for stage in range(1,10):
+				current_scene._show_stage(stage)
+				await inspect("Founding " + str(stage))
+		if scene == "PresidentialDesk":
+			for section in 6:
+				current_scene.switch_to_section(section)
+				await inspect("Desk " + str(section))
+	var error := await Profiles.launch_test(1, self)
+	if not error.is_empty():
+		check(false, error)
+		quit(1)
+		return
+	await scene_changed
+	var office = current_scene
+	book = office.journal
+	await settle()
+	await inspect("Office")
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works"]:
+		book.open(title)
+		await inspect(title)
+	book.close()
+	for modal in ["briefing","media_desk","hotline","dossier","customisation","command_centre","development","policy","economy","security","messages","buffs"]:
+		office.close_all_modals()
+		book.close()
+		office.call("open_" + modal + "_modal")
+		await inspect(modal)
+	office.close_all_modals()
+	book.close()
+	await settle()
+	book.open("Public works")
+	var initial: Dictionary = book.state.duplicate(true)
+	check(initial.national_accounts.projects.size() == 13, "13 quoted works")
+	office._initiate_project("Roads")
+	await inspect("Authorization")
+	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
+	click("Return to")
+	check(book.state.treasury_balance == initial.treasury_balance, "No spend on return")
+	office._initiate_project("Roads")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == initial.treasury_balance - 500000, "Full road cost charged once")
+	check(book.state.national_accounts.gdp == initial.national_accounts.gdp, "Construction spending distinct from GDP")
+	book.open("Fiscal notes")
+	click("Propose bill")
+	click("Authorize")
+	await settle()
+	click("Call a vote")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == initial.treasury_balance - 850000, "Enactment costs R 350,000")
+	check(book.state.national_accounts.hdi > initial.national_accounts.hdi, "HDI responds to law")
+	office.playing.advance(86401)
+	await settle()
+	book.open("Public works")
+	check(book.state.national_accounts.works_output >= 90000 and not book.state.national_accounts.projects[0].active, "Road delivers after 24 hours")
+	print("VISITS ", visits, " FAILURES ", failures)
+	quit(failures)

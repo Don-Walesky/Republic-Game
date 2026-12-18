@@ -5855,6 +5855,9 @@ func open_command_centre_modal() -> void:
 
 func open_development_modal() -> void:
 	close_all_modals()
+	if latest_state.has("national_accounts"):
+		journal.open("Public works")
+		return
 	active_nav_section = Section.DEVELOPMENT
 	_update_nav_button_highlights()
 	if modal_backdrop: modal_backdrop.visible = true
@@ -6138,18 +6141,13 @@ func _on_start_mine_pressed() -> void:
 	_initiate_project("Mine")
 
 func _initiate_project(proj_type: String) -> void:
-	var req_id := "req_proj_" + str(Time.get_unix_time_from_system())
-	var req_dict := {
-		"request_id": req_id,
-		"action": "start_project",
-		"project_type": proj_type,
-		"client_timestamp": Time.get_datetime_string_from_system()
-	}
-	_write_request_file(req_dict)
-	if dev_status_label:
-		dev_status_label.text = "Authorized capital project: %s. Commissioning teams." % proj_type
-	if status_ticker_label:
-		status_ticker_label.text = "Development Directive: Commenced %s project." % proj_type
+	close_all_modals()
+	if not latest_state.has("national_accounts"):
+		journal.open("Today")
+		journal.submit({"action":"refresh_governance"})
+		return
+	journal.open("Public works")
+	preload("res://NationalAccounts.gd").review_project(journal, proj_type)
 
 # Handlers for Policy & Legislative Chamber
 
@@ -6169,38 +6167,18 @@ func _on_court_lawmaker_pressed(lawmaker_id: String, incentive_type: String) -> 
 		status_ticker_label.text = "Parliamentary Directive: Initiated floor-crossing courtship (%s)." % incentive_type
 
 func _on_propose_bill_pressed() -> void:
-	var req_id := "req_bill_" + str(Time.get_unix_time_from_system())
-	var req_dict := {
-		"request_id": req_id,
-		"action": "propose_bill",
-		"title": "National Infrastructure Modernization Act",
-		"client_timestamp": Time.get_datetime_string_from_system()
-	}
-	_write_request_file(req_dict)
-	if pol_status_label:
-		pol_status_label.text = "Legislative bill proposed: National Infrastructure Modernization Act."
+	close_all_modals()
+	if latest_state.has("national_accounts"):
+		journal.open("Fiscal notes")
+	else:
+		journal.open("Today")
+		journal.submit({"action":"refresh_governance"})
 
 func _on_vote_bill_pressed() -> void:
-	var req_id := "req_vote_" + str(Time.get_unix_time_from_system())
-	var req_dict := {
-		"request_id": req_id,
-		"action": "vote_bill",
-		"client_timestamp": Time.get_datetime_string_from_system()
-	}
-	_write_request_file(req_dict)
-	if pol_status_label:
-		pol_status_label.text = "Roll-call voting conducted in parliament."
+	_on_propose_bill_pressed()
 
 func _on_veto_bill_pressed() -> void:
-	var req_id := "req_veto_" + str(Time.get_unix_time_from_system())
-	var req_dict := {
-		"request_id": req_id,
-		"action": "veto_bill",
-		"client_timestamp": Time.get_datetime_string_from_system()
-	}
-	_write_request_file(req_dict)
-	if pol_status_label:
-		pol_status_label.text = "Executive veto exercised against legislative bill."
+	_on_propose_bill_pressed()
 
 func _on_buy_buff1_pressed() -> void:
 	var req_id := "req_buff_" + str(Time.get_unix_time_from_system())
@@ -6465,7 +6443,7 @@ var commitment_actions: HBoxContainer
 func _show_office_directive_feedback(action: String, message: String) -> void:
 	if action == "play_clock":
 		return
-	if action in ["hold_meeting", "crisis_response", "refresh_governance", "opposition_action", "enterprise", "appoint_minister"]:
+	if action in ["hold_meeting", "crisis_response", "refresh_governance", "opposition_action", "enterprise", "appoint_minister", "start_project", "commission_investigative_bureau", "propose_bill", "vote_bill", "veto_bill"]:
 		journal.notice.text = message
 	if status_ticker_label:
 		status_ticker_label.text = message
@@ -9621,14 +9599,7 @@ func _on_expand_police_pressed() -> void:
 		status_ticker_label.text = "Police Expansion: Recruited 1,000 sworn officers into national police service."
 
 func _on_commission_sib_pressed() -> void:
-	var req_dict := {
-		"request_id": "req_sib_" + str(Time.get_unix_time_from_system()),
-		"action": "commission_investigative_bureau",
-		"confirmed": true
-	}
-	_write_request_file(req_dict)
-	if status_ticker_label:
-		status_ticker_label.text = "Investigative Bureau: Commissioning State Investigative Bureau project."
+	_initiate_project("InvestigativeBureau")
 
 func _on_start_sib_project_pressed() -> void:
 	_on_commission_sib_pressed()

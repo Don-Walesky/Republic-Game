@@ -109,10 +109,10 @@ func replay() -> void:
 	card.show()
 	card.size.y = 0
 	card.modulate.a = 0
-	card.offset_left = -360
-	card.offset_right = 38
+	card.offset_left = -406
+	card.offset_right = -8
 	motion = create_tween()
-	motion.tween_property(card, "position:x", card.position.x - 60, 0.38).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	motion.tween_property(card, "position:x", card.position.x - 14, 0.38).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	motion.parallel().tween_property(card, "modulate:a", 1.0, 0.26)
 	motion.tween_interval(11)
 	motion.tween_property(card, "modulate:a", 0.0, 0.35)

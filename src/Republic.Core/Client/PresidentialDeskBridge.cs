@@ -3510,6 +3510,14 @@ public static class PresidentialDeskBridge
             return noBill;
         }
 
+        var policy = NationalAccounts.Policies.GetValueOrDefault(targetBill.Category, NationalAccounts.Policies["Governance"]);
+        if (!targetBill.IsPending || country!.Treasury.Balance < -policy.Cash)
+        {
+            var blocked = CreateInvalidInputResult(targetStatePath, !targetBill.IsPending
+                ? "This bill has already been voted on." : $"Appropriation requires R {-policy.Cash:N0}. The bill remains pending.", requestId);
+            TryWriteResultFile(targetStatePath, blocked);
+            return blocked;
+        }
         var voted = country!.VoteBill(targetBill, simTime);
         if (voted == null || voted.Status == CountryBillStatus.Pending)
         {
@@ -3801,6 +3809,10 @@ public static class PresidentialDeskBridge
             return quoteResult;
         }
 
+        var budget = country.MinistryBudget;
+        var previousTotal = budget.TotalQuarterlyExpenditures;
+        var previousHealth = budget.HealthcareAllocation;
+        var previousEducation = budget.EducationAllocation;
         if (defenseAllocation.HasValue && defenseAllocation.Value >= 0)
         {
             country.MinistryBudget.DefenseAllocation = Math.Max(50_000_000.0, defenseAllocation.Value);
@@ -3822,6 +3834,10 @@ public static class PresidentialDeskBridge
             country.MinistryBudget.ScienceAllocation = Math.Max(50_000_000.0, scienceAllocation.Value);
         }
 
+        country.Accounts.AdjustPolicy(country, "Quarterly ministry allocations",
+            .08 * (budget.TotalQuarterlyExpenditures - previousTotal),
+            (budget.HealthcareAllocation - previousHealth) / 100_000_000_000d,
+            (budget.EducationAllocation - previousEducation) / 100_000_000_000d);
         country.UpdateEconomicCycle(simTime);
 
         double estTaxRev = (country.GrossDomesticProduct * 0.15 * country.TaxPolicy.IncomeTaxRate) +
@@ -4351,9 +4367,11 @@ public static class PresidentialDeskBridge
             return failResult;
         }
 
-        country!.UpdateEconomicCycle(simTime);
+        country!.Accounts.Book(country, outcome.Project!.Name + " funded", -outcome.Project.Cost, 0);
+        country.UpdateEconomicCycle(simTime);
 
-        return SaveAndExportSnapshot(envelope, country, simTime, tick, targetSavePath, targetStatePath, requestId, outcome.Message);
+        return SaveAndExportSnapshot(envelope, country, simTime, tick, targetSavePath, targetStatePath, requestId,
+            $"Bureau funded. Paid R {outcome.Project.Cost:N0}. Treasury R {country.Treasury.Balance:N0}.");
     }
 
     public static PresidentialActionResult ApplyMilitaryAiFunding(

@@ -1481,7 +1481,27 @@ func _on_resume_save_button_pressed() -> void:
 
 ## Handler for start road project button
 func _on_start_road_project_button_pressed() -> void:
-	execute_project_decision("Road", true)
+	review_works("Roads")
+
+func review_works(key: String) -> void:
+	const Accounts := preload("res://NationalAccounts.gd")
+	var data: Dictionary = _latest_state.get("national_accounts", {})
+	for item in data.get("projects", []):
+		if item.key != key: continue
+		var cash := float(_latest_state.treasury_balance)
+		var dialog := ConfirmationDialog.new()
+		dialog.title = item.title
+		dialog.dialog_text = "Full cost now    %s\nTreasury    %s → %s\nDuration    %d hours of play\n%s\nEstimated GDP    %s\nSimulated HDI    %.6f → %.6f" % [Accounts.money(item.cost), Accounts.money(cash), Accounts.money(cash - item.cost), int(item.hours), item.effect, Accounts.change(item.output), data.hdi, item.hdi]
+		dialog.ok_button_text = "Authorize funding"
+		dialog.get_ok_button().disabled = item.active or cash < item.cost
+		preload("res://DecisionStyle.gd").apply(dialog.get_ok_button(), preload("res://DecisionStyle.gd").Action.APPROVE)
+		add_child(dialog)
+		dialog.confirmed.connect(execute_project_decision.bind("Road" if key == "Roads" else key, true))
+		dialog.visibility_changed.connect(func():
+			if not dialog.visible: dialog.queue_free())
+		dialog.popup_centered()
+		return
+	project_status_label.text = "Refresh the national report in the Executive Office to see current project costs."
 
 
 ## Handler for cancel project button
@@ -1526,7 +1546,7 @@ func _on_appoint_loyalist_interior_button_pressed() -> void:
 
 ## Handler for start university project button
 func _on_start_university_project_button_pressed() -> void:
-	execute_project_decision("University", true)
+	review_works("University")
 
 
 ## Handler for hold citizen town hall button

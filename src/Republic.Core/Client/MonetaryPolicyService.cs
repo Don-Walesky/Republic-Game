@@ -369,6 +369,7 @@ internal static class MonetaryPolicyService
         bool qualifiedBefore = bank.ForeignReserves >= CountryCentralBank.ForexUnlockThreshold;
         string opMessage;
 
+        var previousRate = bank.BenchmarkInterestRate;
         switch (normalizedOp)
         {
             case "rate_hike" or "hike":
@@ -424,6 +425,9 @@ internal static class MonetaryPolicyService
                 TryWriteResultFile(targetStatePath, invalidOp);
                 return invalidOp;
         }
+
+        country.Accounts.AdjustPolicy(country, "Benchmark rate revised",
+            (country.Accounts.OpeningGdp ?? country.GDP) * .0005 * (previousRate - bank.BenchmarkInterestRate));
 
         if (reserveTransfer && !string.IsNullOrEmpty(requestId))
         {

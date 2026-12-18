@@ -10,6 +10,7 @@ using Republic.Core.World.Models;
 /// state lifecycle (active / completed), deterministic completion, and isolated effect application.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
+[JsonDerivedType(typeof(NationalInvestigativeBureauProject), typeDiscriminator: nameof(NationalInvestigativeBureauProject))]
 [JsonDerivedType(typeof(NationalRoadProject), typeDiscriminator: nameof(NationalRoadProject))]
 [JsonDerivedType(typeof(NationalUniversityProject), typeDiscriminator: nameof(NationalUniversityProject))]
 [JsonDerivedType(typeof(NationalPowerPlantProject), typeDiscriminator: nameof(NationalPowerPlantProject))]
@@ -51,6 +52,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
     /// Gets or sets the liquid REPU cost withdrawn upon initiation.
     /// </summary>
     public double Cost { get; set; }
+    public long? StartedPlayingSecond { get; set; }
 
     /// <summary>
     /// Gets or sets the authoritative Republic simulation timestamp / boundary at which construction started.
@@ -176,6 +178,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
 
         Completed = true;
         ApplyCompletionEffect(country);
+        country.Accounts.Deliver(country, this);
         country.RecalculateStateCapacity();
         return true;
     }

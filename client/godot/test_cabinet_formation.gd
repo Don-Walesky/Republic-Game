@@ -10,7 +10,7 @@ func check(ok: bool, title: String) -> void:
 
 func press(prefix: String) -> bool:
 	for control in book.body.find_children("*", "Button", true, false):
-		if control.text.begins_with(prefix) and not control.disabled:
+		if control.text.trim_prefix("✓  ").begins_with(prefix) and not control.disabled:
 			control.pressed.emit()
 			return true
 	check(false, "Missing action " + prefix + " on " + book.page + " " + book.notice.text)

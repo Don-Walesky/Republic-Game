@@ -1596,6 +1596,8 @@ internal static class DomesticDecisionService
             return failResult;
         }
 
+        var works = outcome.Project!;
+        country.Accounts.Book(country, works.Name + " funded", -works.Cost, 0);
         var normProc = procurementType?.Trim().ToLowerInvariant() ?? "open_competitive";
         string procNote = string.Empty;
         if (normProc is "crony" or "sole_source" or "non_competitive" or "inflated" or "connected")
@@ -1656,7 +1658,7 @@ internal static class DomesticDecisionService
             RequestId = requestId ?? string.Empty,
             Success = true,
             Result = "Success",
-            Message = outcome.Message + procNote,
+            Message = $"{works.Name} funded. Paid R {works.Cost:N0}. Treasury R {country.Treasury.Balance:N0}." + procNote,
             CountryName = country.Name,
             IncomeTaxRate = country.TaxPolicy.IncomeTaxRate,
             ApprovalRating = country.HappinessRating,

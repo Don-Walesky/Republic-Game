@@ -91,7 +91,7 @@ public sealed class CivicEconomy
     private void Produce(Country c, int change)
     {
         Output += change;
-        c.GDP = Math.Max(0,c.GDP + change);
+        c.Accounts.Book(c, "Domestic enterprise", 0, change);
     }
 
     public string? Act(Country c, RepublicTime time, IEnumerable<Country>? world, string action, string id, string destination, DateOnly day)

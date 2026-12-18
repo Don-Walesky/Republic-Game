@@ -26,6 +26,8 @@ static func apply(root: Control) -> void:
 				box.set_corner_radius_all(maxi(radius, original.corner_radius_top_left))
 				rounded.set_stylebox(state, kind, box)
 	root.theme = rounded
+	if not Engine.is_editor_hint():
+		root.ready.connect(func(): root.add_child(preload("res://InterfaceReadability.gd").new()), CONNECT_ONE_SHOT)
 	for node in root.find_children("*", "ColorRect", true, false):
 		if node.name not in ["Background", "WallBackdrop", "FloorBackdrop", "ModalBackdrop"]:
 			mask(node, DETAIL)

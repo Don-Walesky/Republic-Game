@@ -337,6 +337,9 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("gdp_formatted")]
     public string GdpFormatted { get; init; } = "R 10,000,000";
 
+    [JsonPropertyName("national_accounts")]
+    public object? NationalAccountsReport { get; init; }
+
     /// <summary>
     /// Gets the concise summary of the latest quarterly fiscal report.
     /// </summary>
@@ -2194,6 +2197,7 @@ public sealed record PresidentialDeskSnapshot
             AppointmentStatusText = apptStatus,
             AppointmentTimerFormatted = apptTimerFmt,
             GdpFormatted = gdpFormatted,
+            NationalAccountsReport = country.Accounts.Report(country),
             FiscalReportSummary = fiscalSummary,
             FiscalDeficitFormatted = deficitFormatted,
             ActiveCrisis = activeCrisis,

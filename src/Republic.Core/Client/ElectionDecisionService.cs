@@ -296,7 +296,7 @@ internal static class ElectionDecisionService
         {
             if (checkpoint < career.PlayedSeconds || checkpoint > career.PlayedSeconds + career.Remaining)
                 return Reject("Invalid playtime checkpoint. Refresh the current profile.");
-            career.PlayedSeconds = checkpoint;
+            NationalAccounts.Advance(country, checkpoint);
             country.History.Enterprise.Settle(country,simTime,CivicEconomy.Today);
         }
         if (career.Remaining > 0)
@@ -570,6 +570,7 @@ internal static class ElectionDecisionService
             country.Formation ??= new CabinetFormation();
             country.RuralRoadCommitment?.BeginTerm(electionTime);
         }
+        country.Accounts.OpeningGdp ??= country.GDP;
         country.History.Career.LastResult = electionSummary;
         country.History.Publish(country,electionTime,"Election","Founding ballot certified",electionSummary);
         country.History.Inaugurate(country,electionTime,won ? player : rival.Key,

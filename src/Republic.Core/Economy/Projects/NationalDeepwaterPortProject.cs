@@ -6,7 +6,7 @@ using Republic.Core.World.Models;
 
 /// <summary>
 /// Domain model representing a Deepwater Seaport Hub development project.
-/// Expands sovereign international maritime commerce, boosting trade balance (+R 600M) and GDP (+10B REPU).
+/// Expands sovereign international maritime commerce, boosting trade balance (+R 600M) and productive capacity.
 /// Costs R 2,200,000, requires 14 six-hour boundaries (84 hours). Requires an appointed Minister of Infrastructure.
 /// </summary>
 public sealed class NationalDeepwaterPortProject : DevelopmentProject
@@ -36,7 +36,6 @@ public sealed class NationalDeepwaterPortProject : DevelopmentProject
         ArgumentNullException.ThrowIfNull(country);
 
         country.TradeBalance += 600_000_000.0;
-        country.GrossDomesticProduct += 10_000_000_000.0;
         country.Yield.IndustrialCapacity += 4.0;
     }
 }

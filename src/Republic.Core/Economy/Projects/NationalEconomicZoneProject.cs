@@ -6,7 +6,7 @@ using Republic.Core.World.Models;
 
 /// <summary>
 /// Domain model representing a Special Economic & Industrial Export Zone project.
-/// Attracts private capital, accelerates manufacturing output (+5.0 Industrial Capacity), and boosts GDP (+15B REPU).
+/// Attracts private capital, accelerates manufacturing output (+5.0 Industrial Capacity), and productive capacity.
 /// Costs R 1,600,000, requires 10 six-hour boundaries (60 hours). Requires an appointed Minister of Finance.
 /// </summary>
 public sealed class NationalEconomicZoneProject : DevelopmentProject
@@ -36,7 +36,6 @@ public sealed class NationalEconomicZoneProject : DevelopmentProject
         ArgumentNullException.ThrowIfNull(country);
 
         country.Yield.IndustrialCapacity += 5.0;
-        country.GrossDomesticProduct += 15_000_000_000.0;
         country.TradeBalance += 400_000_000.0;
     }
 }
