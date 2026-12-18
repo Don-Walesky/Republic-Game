@@ -234,6 +234,10 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("cabinet")]
     public IReadOnlyList<CabinetMinisterSnapshot> Cabinet { get; init; } = Array.Empty<CabinetMinisterSnapshot>();
 
+    [JsonPropertyName("cabinet_formation")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Formation { get; init; }
+
     [JsonPropertyName("active_appointment_portfolio")]
     public string ActiveAppointmentPortfolio { get; init; } = string.Empty;
 
@@ -2181,6 +2185,7 @@ public sealed record PresidentialDeskSnapshot
             Corruption = formattedCorruption,
             InfrastructureCondition = infraCondition,
             Cabinet = cabinetList.AsReadOnly(),
+            Formation = CabinetFormation.For(country)?.Report(country),
             ActiveAppointmentPortfolio = apptPortfolio,
             ActiveAppointmentMinisterName = apptMinister,
             ActiveAppointmentCandidateType = apptCandidateType,

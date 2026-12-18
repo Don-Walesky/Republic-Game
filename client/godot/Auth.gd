@@ -38,6 +38,8 @@ func _enter_tree() -> void:
 var guide := preload("res://PlayerGuide.gd").new()
 
 func _ready() -> void:
+	$CampaignOffice.modulate.a = 0
+	create_tween().tween_property($CampaignOffice, "modulate:a", 0.62, 0.85)
 	add_child(guide)
 	Profiles.select_slot("")
 	Profiles.add_picker($MainPanel/VBox, lbl_feedback)
@@ -87,7 +89,7 @@ func _on_tab_login_pressed() -> void:
 func _show_signup_tab() -> void:
 	btn_tab_sign_up.disabled = true
 	btn_tab_login.disabled = false
-	guide.tip("signup", "Start a republic", "Choose Sign Up to create a country. If you already have a local profile, switch to Log In.", btn_go_to_sign_up)
+	guide.dismiss()
 	if sign_up_box: sign_up_box.visible = true
 	if login_box: login_box.visible = false
 	if btn_tab_sign_up: btn_tab_sign_up.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -130,7 +132,7 @@ func _refresh_detected_session() -> Dictionary:
 		else:
 			phase_text = "Phase: Sovereign Founding (" + step + ")"
 			phase_color = Color(0.6, 0.8, 1.0)
-			btn_text = "▶ Continue Setup"
+			btn_text = "▶ Continue your journey"
 
 		if lbl_detected_phase:
 			lbl_detected_phase.text = phase_text
@@ -143,7 +145,7 @@ func _refresh_detected_session() -> Dictionary:
 		if lbl_detected_country:
 			lbl_detected_country.text = "No saved Republic found on this system."
 		if lbl_detected_phase:
-			lbl_detected_phase.text = "Phase: None (Select 'Sign Up' to establish a Republic)"
+			lbl_detected_phase.text = "Phase: None (Select New republic to establish a Republic)"
 			lbl_detected_phase.modulate = Color(0.7, 0.7, 0.7)
 		if btn_resume_session:
 			btn_resume_session.text = "▶ No Saved Republic"
@@ -160,7 +162,7 @@ func _on_resume_session_pressed() -> void:
 		_refresh_detected_session()
 	if detected_session.is_empty():
 		if lbl_feedback:
-			lbl_feedback.text = "No existing Republic session found. Please click 'Sign Up' to begin."
+			lbl_feedback.text = "No existing Republic session found. Please choose New republic to begin."
 			lbl_feedback.modulate = Color(1.0, 0.5, 0.3)
 		return
 	
@@ -191,7 +193,7 @@ func _on_email_login_pressed() -> void:
 	var folder := Profiles.folder_for(email)
 	var session := Profiles.session(folder)
 	if session.is_empty():
-		lbl_feedback.text = "No local profile found for this email. Choose Sign Up."
+		lbl_feedback.text = "No local profile found for this email. Choose New republic."
 		return
 	Profiles.select_slot(folder)
 	Profiles.remember()

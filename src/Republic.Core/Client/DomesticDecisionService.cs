@@ -125,7 +125,9 @@ internal static class DomesticDecisionService
         bool confirmed = true,
         string? stateFilePath = null,
         string? saveFilePath = null,
-        string? requestId = null)
+        string? requestId = null,
+        string mode = "standard",
+        int? revision = null)
     {
         var targetStatePath = stateFilePath ?? ResolveDefaultStateFilePath();
         var targetSavePath = saveFilePath ?? ResolveDefaultSaveFilePath();
@@ -382,145 +384,122 @@ internal static class DomesticDecisionService
         string outcomeMessage;
         Minister? appointed = null;
         var normalizedType = candidateType?.Trim().ToLowerInvariant() ?? "technocrat";
-        if (normalizedType is not ("dismiss" or "vacate"))
+        var formation = CabinetFormation.For(country);
+        if (formation != null || mode != "standard" || country.History.Career.Opposition)
         {
-            country.ActiveAppointment?.UpdateTimeRemaining();
-            if (country.ActiveAppointment != null && !country.ActiveAppointment.IsCompleted && country.ActiveAppointment.TimeRemainingSeconds > 0)
+            var verdict = (Success: false, Message: "A winning presidential mandate is required.");
+            if (formation != null && Enum.TryParse<CabinetPortfolio>(portfolioName, true, out var requested)
+                && Enum.IsDefined(requested) && requested == portfolio)
+                verdict = formation.Decide(country, portfolio, normalizedType, mode, revision, DateTimeOffset.UtcNow);
+            if (!verdict.Success)
             {
-                int remM = (int)(country.ActiveAppointment.TimeRemainingSeconds / 60);
-                int remS = (int)(country.ActiveAppointment.TimeRemainingSeconds % 60);
-                var inProgResult = new PresidentialActionResult
+                var rejected = new PresidentialActionResult
                 {
-                    RequestId = requestId ?? string.Empty,
-                    Success = false,
-                    Result = "AppointmentInProgress",
-                    Message = $"Cannot appoint minister: Ministerial confirmation for {country.ActiveAppointment.Portfolio} ({country.ActiveAppointment.MinisterName}) is currently underway ({remM:D2}:{remS:D2} remaining). The Republic Constitution permits only one ministerial appointment at a time.",
-                    CountryName = country.Name
+                    RequestId = requestId ?? "", Success = false, Result = "AppointmentRejected",
+                    Message = verdict.Message, CountryName = country.Name
                 };
-                TryWriteResultFile(targetStatePath, inProgResult);
-                return inProgResult;
+                TryWriteResultFile(targetStatePath, rejected);
+                return rejected;
             }
-        }
-
-
-        if (normalizedType is "technocrat" or "expert")
-        {
-            var ministerName = portfolio switch
-            {
-                CabinetPortfolio.Finance => "Dr. Elena Rostova",
-                CabinetPortfolio.Defense => "General Sean Vance",
-                CabinetPortfolio.ForeignAffairs => "Ambassador Nadia Al-Mansoor",
-                CabinetPortfolio.Interior => "Dr. Alistair Finch",
-                CabinetPortfolio.Health => "Dr. Miriam Osei",
-                CabinetPortfolio.Infrastructure => "Eng. Marcus Bennett",
-                CabinetPortfolio.Education => "Prof. Kenneth Meyer",
-                CabinetPortfolio.OilAndGas => "Eng. Tariq Al-Hassan",
-                CabinetPortfolio.Resources => "Geologist Elena Chen",
-                _ => "Eng. Marcus Bennett"
-            };
-
-            appointed = new Minister
-            {
-                Name = ministerName,
-                Portfolio = portfolio,
-                Competence = 0.90,
-                Integrity = 0.90,
-                Loyalty = 0.50,
-                Experience = 0.85,
-                PoliticalConnections = 0.40
-            };
-
-            country.AppointMinister(appointed, portfolio);
-
-            var effRuling = Math.Clamp((country.RulingParty?.Support ?? 55.0) - 3.0, 5.0, 95.0);
-            var effOpp = Math.Clamp((country.OppositionParty?.Support ?? 45.0) + 3.0, 5.0, 95.0);
-            if (country.RulingParty != null) country.RulingParty = country.RulingParty with { Support = effRuling };
-            if (country.OppositionParty != null) country.OppositionParty = country.OppositionParty with { Support = effOpp };
-
-            country.HappinessRating = Math.Clamp(country.HappinessRating + 1.5, 0.0, 100.0);
-            country.AdjustCorruption(-6.0, "Appointed merit-based technocrat minister");
-            outcomeMessage = $"Technocrat Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Administrative competence elevated to 90%, Corruption reduced to {country.CorruptionIndex:0.1}%, but party loyalists are discontented (-3.0% polling support).";
-        }
-        else if (normalizedType is "loyalist" or "party_loyalist")
-        {
-            var ministerName = portfolio switch
-            {
-                CabinetPortfolio.Finance => "Senator Donald Vance",
-                CabinetPortfolio.Defense => "Colonel Donald Briggs",
-                CabinetPortfolio.ForeignAffairs => "Consul Perry Vance",
-                CabinetPortfolio.Interior => "Party Whip Thomas Sterling",
-                CabinetPortfolio.Health => "Director Kyle Henderson",
-                CabinetPortfolio.Infrastructure => "Alderman Gregory Cross",
-                CabinetPortfolio.Education => "Trustee Gary Wright",
-                CabinetPortfolio.OilAndGas => "Director Reginald Cole",
-                CabinetPortfolio.Resources => "Commissioner Frank Miller",
-                _ => "Alderman Gregory Cross"
-            };
-
-            appointed = new Minister
-            {
-                Name = ministerName,
-                Portfolio = portfolio,
-                Competence = 0.45,
-                Integrity = 0.45,
-                Loyalty = 0.95,
-                Experience = 0.50,
-                PoliticalConnections = 0.90
-            };
-
-            country.AppointMinister(appointed, portfolio);
-
-            var effRuling = Math.Clamp((country.RulingParty?.Support ?? 55.0) + 3.0, 5.0, 95.0);
-            var effOpp = Math.Clamp((country.OppositionParty?.Support ?? 45.0) - 3.0, 5.0, 95.0);
-            if (country.RulingParty != null) country.RulingParty = country.RulingParty with { Support = effRuling };
-            if (country.OppositionParty != null) country.OppositionParty = country.OppositionParty with { Support = effOpp };
-
-            country.HappinessRating = Math.Clamp(country.HappinessRating - 1.5, 0.0, 100.0);
-            country.AdjustCorruption(8.0, "Appointed political loyalist minister");
-            outcomeMessage = $"Party Loyalist Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Party base rallied (+3.0% polling support), but administrative competence is compromised (45%) and Corruption increased to {country.CorruptionIndex:0.1}%.";
-        }
-        else if (normalizedType is "dismiss" or "vacate")
-        {
-            country.VacatePortfolio(portfolio);
-            outcomeMessage = $"Portfolio Vacated: Minister of {portfolio} dismissed. Administrative capacity reverted to emergency baseline (30%).";
+            outcomeMessage = verdict.Message;
+            appointed = country.GetMinister(portfolio);
+            country.History.Publish(country, simTime, "Cabinet", $"{portfolio} • Cabinet order", outcomeMessage);
         }
         else
         {
-            var invalidTypeResult = new PresidentialActionResult
+            if (normalizedType is not ("dismiss" or "vacate"))
             {
-                RequestId = requestId ?? string.Empty,
-                Success = false,
-                Result = "InvalidInput",
-                Message = $"Cabinet appointment rejected: Unknown candidate type '{candidateType}'. Must be 'technocrat', 'loyalist', or 'dismiss'.",
-                CountryName = country.Name
-            };
-            TryWriteResultFile(targetStatePath, invalidTypeResult);
-            return invalidTypeResult;
-        }
-
-        country.History.Publish(country, simTime, "Cabinet",
-            appointed == null ? $"{portfolio} portfolio vacated" : $"{appointed.Name} nominated for {portfolio}",
-            outcomeMessage);
-        if (appointed != null)
-        {
-            country.ActiveAppointment = new ActiveMinisterialAppointment
-            {
-                Portfolio = portfolio.ToString(),
-                MinisterName = appointed.Name,
-                CandidateType = normalizedType,
-                StartedAtUtc = DateTimeOffset.UtcNow,
-                DurationSeconds = 600.0,
-                TimeRemainingSeconds = 600.0,
-                IsCompleted = false,
-                Status = "Senate Confirmation & Transition in Progress"
-            };
-        }
-        else if (normalizedType is "dismiss" or "vacate")
-        {
-            if (country.ActiveAppointment != null && string.Equals(country.ActiveAppointment.Portfolio, portfolio.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                country.ActiveAppointment = null;
+                country.ActiveAppointment?.UpdateTimeRemaining();
+                if (country.ActiveAppointment != null && !country.ActiveAppointment.IsCompleted && country.ActiveAppointment.TimeRemainingSeconds > 0)
+                {
+                    int remM = (int)(country.ActiveAppointment.TimeRemainingSeconds / 60);
+                    int remS = (int)(country.ActiveAppointment.TimeRemainingSeconds % 60);
+                    var inProgResult = new PresidentialActionResult
+                    {
+                        RequestId = requestId ?? string.Empty,
+                        Success = false,
+                        Result = "AppointmentInProgress",
+                        Message = $"Cannot appoint minister: Ministerial confirmation for {country.ActiveAppointment.Portfolio} ({country.ActiveAppointment.MinisterName}) is currently underway ({remM:D2}:{remS:D2} remaining). The Republic Constitution permits only one ministerial appointment at a time.",
+                        CountryName = country.Name
+                    };
+                    TryWriteResultFile(targetStatePath, inProgResult);
+                    return inProgResult;
+                }
             }
+
+
+            if (normalizedType is "technocrat" or "expert")
+            {
+                appointed = CabinetFormation.Candidate(portfolio, normalizedType);
+                country.AppointMinister(appointed, portfolio);
+
+                var effRuling = Math.Clamp((country.RulingParty?.Support ?? 55.0) - 3.0, 5.0, 95.0);
+                var effOpp = Math.Clamp((country.OppositionParty?.Support ?? 45.0) + 3.0, 5.0, 95.0);
+                if (country.RulingParty != null) country.RulingParty = country.RulingParty with { Support = effRuling };
+                if (country.OppositionParty != null) country.OppositionParty = country.OppositionParty with { Support = effOpp };
+
+                country.HappinessRating = Math.Clamp(country.HappinessRating + 1.5, 0.0, 100.0);
+                country.AdjustCorruption(-6.0, "Appointed merit-based technocrat minister");
+                outcomeMessage = $"Technocrat Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Administrative competence elevated to 90%, Corruption reduced to {country.CorruptionIndex:0.1}%, but party loyalists are discontented (-3.0% polling support).";
+            }
+            else if (normalizedType is "loyalist" or "party_loyalist")
+            {
+                appointed = CabinetFormation.Candidate(portfolio, normalizedType);
+                country.AppointMinister(appointed, portfolio);
+
+                var effRuling = Math.Clamp((country.RulingParty?.Support ?? 55.0) + 3.0, 5.0, 95.0);
+                var effOpp = Math.Clamp((country.OppositionParty?.Support ?? 45.0) - 3.0, 5.0, 95.0);
+                if (country.RulingParty != null) country.RulingParty = country.RulingParty with { Support = effRuling };
+                if (country.OppositionParty != null) country.OppositionParty = country.OppositionParty with { Support = effOpp };
+
+                country.HappinessRating = Math.Clamp(country.HappinessRating - 1.5, 0.0, 100.0);
+                country.AdjustCorruption(8.0, "Appointed political loyalist minister");
+                outcomeMessage = $"Party Loyalist Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Party base rallied (+3.0% polling support), but administrative competence is compromised (45%) and Corruption increased to {country.CorruptionIndex:0.1}%.";
+            }
+            else if (normalizedType is "dismiss" or "vacate")
+            {
+                country.VacatePortfolio(portfolio);
+                outcomeMessage = $"Portfolio Vacated: Minister of {portfolio} dismissed. Administrative capacity reverted to emergency baseline (30%).";
+            }
+            else
+            {
+                var invalidTypeResult = new PresidentialActionResult
+                {
+                    RequestId = requestId ?? string.Empty,
+                    Success = false,
+                    Result = "InvalidInput",
+                    Message = $"Cabinet appointment rejected: Unknown candidate type '{candidateType}'. Must be 'technocrat', 'loyalist', or 'dismiss'.",
+                    CountryName = country.Name
+                };
+                TryWriteResultFile(targetStatePath, invalidTypeResult);
+                return invalidTypeResult;
+            }
+
+            country.History.Publish(country, simTime, "Cabinet",
+                appointed == null ? $"{portfolio} portfolio vacated" : $"{appointed.Name} nominated for {portfolio}",
+                outcomeMessage);
+            if (appointed != null)
+            {
+                country.ActiveAppointment = new ActiveMinisterialAppointment
+                {
+                    Portfolio = portfolio.ToString(),
+                    MinisterName = appointed.Name,
+                    CandidateType = normalizedType,
+                    StartedAtUtc = DateTimeOffset.UtcNow,
+                    DurationSeconds = 600.0,
+                    TimeRemainingSeconds = 600.0,
+                    IsCompleted = false,
+                    Status = "Senate Confirmation & Transition in Progress"
+                };
+            }
+            else if (normalizedType is "dismiss" or "vacate")
+            {
+                if (country.ActiveAppointment != null && string.Equals(country.ActiveAppointment.Portfolio, portfolio.ToString(), StringComparison.OrdinalIgnoreCase))
+                {
+                    country.ActiveAppointment = null;
+                }
+            }
+
         }
 
         envelope.State.CurrentTick = tick + 1;

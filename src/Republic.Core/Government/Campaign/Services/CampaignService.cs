@@ -12,7 +12,7 @@ using Republic.Core.World.Models;
 /// Service coordinating the presidential campaign headquarters, 70:30 consequence distribution,
 /// campaign purse audit, competitive AI opponents, interest group endorsements, and election night resolution.
 /// </summary>
-public static class CampaignService
+public static partial class CampaignService
 {
     /// <summary>
     /// Initializes or synchronizes the campaign framework for the player's sovereign nation,
@@ -24,19 +24,19 @@ public static class CampaignService
 
         country.CampaignOffice ??= new CampaignOfficeState();
 
-        if (country.CampaignOffice.AvailableDecisions == null || country.CampaignOffice.AvailableDecisions.Count == 0)
+        if (country.CampaignOffice.AvailableDecisions == null || (country.CampaignOffice.AvailableDecisions.Count == 0 && country.CampaignOffice.CompletedDecisions.Count == 0))
         {
             country.CampaignOffice.AvailableDecisions = CampaignDecision.CreateCanonicalDecisions();
         }
 
         country.CampaignOffice.AccountantGeneral ??= new CampaignAccountantGeneral();
-        if (country.CampaignOffice.Purse <= 0m && country.CampaignOffice.CompletedDecisions.Count == 0)
+        if (country.CampaignOffice.Purse <= 0m && country.CampaignOffice.CompletedDecisions.Count == 0 && country.CampaignOffice.AccountantGeneral.TotalExpenditures == 0)
         {
             country.CampaignOffice.Purse = 5_000_000m;
             country.CampaignOffice.AccountantGeneral.CurrentPurse = 5_000_000m;
         }
 
-        if (country.CampaignOffice.Polling <= 0m)
+        if (country.CampaignOffice.Polling <= 0m && country.CampaignOffice.Round == 0)
         {
             country.CampaignOffice.Polling = 35.0m;
         }
@@ -124,6 +124,7 @@ public static class CampaignService
         country.CampaignOffice.AvailableDecisions ??= CampaignDecision.CreateCanonicalDecisions();
         country.CampaignOffice.CompletedDecisions ??= new List<CampaignDecision>();
 
+        if (country.CampaignOffice.ElectionResolved) return (false, "Voting has ended.", null);
         var decision = country.CampaignOffice.AvailableDecisions.FirstOrDefault(d => string.Equals(d.Id, decisionId, StringComparison.OrdinalIgnoreCase));
         if (decision == null)
         {
@@ -215,6 +216,9 @@ public static class CampaignService
 
         bool ruralPact = group.Id == RuralRoadCommitment.StakeholderId &&
             string.Equals(pledge, RuralRoadCommitment.CampaignPledge, StringComparison.Ordinal);
+        if (!ruralPact && (group.OutreachUsed || group.Agreement.Length > 0 || expenditureRepu < 200_000m))
+            return (false, "Outreach costs at least R 200,000 and is available once before signing.", group);
+
         if (ruralPact && country.RuralRoadCommitment != null)
         {
             return (false, "The rural road commitment is already recorded.", group);
@@ -225,6 +229,7 @@ public static class CampaignService
             return (false, $"Insufficient Campaign Purse. Required: R {expenditureRepu:N0} REPU, Available: R {country.CampaignOffice.Purse:N0} REPU.", group);
         }
 
+        if (!ruralPact) group.OutreachUsed = true;
         country.CampaignOffice.Purse -= expenditureRepu;
         country.CampaignOffice.AccountantGeneral ??= new CampaignAccountantGeneral();
         country.CampaignOffice.AccountantGeneral.TotalExpenditures += expenditureRepu;
@@ -236,6 +241,7 @@ public static class CampaignService
 
         if (ruralPact)
         {
+            group.RoadsPledged = true;
             country.RuralRoadCommitment = new RuralRoadCommitment();
             country.RuralRoadCommitment.Record.Add($"Campaign: {group.Name} received the rural roads pledge.");
         }
@@ -429,39 +435,22 @@ public static class CampaignService
         if (country.CampaignOffice == null) return;
 
         var office = country.CampaignOffice;
-        decimal player = office.Polling;
-        decimal thorne = office.AiOpponents.FirstOrDefault(o => o.Id == "opp_marcus_thorne")?.Polling ?? 30m;
-        decimal drake = office.AiOpponents.FirstOrDefault(o => o.Id == "opp_cassian_drake")?.Polling ?? 20m;
-
-        decimal sumCandidates = player + thorne + drake;
-        decimal undecided = Math.Clamp(100.0m - sumCandidates, 3.0m, 25.0m);
-
-        if (sumCandidates + undecided > 100m)
+        office.Polling = Math.Clamp(office.Polling, 0m, 100m);
+        decimal remaining = 100m - office.Polling;
+        decimal combined = office.AiOpponents.Sum(o => o.Polling);
+        if (combined > remaining)
         {
-            decimal overflow = (sumCandidates + undecided) - 100m;
-            if (undecided > 4m)
+            decimal allocated = 0;
+            foreach (var opponent in office.AiOpponents)
             {
-                decimal shaveUndecided = Math.Min(overflow * 0.5m, undecided - 4m);
-                undecided -= shaveUndecided;
-                overflow -= shaveUndecided;
-            }
-
-            var thorneObj = office.AiOpponents.FirstOrDefault(o => o.Id == "opp_marcus_thorne");
-            if (thorneObj != null && thorneObj.Polling > 15m)
-            {
-                decimal shaveThorne = Math.Min(overflow * 0.5m, thorneObj.Polling - 15m);
-                thorneObj.Polling -= shaveThorne;
-                overflow -= shaveThorne;
-            }
-
-            var drakeObj = office.AiOpponents.FirstOrDefault(o => o.Id == "opp_cassian_drake");
-            if (drakeObj != null && drakeObj.Polling > 12m)
-            {
-                drakeObj.Polling -= Math.Min(overflow, drakeObj.Polling - 12m);
+                var share = opponent == office.AiOpponents.Last()
+                    ? remaining - allocated
+                    : Math.Min(remaining - allocated, Math.Round(remaining * opponent.Polling / combined, 1));
+                opponent.Polling = share;
+                allocated += share;
             }
         }
-
-        office.UndecidedPolling = Math.Round(undecided, 1);
+        office.UndecidedPolling = remaining - office.AiOpponents.Sum(o => o.Polling);
     }
 
     private static void AddNews(Country country, string headline, string summary, string source, string tone)
@@ -474,7 +463,7 @@ public static class CampaignService
             Summary = summary,
             Source = source,
             Tone = tone,
-            Timestamp = $"Turn {country.CampaignOffice.CompletedDecisions.Count + 1}"
+            Timestamp = $"Round {country.CampaignOffice.Round + 1}"
         });
 
         if (country.CampaignOffice.CampaignNews.Count > 15)
@@ -514,8 +503,10 @@ public static class CampaignService
         var thorne = office.AiOpponents?.FirstOrDefault(o => o.Id == "opp_marcus_thorne");
         var drake = office.AiOpponents?.FirstOrDefault(o => o.Id == "opp_cassian_drake");
 
-        decimal thorneShare = Math.Round(Math.Clamp(100.0m - finalTally, 0m, 100m) * 0.60m, 1);
-        decimal drakeShare = Math.Round(Math.Clamp(100.0m - finalTally - thorneShare, 0m, 100m), 1);
+        decimal rivalTotal = (thorne?.Polling ?? 0m) + (drake?.Polling ?? 0m);
+        decimal weight = rivalTotal > 0 ? (thorne?.Polling ?? 0m) / rivalTotal : 0.5m;
+        decimal thorneShare = Math.Round((100m - finalTally) * weight, 2);
+        decimal drakeShare = 100m - finalTally - thorneShare;
 
         office.ElectionBreakdown = new Dictionary<string, decimal>
         {

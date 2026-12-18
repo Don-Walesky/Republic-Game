@@ -59,8 +59,14 @@ func _run() -> void:
 		check(current_scene.confirmed_panel.visible, "Return to own country")
 		form = current_scene
 		form._on_proceed_leadership_pressed()
-		form._on_technocrat_toggled()
-		form._on_visionary_toggled()
+		form.road.start_quiz()
+		form.road.quiz.get_child(3).pressed.emit()
+		form.road.quiz.get_child(4).pressed.emit()
+		form.road.quiz.get_child(4).pressed.emit()
+		check(form.selected_archetypes == ["technocrat", "visionary"], "Interview suggests two traits")
+		form.road.start_quiz()
+		form.back_button.pressed.emit()
+		check(form.leadership_panel.visible and form.selected_archetypes.size() == 2, "Cancel interview without losing choices")
 		form._on_confirm_leadership_pressed()
 		form._on_plan_clicked("industrialisation_first",form.btn_plan_1)
 		form._on_plan_clicked("agricultural_transformation",form.btn_plan_2)
@@ -74,12 +80,26 @@ func _run() -> void:
 		form._on_proceed_phase4_pressed()
 		form._on_confirm_advisers_pressed()
 		check(form.campaign_panel.visible,"Founding campaign opens before government")
-		form._on_contest_election_pressed()
-		check(form.active_campaign_data.get("election_resolved",false),"Founding ballot resolved")
+		check(form.road.actions_left == 3 and not form.campaign_timer_active, "First campaign starts untimed")
 		form.back_button.pressed.emit()
 		check(form.advisers_panel.visible and form.btn_confirm_advisers.disabled, "Back to council review")
 		form.forward_button.pressed.emit()
-		check(form.campaign_panel.visible and form.active_campaign_data.get("election_resolved",false), "Back preserves ballot")
+		check(form.campaign_panel.visible and not form.campaign_timer_active, "Review preserves the guided clock")
+		form._on_decision_clicked("dec_meet_business")
+		check(form.road.actions_left == 2, "Campaign action advances the introduction")
+		change_scene_to_file("res://Auth.tscn")
+		await scene_changed
+		current_scene.btn_resume_session.pressed.emit()
+		await scene_changed
+		# Campaign restoration runs deferred after the scene enters the tree.
+		await process_frame
+		form = current_scene
+		check(form.campaign_panel.visible and form.road.actions_left == 2 and not form.campaign_timer_active, "Resume guided campaign before election")
+		form._on_decision_clicked("dec_meet_labor")
+		form._on_decision_clicked("dec_media_blitz")
+		check(form.campaign_timer_active and form.road.actions_left == 0, "Three actions start the campaign clock")
+		form._on_contest_election_pressed()
+		check(form.active_campaign_data.get("election_resolved",false),"Founding ballot resolved")
 		form._on_assume_office_pressed()
 		for frame in 8:
 			await process_frame

@@ -128,12 +128,11 @@ func brief(role: int, manual := false) -> void:
 			var advice := "You are %.1f points short of 50%%. Compare outreach options." % (50 - poll) if poll < 50 else "You have majority support in the polls. Review election readiness."
 			say(role, "%d min remaining" % minutes if minutes > 0 else "Voting is open", advice, form.btn_tab_decisions if poll < 50 else form.btn_tab_election, manual)
 		1:
-			var group := ""
+			var advice := "Open negotiations in Stakeholder Pacts. A full pledge can alienate another bloc. Counter with a pilot to protect that relationship."
 			for bloc in data.get("campaign_interest_groups", []):
-				if bloc.get("endorsement_status", "") != "EndorsingPlayer":
-					group = str(bloc.get("name", ""))
+				if bloc.get("rounds_left", 0) > 0:
+					advice = "%s wants a deal. You have %d polls left. Compare the trust penalty with the cost of a pilot." % [bloc.name, int(bloc.rounds_left)]
 					break
-			var advice := "Review %s in Stakeholder Pacts. Weigh the demands against the endorsement before pledging R 200,000." % group if group != "" else "Review existing pledges before making another commitment."
 			say(role, str(data.get("general_adviser", {}).get("name", "Coalition strategy")), advice, form.btn_tab_groups, manual)
 		2:
 			var news: Array = data.get("campaign_news", [])

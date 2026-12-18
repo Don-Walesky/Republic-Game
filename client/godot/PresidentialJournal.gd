@@ -55,7 +55,12 @@ var scroll := ScrollContainer.new()
 var heading := Label.new()
 var status := Label.new()
 var notice := Label.new()
+var formation := preload("res://CabinetFormation.gd").new()
 var page := ""
+
+func _process(_delta: float) -> void:
+	formation.tick()
+
 var compact := true
 var motion := true
 var sound := true
@@ -231,6 +236,10 @@ func sync(snapshot: Dictionary) -> void:
 	if shade.visible and (snapshot.get("country_id") != state.get("country_id") or snapshot.is_empty()):
 		close()
 	state = snapshot
+	if Engine.has_meta("founding_cabinet") and state.has("cabinet_formation"):
+		Engine.remove_meta("founding_cabinet")
+		if not in_opposition() and int(career().get("cycle", 1)) == 1:
+			appointments.call_deferred()
 	soundtrack()
 	var crisis := str(state.get("active_crisis", "None"))
 	today_button.text = "Today" if crisis in ["None", ""] else "Today   •   Crisis"
@@ -252,7 +261,7 @@ func sync(snapshot: Dictionary) -> void:
 		open("Opposition")
 	elif shade.visible and previous_payment != null and previous_payment != state.get("enterprise", {}).get("paid_date"):
 		notice.text = "Independence Day gift deposited. Open Enterprise to review your receipt."
-	elif shade.visible and office.office_directive_action != "play_clock":
+	elif shade.visible and office.office_directive_action != "play_clock" and page != "Appointments":
 		notice.text = "New report available. Refresh to see the latest figures."
 
 func _input(event: InputEvent) -> void:
@@ -344,6 +353,7 @@ func open(title: String) -> void:
 		"Negotiations": offers(false)
 		"Foreign ventures": foreign_ventures()
 		"Cabinet": cabinet()
+		"Appointments": formation.show_page(self)
 		"Nation": nation()
 		"Press": press()
 		"Election": election()
@@ -393,12 +403,13 @@ func confirm_order(title: String, summary: String, payload: Dictionary) -> void:
 	open("Review decision")
 	notice.text = "Check the terms before authorizing this decision."
 	section(title)
-	line(summary)
+	line(summary, Color("83e3b1") if payload.get("appointment_mode") == "gems" else PAPER)
 	if payload.has("delegate") and payload.delegate:
 		line("Finance will chair this meeting. Its effect depends on the minister’s competence.", MUTED)
 	var actions := row()
 	button(actions, "Return to " + origin, open.bind(origin))
-	button(actions, "Authorize", func():
+	var signature := "Spend %d gems and appoint" % int(state.cabinet_formation.gem_price) if payload.get("appointment_mode") == "gems" else "Authorize"
+	button(actions, signature, func():
 		open(origin)
 		if cycle != career().get("cycle") or role != in_opposition() or day != state.get("simulation_day") or crisis != state.get("active_crisis"):
 			notice.text = "Conditions changed. Review the current agenda before signing."
@@ -497,8 +508,15 @@ func agenda() -> void:
 	else:
 		line("Refresh with the updated simulation to schedule meetings.", MUTED)
 
+func appointments(seat: String = "") -> void:
+	formation.portfolio = seat
+	open("Appointments")
+
 func cabinet() -> void:
-	route(body, "Appointments and cabinet orders", office._on_btn_nav_government_pressed)
+	if state.has("cabinet_formation"):
+		button(body, "Appointments and legislative review", appointments.bind(""))
+	else:
+		route(body, "Appointments and cabinet orders", office._on_btn_nav_government_pressed)
 	for member in state.get("cabinet", []):
 		if not member.is_appointed:
 			route(body, "Appoint minister    /    " + member.portfolio, office.open_appointment_modal.bind(member.portfolio))

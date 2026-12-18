@@ -459,7 +459,7 @@ internal static class PresidentialRequestRouter
                         }
                     }
 
-                    if (normalizedAction is "court_interest_group" or "court_group" or "court_stakeholder")
+                    if (normalizedAction is "court_interest_group" or "court_group" or "court_stakeholder" or "campaign_move")
                     {
                         string groupId = "ig_industrialists";
                         if (root.TryGetProperty("group_id", out var gidEl) && gidEl.ValueKind == JsonValueKind.String)
@@ -492,6 +492,12 @@ internal static class PresidentialRequestRouter
 
                         try
                         {
+                            if (normalizedAction == "campaign_move")
+                            {
+                                var move = root.TryGetProperty("move", out var field) ? field.GetString() : "";
+                                return CampaignDecisionService.CourtInterestGroupDecisionAction(groupId, cost, pledge,
+                                    targetStatePath, saveFilePath, requestId, reqAccId, reqCid, move ?? "");
+                            }
                             return CourtInterestGroupDecisionAction(groupId, cost, pledge, targetStatePath, saveFilePath, requestId, requestingAccountId: reqAccId, targetCountryId: reqCid);
                         }
                         finally
@@ -841,7 +847,10 @@ internal static class PresidentialRequestRouter
 
                         try
                         {
-                            return ApplyCabinetAppointmentDecision(portfolio, candidateType, cabinetConfirmed, targetStatePath, saveFilePath, requestId);
+                            string mode = root.TryGetProperty("appointment_mode", out var method) ? method.GetString() ?? "" : "standard";
+                            int? revision = root.TryGetProperty("cabinet_revision", out var version) && version.TryGetInt32(out var number) ? number : null;
+                            return DomesticDecisionService.ApplyCabinetAppointmentDecision(portfolio, candidateType, cabinetConfirmed,
+                                targetStatePath, saveFilePath, requestId, mode, revision);
                         }
                         finally
                         {

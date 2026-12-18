@@ -276,16 +276,20 @@ var opt_flag_accent: OptionButton
 const Curves := preload("res://RepublicCurves.gd")
 
 func _enter_tree() -> void:
+	coalitions.setup(self)
 	Curves.apply(self)
 
 func _use_slot(folder: String) -> void:
 	Profiles.select_slot(folder)
+	road.storage = folder.path_join("campaign_clock.json")
 	active_state_path = folder.path_join(Profiles.STATE)
 	active_save_path = active_state_path.get_basename() + ".sav"
 	active_request_path = folder.path_join("presidential_desk_request.json")
 	active_result_path = folder.path_join("presidential_desk_result.json")
 
 const Decision := preload("res://DecisionStyle.gd")
+var coalitions := preload("res://CampaignCoalitions.gd").new()
+var road := preload("res://RoadToPower.gd").new()
 var staff := preload("res://CampaignStaff.gd").new()
 
 func _setup_campaign_ui() -> void:
@@ -354,6 +358,8 @@ func _ready() -> void:
 		)
 		campaign_art.visible = campaign_screen.is_visible_in_tree()
 	_init_controls()
+	add_child(road)
+	road.setup(self)
 	_connect_signals()
 	_setup_navigation()
 	if Engine.has_meta("preview_campaign"):
@@ -588,8 +594,12 @@ func _process(delta: float) -> void:
 				btn_resend_email.disabled = false
 
 	if current_stage == ScreenStage.CAMPAIGN_HQ and campaign_timer_active:
+		if coalitions.pending: return
 		if campaign_time_remaining > 0.0:
+			var before := int(campaign_time_remaining)
 			campaign_time_remaining = max(0.0, campaign_time_remaining - delta)
+			coalitions.advance(delta)
+			if before / 10 != int(campaign_time_remaining) / 10: road.save_clock()
 			_update_campaign_timer_display()
 		else:
 			campaign_time_remaining = 0.0
@@ -818,6 +828,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_go_back()
 
 func _go_back() -> void:
+	if road.quiz.visible:
+		road.close_quiz()
+		return
 	if is_processing or current_stage == ScreenStage.GENERATING: return
 	if confirmation_modal.visible:
 		_on_cancel_modal_pressed()
@@ -875,7 +888,7 @@ func _show_stage(stage: ScreenStage) -> void:
 	$PanelContainer.offset_right = -16 if compact else -32
 	if staff.is_inside_tree():
 		staff.visible = stage == ScreenStage.CAMPAIGN_HQ
-		$PanelContainer/VBox/Header/TitleBox/Title.text = "REPUBLIC — CAMPAIGN HEADQUARTERS" if staff.visible else "REPUBLIC — SOVEREIGN ONBOARDING"
+		$PanelContainer/VBox/Header/TitleBox/Title.text = "REPUBLIC — CAMPAIGN HEADQUARTERS" if staff.visible else "THE ROAD TO POWER"
 		$PanelContainer/VBox/Header/TitleBox/Subtitle.text = "National election   /   50% required for victory" if staff.visible else "Electoral Registry & Sovereign Founding Commission"
 		if staff.visible:
 			$PanelContainer.offset_right = -442
@@ -919,6 +932,7 @@ func _show_stage(stage: ScreenStage) -> void:
 
 	_update_navigation(stage)
 	if not reviewing: onboarding_step_changed.emit(stage_name)
+	if road.is_inside_tree(): road.stage(stage)
 
 # ==============================================================================
 # Entry Navigation: Sign Up vs Log In / Sign In
@@ -1075,6 +1089,7 @@ func _launch_to_office_or_resume(session_data: Dictionary) -> void:
 			_show_stage(ScreenStage.REGISTER)
 
 func _on_campaign_signout_pressed() -> void:
+	if is_processing: return
 	print("[AUTH]: Signing out from Campaign Headquarters to Start Gateway (Auth.tscn).")
 	if is_inside_tree() and get_tree() != null:
 		get_tree().change_scene_to_file("res://Auth.tscn")
@@ -1507,7 +1522,6 @@ func _run_procedural_generation_flow(country_name: String) -> void:
 		created_country_data = res
 		_populate_confirmed_view(res)
 		_show_stage(ScreenStage.CONFIRMED)
-		onboarding_completed.emit(res)
 	else:
 		_show_stage(ScreenStage.COUNTRY_NAME)
 		_display_name_error(str(res.get("message", "Country founding failed. Duplicate or invalid name.")))
@@ -1527,8 +1541,8 @@ func _show_founded_flag(data: Dictionary) -> void:
 
 func _populate_confirmed_view(data: Dictionary) -> void:
 	_show_founded_flag(data)
+	var founded := Profiles.read(active_state_path)
 	if lbl_confirmed_title:
-		var founded := Profiles.read(active_state_path)
 		var details = founded.get("enterprise")
 		lbl_confirmed_title.text = "INDEPENDENCE DAY   /   " + str(data.get("country_name",""))
 		if details is Dictionary:
@@ -1537,9 +1551,9 @@ func _populate_confirmed_view(data: Dictionary) -> void:
 	if lbl_stat_country: lbl_stat_country.text = str(data.get("country_name", ""))
 	if lbl_stat_capital: lbl_stat_capital.text = str(data.get("capital_city", "Solaria Prime"))
 	if lbl_stat_population: lbl_stat_population.text = "10,000,000 citizens"
-	if lbl_stat_treasury: lbl_stat_treasury.text = "R 50,000,000 REPU"
-	if lbl_stat_approval: lbl_stat_approval.text = "60.0%"
-	if lbl_stat_stability: lbl_stat_stability.text = "70.0%"
+	if lbl_stat_treasury: lbl_stat_treasury.text = "R %s REPU" % _format_number(float(founded.get("treasury_balance", data.get("treasury_balance", 50000000))))
+	if lbl_stat_approval: lbl_stat_approval.text = "%.1f%%" % float(data.get("approval_rating", 60))
+	if lbl_stat_stability: lbl_stat_stability.text = "%.1f%%" % float(data.get("stability_rating", 70))
 	if lbl_stat_leader: lbl_stat_leader.text = str(data.get("player_display_name", registered_first_name + " " + registered_last_name))
 	if lbl_stat_constitution: lbl_stat_constitution.text = str(data.get("constitution_name", "National Democratic Constitution"))
 	if lbl_stat_resource: lbl_stat_resource.text = str(data.get("primary_resource", "Strategic Minerals"))
@@ -1673,7 +1687,7 @@ func _on_plan_clicked(plan_key: String, btn: Button) -> void:
 
 	var count := selected_plans.size()
 	if lbl_plans_count:
-		lbl_plans_count.text = "Selected: %d / 4%s" % [count, " (Ready to Ratify!)" if count == 4 else " (Select 4 to continue)"]
+		lbl_plans_count.text = "Selected: %d / 4%s" % [count, " (Ready to review!)" if count == 4 else " (Select 4 to continue)"]
 		lbl_plans_count.modulate = Color(0.4, 1.0, 0.4) if count == 4 else Color(0.9, 0.8, 0.4)
 
 	if btn_confirm_plans:
@@ -1736,7 +1750,7 @@ func _populate_phase3_summary_view(data: Dictionary) -> void:
 			plans_str = ", ".join(p_keys_arr)
 	if plans_str.is_empty(): plans_str = "Agrarian Self-Sufficiency, Renewable Power Grid, Higher Education, Digital Cyber"
 
-	if lbl_summary_title: lbl_summary_title.text = "PHASE 3 COMPLETE: " + c_name
+	if lbl_summary_title: lbl_summary_title.text = "YOUR PLATFORM   /   " + c_name
 	if lbl_summary_country: lbl_summary_country.text = c_name
 	if lbl_summary_capital: lbl_summary_capital.text = str(data.get("capital_city", "Solaria Prime"))
 	if lbl_summary_leader: lbl_summary_leader.text = leader
@@ -1960,9 +1974,12 @@ func _on_confirm_advisers_pressed() -> void:
 
 	if res.get("success", false) and res.get("result", "") == "Success":
 		if lbl_advisers_feedback:
-			lbl_advisers_feedback.text = "Presidential Advisory Council Inducted! Opening the founding campaign..."
+			lbl_advisers_feedback.text = "Your team is ready. Opening campaign headquarters..."
 			lbl_advisers_feedback.modulate = Color(0.4, 1.0, 0.4)
+		if road.is_inside_tree(): road.launch()
 		_enter_campaign_hq()
+		if current_stage == ScreenStage.CAMPAIGN_HQ:
+			onboarding_completed.emit(active_campaign_data)
 	else:
 		if lbl_advisers_feedback:
 			lbl_advisers_feedback.text = str(res.get("message", "Failed to induct Advisory Council."))
@@ -2034,12 +2051,13 @@ func _populate_campaign_hq_view(data: Dictionary) -> void:
 		if not parts.is_empty():
 			registered_first_name = parts[0]
 			registered_last_name = parts[1] if parts.size() == 2 else ""
+	var change := float(data.get("campaign_polling", 0)) - float(active_campaign_data.get("campaign_polling", data.get("campaign_polling", 0)))
 	active_campaign_data = data
 	if current_stage == ScreenStage.CAMPAIGN_HQ and guide.is_inside_tree():
 		guide.campaign(data)
 	if data.has("campaign_time_remaining_seconds"):
 		var remaining := float(data.get("campaign_time_remaining_seconds", campaign_time_remaining))
-		campaign_time_remaining = minf(campaign_time_remaining, remaining) if current_stage == ScreenStage.CAMPAIGN_HQ else remaining
+		campaign_time_remaining = minf(campaign_time_remaining, remaining)
 	_update_campaign_timer_display()
 	_update_adviser_filter_buttons()
 	var purse := float(data.get("campaign_purse", 5000000.0))
@@ -2092,17 +2110,17 @@ func _populate_campaign_hq_view(data: Dictionary) -> void:
 				var p := float(opp.get("polling", opp.get("Polling", 0.0)))
 				var m := float(opp.get("momentum", opp.get("Momentum", 0.0)))
 				var act := str(opp.get("recent_action", opp.get("RecentAction", "")))
-				if opp_id == "opp_establishment":
+				if opp_id in ["opp_establishment", "opp_marcus_thorne"]:
 					thorne_poll = p
 					thorne_mom = m
 					if not act.is_empty(): thorne_action = act
-				elif opp_id == "opp_populist":
+				elif opp_id in ["opp_populist", "opp_cassian_drake"]:
 					drake_poll = p
 					drake_mom = m
 					if not act.is_empty(): drake_action = act
 
 	if lbl_race_player:
-		lbl_race_player.text = "👤 You (Reform): %.1f%% ▲" % [polling]
+		lbl_race_player.text = "You  %.1f%%  (%+.1f)" % [polling, change]
 	if lbl_race_thorne:
 		var arrow := "▲" if thorne_mom >= 0 else "▼"
 		lbl_race_thorne.text = "🏛️ M. Thorne: %.1f%% %s" % [thorne_poll, arrow]
@@ -2132,10 +2150,8 @@ Latest Move: %s" % [drake_poll, drake_action]
 			child.queue_free()
 
 		var groups = data.get("campaign_interest_groups", [])
-		if typeof(groups) == TYPE_ARRAY and groups.size() > 0:
-			for g in groups:
-				if typeof(g) == TYPE_DICTIONARY:
-					_create_interest_group_card(g)
+		if groups is Array:
+			coalitions.populate(groups)
 
 	# Populate Campaign News Wire
 	if news_box:
@@ -2166,9 +2182,9 @@ Latest Move: %s" % [drake_poll, drake_action]
 		var breakdown = data.get("election_breakdown", {})
 		if typeof(breakdown) == TYPE_DICTIONARY and breakdown.size() > 0:
 			var hdr := Label.new()
-			hdr.text = "Certified Election Night Popular Vote Results:"
+			hdr.text = "REPUBLIC NEWS    /    ELECTION NIGHT    •    CERTIFIED RESULTS"
 			hdr.modulate = Color(0.85, 0.72, 0.35)
-			hdr.set("theme_override_font_sizes/font_size", 12)
+			hdr.set("theme_override_font_sizes/font_size", 17)
 			election_breakdown_box.add_child(hdr)
 
 			var grid := GridContainer.new()
@@ -2186,7 +2202,15 @@ Latest Move: %s" % [drake_poll, drake_action]
 					lbl_c.modulate = Color(0.4, 1.0, 0.4) if share >= 50.0 else Color(1.0, 0.6, 0.4)
 				else:
 					lbl_c.modulate = Color(0.7, 0.85, 1.0)
-				grid.add_child(lbl_c)
+				var result_column := VBoxContainer.new()
+				result_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				grid.add_child(result_column)
+				result_column.add_child(lbl_c)
+				var bar := ProgressBar.new()
+				bar.custom_minimum_size.y = 10
+				bar.show_percentage = false
+				result_column.add_child(bar)
+				bar.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(bar, "value", share, 0.85)
 
 	if election_resolved:
 		if lbl_election_result:
@@ -2217,7 +2241,8 @@ Latest Move: %s" % [drake_poll, drake_action]
 		if election_resolved:
 			campaign_timer_active = false
 			if lbl_campaign_countdown: lbl_campaign_countdown.text = "Election complete"
-			if lbl_election_tally: lbl_election_tally.text = "Final vote share: %.1f%%" % election_tally
+			if lbl_election_tally:
+				lbl_election_tally.text = ("PRESIDENT-ELECT" if election_won else "OPPOSITION LEADER") + "    •    %.1f%% of the vote" % election_tally
 	else:
 		if lbl_election_result:
 			lbl_election_result.text = "Election Status: Campaign in progress. Build public support and endorsements before contesting election night."
@@ -2302,7 +2327,7 @@ func _create_decision_card(d: Dictionary) -> void:
 
 	var btn_exec := Button.new()
 	btn_exec.custom_minimum_size = Vector2(210, 28)
-	btn_exec.disabled = active_campaign_data.get("election_won", false)
+	btn_exec.disabled = coalitions.closed()
 	if cost > 0.0:
 		btn_exec.text = "Approve Expense (R %s)" % [_format_number(cost)]
 	else:
@@ -2344,13 +2369,12 @@ func _create_decision_card(d: Dictionary) -> void:
 	_campaign_card(panel)
 	decisions_box.add_child(panel)
 
-func _create_interest_group_card(g: Dictionary) -> void:
-	var gid := str(g.get("id", g.get("Id", "")))
+func _create_interest_group_card(g: Dictionary, names: Dictionary, organised: bool) -> void:
 	var name := str(g.get("name", g.get("Name", "")))
 	var icon := str(g.get("icon", g.get("Icon", "🤝")))
 	var desc := str(g.get("description", g.get("Description", "")))
 	var demands := str(g.get("demands", g.get("Demands", "")))
-	var benefit := str(g.get("endorsement_benefit", g.get("EndorsementBenefit", "")))
+	var benefit := "+%.2f election points while endorsed" % (float(g.get("turnout_bonus", 0)) * 0.5)
 	var rep := float(g.get("player_reputation", g.get("PlayerReputation", 50.0)))
 	var status := str(g.get("endorsement_status", g.get("EndorsementStatus", "Neutral")))
 	var endorsed_cand := str(g.get("endorsed_candidate", g.get("EndorsedCandidate", "")))
@@ -2381,28 +2405,6 @@ func _create_interest_group_card(g: Dictionary) -> void:
 		lbl_status.modulate = Color(0.9, 0.85, 0.4)
 	hbox_hdr.add_child(lbl_status)
 
-	var btn_court := Button.new()
-	btn_court.custom_minimum_size = Vector2(240, 26)
-	btn_court.disabled = active_campaign_data.get("election_won", false)
-	btn_court.text = "Approve Stakeholder Pact (R 200,000)"
-	Decision.apply(btn_court, Decision.Action.APPROVE)
-	hbox_hdr.add_child(btn_court)
-	btn_court.pressed.connect(_on_court_group_pressed.bind(gid, name))
-	if gid == "ig_unions":
-		var road_pledge := Button.new()
-		road_pledge.disabled = btn_court.disabled
-		Decision.apply(road_pledge, Decision.Action.DEFER)
-		road_pledge.text = "Pledge rural roads (R 200,000)"
-		road_pledge.tooltip_text = "A campaign pact with the unions. If elected, deliver a rural road program within three days of the oath."
-		road_pledge.pressed.connect(_on_court_group_pressed.bind(gid, name, true))
-		vbox.add_child(road_pledge)
-
-	var lbl_adviser_memo := Label.new()
-	lbl_adviser_memo.text = "👔 Marcus Vance: \"Securing an endorsement agreement here will shift grassroots turnout and bolster our coalition.\""
-	lbl_adviser_memo.modulate = Color(0.75, 0.85, 1.0)
-	lbl_adviser_memo.set("theme_override_font_sizes/font_size", 10)
-	vbox.add_child(lbl_adviser_memo)
-
 	var lbl_desc := Label.new()
 	lbl_desc.text = "%s\n• Demands: %s\n• Endorsement Benefit: %s" % [desc, demands, benefit]
 	lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2424,6 +2426,7 @@ func _create_interest_group_card(g: Dictionary) -> void:
 	pb.value = rep
 	hbox_rep.add_child(pb)
 
+	coalitions.terms(vbox, g, names, organised)
 	_campaign_card(panel)
 	groups_box.add_child(panel)
 
@@ -2464,7 +2467,7 @@ func _create_news_item_card(n: Dictionary) -> void:
 	news_box.add_child(panel)
 
 func _on_court_group_pressed(gid: String, gname: String, rural_roads: bool = false) -> void:
-	if is_processing: return
+	if is_processing or coalitions.closed(): return
 	is_processing = true
 	if lbl_campaign_feedback: lbl_campaign_feedback.text = "Courting %s with policy pledge and campaign expenditure..." % [gname]
 
@@ -2485,14 +2488,16 @@ func _on_court_group_pressed(gid: String, gname: String, rural_roads: bool = fal
 			lbl_campaign_feedback.text = str(res.get("message", "Group successfully courted."))
 			lbl_campaign_feedback.modulate = Color(0.4, 1.0, 0.4)
 		_populate_campaign_hq_view(res)
-		if staff.is_inside_tree(): staff.result()
+		if staff.is_inside_tree():
+			staff.result()
+			road.action_taken()
 	else:
 		if lbl_campaign_feedback:
 			lbl_campaign_feedback.text = str(res.get("message", "Failed to court group."))
 			lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 
 func _on_decision_clicked(dec_id: String) -> void:
-	if is_processing: return
+	if is_processing or coalitions.closed(): return
 	is_processing = true
 	if lbl_campaign_feedback: lbl_campaign_feedback.text = "Executing campaign decision..."
 
@@ -2510,7 +2515,9 @@ func _on_decision_clicked(dec_id: String) -> void:
 			lbl_campaign_feedback.text = str(res.get("message", "Decision enacted."))
 			lbl_campaign_feedback.modulate = Color(0.4, 1.0, 0.4)
 		_populate_campaign_hq_view(res)
-		if staff.is_inside_tree(): staff.result()
+		if staff.is_inside_tree():
+			staff.result()
+			road.action_taken()
 	else:
 		if lbl_campaign_feedback:
 			if staff.is_inside_tree(): staff.say(3, "Proposal not approved", str(res.get("message", "Review your campaign funds.")).left(170), btn_tab_decisions)
@@ -2518,7 +2525,7 @@ func _on_decision_clicked(dec_id: String) -> void:
 			lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 
 func _on_contest_election_pressed() -> void:
-	if is_processing: return
+	if is_processing or active_campaign_data.get("election_resolved", false): return
 	campaign_timer_active = false
 	is_processing = true
 	_select_campaign_tab("election")
@@ -2535,6 +2542,9 @@ func _on_contest_election_pressed() -> void:
 
 	if res.get("success", false):
 		_populate_campaign_hq_view(res)
+		road.skip.hide()
+		road.actions_left = 0
+		road.save_clock()
 		var won := bool(res.get("election_won", false))
 		if won:
 			if lbl_campaign_feedback:
@@ -2546,6 +2556,7 @@ func _on_contest_election_pressed() -> void:
 				lbl_campaign_feedback.text = "Your coalition fell short. Lead the opposition and contest the next election in 5,000 hours of play."
 				lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 	else:
+		campaign_timer_active = road.actions_left == 0 and campaign_time_remaining > 0.0
 		if btn_contest_election: btn_contest_election.disabled = false
 		if lbl_campaign_feedback:
 			lbl_campaign_feedback.text = str(res.get("message", "Failed to resolve election."))
@@ -2578,8 +2589,9 @@ func _on_title_mister_pressed() -> void:
 func _on_random_leadership_pressed() -> void:
 	var archetypes := ["technocrat", "peoples_champion", "visionary", "strategist", "diplomat"]
 	archetypes.shuffle()
-	var pick1: String = archetypes[0]
-	var pick2: String = archetypes[1]
+	_apply_leadership(archetypes[0], archetypes[1])
+
+func _apply_leadership(pick1: String, pick2: String) -> void:
 
 	selected_archetypes.clear()
 	for btn in [btn_arch_technocrat, btn_arch_populist, btn_arch_visionary, btn_arch_statist, btn_arch_diplomat]:
@@ -2593,7 +2605,7 @@ func _on_random_leadership_pressed() -> void:
 	_toggle_archetype(pick2, _get_archetype_button(pick2))
 
 	if lbl_leadership_feedback:
-		lbl_leadership_feedback.text = "Randomized leadership behavior doctrine: %s!" % _compute_doctrine_title(selected_archetypes)
+		lbl_leadership_feedback.text = "Your leadership style is %s." % _compute_doctrine_title(selected_archetypes)
 		lbl_leadership_feedback.modulate = Color(0.4, 1.0, 0.4)
 
 func _get_archetype_button(key: String) -> Button:
@@ -2638,7 +2650,7 @@ func _on_random_plans_pressed() -> void:
 		_on_plan_clicked(p_key, btn)
 
 	if lbl_plans_feedback:
-		lbl_plans_feedback.text = "Randomized inaugural national development priorities!"
+		lbl_plans_feedback.text = "Four promises selected. Swap any before continuing."
 		lbl_plans_feedback.modulate = Color(0.4, 1.0, 0.4)
 
 func _get_plan_button_by_key(key: String) -> Button:
@@ -2656,7 +2668,8 @@ func _get_plan_button_by_key(key: String) -> Button:
 		_: return null
 
 func _on_assume_office_pressed() -> void:
-	if active_campaign_data.get("election_resolved",false) and not active_campaign_data.get("election_won",false):
+	if not active_campaign_data.get("election_resolved", false): return
+	if not active_campaign_data.get("election_won",false):
 		get_tree().change_scene_to_file("res://ExecutiveOffice.tscn")
 		return
 	if is_processing: return
@@ -2689,8 +2702,8 @@ func _on_assume_office_pressed() -> void:
 		if lbl_campaign_feedback:
 			lbl_campaign_feedback.text = "Inauguration complete! Welcome to the Presidential Executive Office, %s." % pref_title
 			lbl_campaign_feedback.modulate = Color(0.4, 1.0, 0.4)
-		onboarding_completed.emit(res)
 		if is_inside_tree() and get_tree() != null:
+			Engine.set_meta("founding_cabinet", true)
 			get_tree().change_scene_to_file("res://ExecutiveOffice.tscn")
 	else:
 		if btn_assume_office: btn_assume_office.disabled = false
@@ -2699,17 +2712,22 @@ func _on_assume_office_pressed() -> void:
 			lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 
 func _update_campaign_timer_display() -> void:
+	if active_campaign_data.get("election_resolved", false):
+		if lbl_campaign_countdown: lbl_campaign_countdown.text = "Election complete"
+		return
 	var total_sec := int(max(0.0, campaign_time_remaining))
 	var mins := total_sec / 60
 	var secs := total_sec % 60
 	var time_str := "%02d:%02d" % [mins, secs]
 
 	if lbl_campaign_countdown:
-		if campaign_time_remaining <= 0.0:
+		if road.skip.visible:
+			lbl_campaign_countdown.text = "Clock paused  •  %d/3 actions" % (3 - road.actions_left)
+		elif campaign_time_remaining <= 0.0:
 			lbl_campaign_countdown.text = "⏱️ 00:00 (Campaign Closed)"
 			lbl_campaign_countdown.modulate = Color(1.0, 0.45, 0.45)
 		else:
-			lbl_campaign_countdown.text = "⏱️ %s to Election" % [time_str]
+			lbl_campaign_countdown.text = "%s to vote   •   Poll in %ds" % [time_str, ceili(coalitions.until_poll)] if campaign_time_remaining > coalitions.until_poll else "%s to vote" % time_str
 			lbl_campaign_countdown.modulate = Color(1.0, 0.85, 0.35)
 
 	if btn_start_election:
@@ -2718,7 +2736,7 @@ func _update_campaign_timer_display() -> void:
 			btn_start_election.disabled = false
 			btn_start_election.modulate = Color.WHITE
 		else:
-			btn_start_election.text = "🗳️ Start Election (%s)" % [time_str]
+			btn_start_election.text = "Start Election" if road.skip.visible else "🗳️ Start Election (%s)" % [time_str]
 			btn_start_election.disabled = false
 			btn_start_election.modulate = Color.WHITE
 
@@ -2726,6 +2744,10 @@ func _update_campaign_timer_display() -> void:
 		btn_conclude_early.visible = (campaign_time_remaining > 0.0)
 
 func _on_campaign_timer_completed() -> void:
+	_populate_campaign_hq_view(active_campaign_data)
+	road.actions_left = 0
+	road.skip.hide()
+	road.save_clock()
 	if guide.is_inside_tree():
 		guide.tip("voting", "Voting is open", "Open the election tab and select Start Election to count the votes.", btn_tab_election, "CAMPAIGN MANAGER")
 	campaign_time_remaining = 0.0
@@ -2740,6 +2762,7 @@ func _on_campaign_timer_completed() -> void:
 		btn_start_election.disabled = false
 
 func _on_conclude_early_pressed() -> void:
+	if is_processing: return
 	campaign_time_remaining = 0.0
 	campaign_timer_active = false
 	_on_campaign_timer_completed()

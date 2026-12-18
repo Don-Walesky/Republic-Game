@@ -567,6 +567,7 @@ internal static class ElectionDecisionService
         {
             country.RulingParty = governing with { Support = 55 };
             country.OppositionParty = challenger with { Support = 45 };
+            country.Formation ??= new CabinetFormation();
             country.RuralRoadCommitment?.BeginTerm(electionTime);
         }
         country.History.Career.LastResult = electionSummary;

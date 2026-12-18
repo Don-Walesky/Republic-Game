@@ -6465,7 +6465,7 @@ var commitment_actions: HBoxContainer
 func _show_office_directive_feedback(action: String, message: String) -> void:
 	if action == "play_clock":
 		return
-	if action in ["hold_meeting", "crisis_response", "refresh_governance", "opposition_action", "enterprise"]:
+	if action in ["hold_meeting", "crisis_response", "refresh_governance", "opposition_action", "enterprise", "appoint_minister"]:
 		journal.notice.text = message
 	if status_ticker_label:
 		status_ticker_label.text = message
@@ -6504,7 +6504,7 @@ func _poll_office_directive(delta: float) -> void:
 	check_for_decision_results()
 	if office_directive_id.is_empty():
 		return
-	if office_directive_wait <= 0.0:
+	if office_directive_wait <= 0.0 and not (last_cli_pid > 0 and OS.is_process_running(last_cli_pid)):
 		office_directive_id = ""
 		_show_office_directive_feedback(office_directive_action, "No reply yet. Check that the simulation watcher is running.")
 
@@ -7867,6 +7867,10 @@ func _apply_portfolio_card_data(portfolio: String, data: Dictionary) -> void:
 # ==============================================================================
 
 func open_appointment_modal(portfolio: String) -> void:
+	if latest_state.has("cabinet_formation"):
+		close_all_modals()
+		journal.appointments(portfolio)
+		return
 	if is_appointment_active and active_appointment_time_remaining > 0.0:
 		var mins := int(active_appointment_time_remaining) / 60
 		var secs := int(active_appointment_time_remaining) % 60
@@ -8149,6 +8153,10 @@ func run_cli_request_processor_sync(timeout_msec: int = 8000) -> Dictionary:
 ## Checks for and applies structured presidential decision results exported by C# core.
 ## Only accepts results matching the currently pending request ID.
 func check_for_decision_results() -> bool:
+	# The CLI writes its reply before removing the shared request. Keep the slot
+	# reserved until cleanup finishes so it cannot remove the next nomination.
+	if not office_directive_id.is_empty() and last_cli_pid > 0 and OS.is_process_running(last_cli_pid):
+		return false
 	var res_path := _resolve_result_path()
 	if not FileAccess.file_exists(res_path):
 		return false
@@ -8171,11 +8179,15 @@ func check_for_decision_results() -> bool:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))
 		_complete_study_order(res_dict)
 		return true
+	if not office_directive_id.is_empty() and res_req_id != office_directive_id:
+		return false
 	if not office_directive_id.is_empty() and res_req_id == office_directive_id:
 		office_directive_id = ""
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(res_path))
 		if not current_state_path.is_empty():
 			load_state_from_file(current_state_path)
+		if office_directive_action == "appoint_minister" and res_dict.get("success", false):
+			journal.formation.portfolio = ""
 		if office_directive_action != "play_clock" and journal.shade.visible and journal.page != "Review decision":
 			journal.refresh()
 		_show_office_directive_feedback(office_directive_action, str(res_dict.get("message", "Directive processed.")))

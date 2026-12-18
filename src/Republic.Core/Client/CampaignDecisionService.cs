@@ -863,7 +863,8 @@ internal static class CampaignDecisionService
         string? saveFilePath = null,
         string? requestId = null,
         string? requestingAccountId = null,
-        string? targetCountryId = null)
+        string? targetCountryId = null,
+        string? move = null)
     {
         var targetStatePath = stateFilePath ?? ResolveDefaultStateFilePath();
         var targetSavePath = saveFilePath ?? Path.ChangeExtension(targetStatePath, ".sav");
@@ -918,7 +919,9 @@ internal static class CampaignDecisionService
             return noCountryResult;
         }
 
-        var (courtSuccess, courtMsg, courtGroup) = CampaignService.CourtInterestGroup(country, groupId, expenditureRepu, pledge);
+        var (courtSuccess, courtMsg, courtGroup) = move == null
+            ? CampaignService.CourtInterestGroup(country, groupId, expenditureRepu, pledge)
+            : CampaignService.CampaignMove(country, groupId, move);
         if (!courtSuccess)
         {
             var failResult = new PresidentialActionResult

@@ -574,6 +574,8 @@ public sealed class Country
     /// </summary>
     public ActiveMinisterialAppointment? ActiveAppointment { get; set; }
 
+    public CabinetFormation? Formation { get; set; }
+
     /// <summary>
     /// Gets the list of IDs for strategic revenue-driving programs enacted by executive order.
     /// </summary>

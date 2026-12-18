@@ -353,6 +353,44 @@ public sealed class AiCampaignOpponent
 
 public sealed class CampaignInterestGroup
 {
+    [JsonPropertyName("offer")]
+    public string Offer { get; set; } = "";
+
+    [JsonPropertyName("rounds_left")]
+    public int RoundsLeft { get; set; }
+
+    [JsonPropertyName("agreement")]
+    public string Agreement { get; set; } = "";
+
+    [JsonPropertyName("roads_pledged")]
+    public bool RoadsPledged { get; set; }
+
+    [JsonPropertyName("outreach_used")]
+    public bool OutreachUsed { get; set; }
+
+    [JsonPropertyName("organised")]
+    public bool Organised { get; set; }
+
+    [JsonPropertyName("terms")]
+    public string Terms => Id switch
+    {
+        "ig_unions" => "Guarantee a living wage and workplace inspections",
+        "ig_industrialists" => "Freeze corporate taxes and fast-track permits",
+        "ig_media" => "Guarantee weekly open press conferences",
+        "ig_influencers" => "Reserve public media commissions for independent creators",
+        _ => "Require independent reviews of civil service appointments"
+    };
+
+    [JsonPropertyName("conflict")]
+    public string Conflict => Id switch
+    {
+        "ig_unions" => "ig_industrialists",
+        "ig_industrialists" => "ig_unions",
+        "ig_media" => "ig_influencers",
+        "ig_influencers" => "ig_media",
+        _ => "ig_industrialists"
+    };
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
@@ -407,6 +445,9 @@ public sealed class CampaignNewsItem
 
 public sealed class CampaignOfficeState
 {
+    [JsonPropertyName("campaign_round")]
+    public int Round { get; set; }
+
     [JsonPropertyName("campaign_manager")]
     public string CampaignManager { get; set; } = "Campaign Manager";
 
@@ -521,6 +562,7 @@ public sealed class CampaignOfficeState
             new()
             {
                 Id = "ig_unions",
+                Offer = "Invitation", RoundsLeft = 3,
                 Name = "Central Federation of Trade Unions",
                 Icon = "✊",
                 Description = "Miners, rail logistics crew, factory labor, and public sector workers.",

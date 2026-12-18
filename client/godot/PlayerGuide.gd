@@ -146,14 +146,14 @@ func point() -> void:
 	pulse.tween_callback(marker.hide)
 
 const STEPS := {
-	"Register": ["Create your profile", "Enter your name, username and email. Use the same email to return to this republic on this device.", "input_first_name"],
+	"Register": ["Welcome to the race", "I’m Amara, your campaign manager. What should I call you? Your email helps you return to this republic on this device.", "input_first_name"],
 	"VerifyEmail": ["Verify your email", "Open the verification message shown here and select Verify Email to continue.", "btn_verify_email_action"],
 	"CountryName": ["Found your republic", "Name your country, choose your flag colours and emblem, then review the design before confirming.", "input_country_name"],
 	"Confirmed": ["Your republic is ready", "Review your country's starting conditions, then choose how you want to lead.", "btn_proceed_leadership"],
-	"Leadership": ["Choose two traits", "Select two leadership styles. Read the doctrine they create before you confirm.", "btn_arch_technocrat"],
-	"DevelopmentPlans": ["Set four priorities", "Choose four areas to develop. Select a priority again to replace it before confirming.", "btn_plan_1"],
-	"Phase3Summary": ["Review your mandate", "Check your objectives and opportunities. Edit your choices or continue to your advisory council.", "btn_proceed_phase4"],
-	"Advisers": ["Form your council", "Review the advisers and the cost of extra seats. Confirm your council to begin campaigning.", "btn_confirm_advisers"],
+	"Leadership": ["Find your style", "Try three questions from the campaign trail or pick two traits yourself. You get the final say.", "btn_arch_technocrat"],
+	"DevelopmentPlans": ["What will you promise?", "Listen to the people behind these issues. Choose four priorities. Select one again to replace it.", "btn_plan_1"],
+	"Phase3Summary": ["Review your platform", "Check your objectives and opportunities. Edit your choices or continue to your advisory council.", "btn_proceed_phase4"],
+	"Advisers": ["Form your council", "Your starting team is ready. Choose a pace below. Guided gives you three untimed actions before the 30-minute race.", "btn_confirm_advisers"],
 	"CampaignHeadquarters": ["Build voter support", "Compare campaign decisions against your budget. Watch the polls and aim for at least 50% of the vote.", "btn_tab_decisions"]
 }
 
@@ -162,7 +162,11 @@ func stage(step: String) -> void:
 		dismiss()
 		return
 	var info: Array = STEPS[step]
-	tip(step, info[0], info[1], get_parent().get(info[2]), "CAMPAIGN MANAGER" if step == "CampaignHeadquarters" else "CHIEF OF STAFF")
+	var first := str(get_parent().registered_first_name)
+	var heading := str(info[0])
+	if step == "CountryName" and not first.is_empty():
+		heading = "Let’s build a nation, " + first
+	tip(step, heading, info[1], get_parent().get(info[2]), "AMARA  /  CAMPAIGN MANAGER")
 	if step == "CampaignHeadquarters":
 		campaign(get_parent().active_campaign_data)
 
@@ -210,4 +214,24 @@ func office(state: Dictionary, previous: Dictionary) -> void:
 	elif project not in ["", "None"] and project != previous.get("active_project"):
 		tip("project" + project, "Work is underway", "Track %s in Development. Check the treasury before committing to another project." % project, room.btn_nav_development)
 	elif last_key == "":
-		tip("office", "Welcome, President", "Start with Cabinet on the left to review appointments. Use the bottom row to manage policy, spending and development.", room.nav_cabinet_button)
+		if cycle.get("opposition", false):
+			tip("opposition", "Your voters still need you", "Open Election to review support and prepare for the next contest.", room.nav_campaign_button)
+		elif cycle.get("cycle", 1) == 1 and int(cycle.get("played_seconds", 0)) < 300:
+			var address := str(state.get("player_title", "President"))
+			tip("office", "Welcome, " + address, "Your first morning begins with Cabinet. Meet the team responsible for delivering your promises.", room.nav_cabinet_button)
+			room.nav_cabinet_button.pressed.connect(first_budget.bind(room, state), CONNECT_ONE_SHOT)
+		else:
+			tip("office", "Welcome back", "Review Cabinet appointments and open Briefings for decisions that need your attention.", room.nav_cabinet_button)
+
+func first_budget(room, state: Dictionary) -> void:
+	if last_key != "office": return
+	tip("first_budget", "What can we afford?", "Open Economy to check how much is in the treasury before you commit to a project.", room.nav_economy_button)
+	room.nav_economy_button.pressed.connect(first_promise.bind(room, state), CONNECT_ONE_SHOT)
+
+func first_promise(room, state: Dictionary) -> void:
+	if last_key != "first_budget": return
+	var plans = state.get("selected_development_plan_names", [])
+	var promise := "your campaign platform"
+	if plans is Array and not plans.is_empty():
+		promise = str(plans[0])
+	tip("first_promise", "From promise to project", "Voters remember %s. Open Development and look for a project you can fund." % promise, room.btn_nav_development)

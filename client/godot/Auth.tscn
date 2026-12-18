@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://dgwmnia56xnkc" path="res://Auth.gd" id="1_auth_script"]
 [ext_resource type="Texture2D" uid="uid://bc5lg4gpqmwdb" path="res://assets/branding/republic_banner_feathered.png" id="2_banner_tex"]
 
+[ext_resource type="Texture2D" path="res://assets/offices/campaign_hq.png" id="3_campaign"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main"]
 content_margin_left = 24.0
 content_margin_top = 24.0
@@ -54,6 +56,19 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.03, 0.05, 0.09, 1)
 
+[node name="CampaignOffice" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_campaign")
+expand_mode = 1
+stretch_mode = 6
+modulate = Color(0.78, 0.84, 0.94, 0.62)
+
 [node name="MainPanel" type="PanelContainer" parent="." unique_id=2127741330]
 layout_mode = 1
 anchors_preset = 8
@@ -61,9 +76,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -205.0
+offset_left = -258.0
 offset_top = -290.0
-offset_right = 205.0
+offset_right = 258.0
 offset_bottom = 290.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -90,8 +105,8 @@ stretch_mode = 5
 [node name="Subtitle" type="Label" parent="MainPanel/VBox/Header" unique_id=381180505]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
-theme_override_font_sizes/font_size = 13
-text = "Sovereign Executive & Governance Gateway"
+theme_override_font_sizes/font_size = 16
+text = "T H E   R O A D   T O   P O W E R"
 horizontal_alignment = 1
 
 [node name="TabHBox" type="HBoxContainer" parent="MainPanel/VBox" unique_id=1448218811]
@@ -103,13 +118,13 @@ alignment = 1
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "📝 Sign Up"
+text = "New republic"
 
 [node name="BtnTabLogin" type="Button" parent="MainPanel/VBox/TabHBox" unique_id=1424955021]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "🔑 Log In / Sign In"
+text = "Continue"
 
 [node name="SignUpBox" type="VBoxContainer" parent="MainPanel/VBox" unique_id=1256528324]
 layout_mode = 2
@@ -118,15 +133,15 @@ theme_override_constants/separation = 14
 [node name="LblSignUpDesc" type="Label" parent="MainPanel/VBox/SignUpBox" unique_id=1203948266]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
-theme_override_font_sizes/font_size = 13
-text = "Establish a New Sovereign Republic. Register your executive candidate profile, verify official credentials, and formulate your founding national doctrine."
+theme_override_font_sizes/font_size = 18
+text = "Every nation has a story. What will yours be?\n\nFound a republic, listen to its people and run for president. Your first challenge is winning their vote."
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="BtnGoToSignUp" type="Button" parent="MainPanel/VBox/SignUpBox" unique_id=962911839]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-text = "★ Sign Up & Begin Onboarding"
+text = "Begin your journey"
 
 [node name="LoginBox" type="VBoxContainer" parent="MainPanel/VBox" unique_id=1711659066]
 visible = false
@@ -145,7 +160,7 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.8, 0.3, 1)
 theme_override_font_sizes/font_size = 11
-text = "AUTHORITATIVE REPUBLIC DETECTED"
+text = "YOUR SAVED REPUBLIC"
 
 [node name="LblDetectedCountry" type="Label" parent="MainPanel/VBox/LoginBox/SavedSessionCard/SessionVBox" unique_id=1873936991]
 layout_mode = 2
@@ -170,7 +185,7 @@ theme_override_constants/separation = 6
 [node name="LblEmail" type="Label" parent="MainPanel/VBox/LoginBox/ManualEmailBox" unique_id=1072887184]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "Or Sign In With Registered Email:"
+text = "Find another local profile by email"
 
 [node name="InputEmail" type="LineEdit" parent="MainPanel/VBox/LoginBox/ManualEmailBox" unique_id=1439745190]
 layout_mode = 2
