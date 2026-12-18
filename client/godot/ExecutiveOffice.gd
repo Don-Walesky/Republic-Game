@@ -4886,6 +4886,9 @@ func _reset_modern_office_visuals_to_missing() -> void:
 			child.queue_free()
 
 func _on_poll_timer_timeout() -> void:
+	# The directive poll owns result and snapshot reads while the CLI replaces both files.
+	if not office_directive_id.is_empty():
+		return
 	check_for_decision_results()
 	if not study_order.is_empty() and Time.get_ticks_msec() - study_order_started > 15000:
 		var notice := "Still awaiting treasury confirmation. Check the simulation watcher."
@@ -6195,62 +6198,26 @@ func _on_buy_buff1_pressed() -> void:
 func _on_econ_desk_link_pressed() -> void:
 	_open_data_desk(Section.ECONOMY)
 
+func _review_economic_policy(title: String, terms: String, request: Dictionary) -> void:
+	close_all_modals()
+	journal.open("National accounts" if latest_state.has("national_accounts") else "Today")
+	request.confirmed = true
+	journal.confirm_order(title, terms, request)
+
 func _on_rate_hike_pressed() -> void:
-	var req_id := "req_cb_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "central_bank",
-		"operation": "rate_hike",
-		"value": 0.5,
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Central Bank: Benchmark interest rate hike enacted (+0.5%)."
+	_review_economic_policy("Raise the benchmark rate", "Raise rates by 0.5 percentage points. Higher credit costs can ease inflation but slow investment. No upfront treasury charge. Estimated annual GDP falls by 0.025% of opening GDP for a full half-point move.", {"action":"central_bank","operation":"rate_hike","value":0.5})
 
 func _on_rate_cut_pressed() -> void:
-	var req_id := "req_cb_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "central_bank",
-		"operation": "rate_cut",
-		"value": 0.5,
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Central Bank: Benchmark interest rate cut enacted (-0.5%)."
+	_review_economic_policy("Lower the benchmark rate", "Cut rates by 0.5 percentage points. Cheaper credit supports investment but risks inflation. No upfront treasury charge. Estimated annual GDP rises by 0.025% of opening GDP for a full half-point move.", {"action":"central_bank","operation":"rate_cut","value":0.5})
 
 func _on_regime_managed_pressed() -> void:
-	var req_id := "req_fx_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "forex_decision",
-		"currency_regime": "ManagedFloat",
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Forex Policy: Sovereign Managed Float regime adopted."
+	_review_economic_policy("Managed float", "No upfront charge. Intervention to limit exchange rate swings may draw down foreign reserves.", {"action":"forex_decision","currency_regime":"ManagedFloat"})
 
 func _on_regime_pegged_pressed() -> void:
-	var req_id := "req_fx_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "forex_decision",
-		"currency_regime": "PeggedToUSD",
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Forex Policy: Fixed exchange peg to USD adopted."
+	_review_economic_policy("Peg to the US dollar", "No upfront charge. Defending the peg may require selling reserves when the currency is under pressure.", {"action":"forex_decision","currency_regime":"PeggedToUSD"})
 
 func _on_regime_floating_pressed() -> void:
-	var req_id := "req_fx_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "forex_decision",
-		"currency_regime": "Floating",
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Forex Policy: Free floating currency regime adopted."
+	_review_economic_policy("Float the currency", "No upfront charge. Market movements can change import prices and the domestic cost of foreign debt.", {"action":"forex_decision","currency_regime":"Floating"})
 
 func _on_inject_reserves_pressed() -> void:
 	_submit_reserve_transfer("inject_reserves")
@@ -6267,22 +6234,12 @@ func _submit_reserve_transfer(operation: String) -> void:
 	if amount <= 0.0 or amount > available:
 		_show_office_directive_feedback("central_bank", "Enter a reserve transfer within the source balance.")
 		return
-	_submit_office_directive({"action": "central_bank", "operation": operation, "value": amount, "confirmed": true})
+	var destination := "from reserves to the treasury" if operation == "inject_reserves" else "from the treasury to reserves"
+	_review_economic_policy("Transfer reserves", "Move %s %s. The source balance will fall to %s." % [preload("res://NationalAccounts.gd").money(amount), destination, preload("res://NationalAccounts.gd").money(available - amount)], {"action":"central_bank","operation":operation,"value":amount})
 
 func _on_rebalance_budget_pressed() -> void:
-	var req_id := "req_bgt_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
-	_write_request_file({
-		"request_id": req_id,
-		"action": "adjust_budget",
-		"defense": 500000000.0,
-		"healthcare": 450000000.0,
-		"education": 400000000.0,
-		"infrastructure": 600000000.0,
-		"science": 300000000.0,
-		"confirmed": true
-	})
-	if status_ticker_label:
-		status_ticker_label.text = "Fiscal Policy: Ministry budget rebalanced."
+	var terms := "Commit R 2,250,000,000 per quarter across five ministries, plus existing governance expenses. No upfront payment.\nDefense R 500m, healthcare R 450m, education R 400m, infrastructure R 600m and science R 300m.\nHealth and education allocations affect simulated HDI. Each R 100 change in quarterly spending changes modeled annual GDP by R 8."
+	_review_economic_policy("Rebalance ministry budgets", terms, {"action":"adjust_budget","defense":500000000.0,"healthcare":450000000.0,"education":400000000.0,"infrastructure":600000000.0,"science":300000000.0})
 
 func _on_take_domestic_loan_pressed() -> void:
 	var req_id := "req_loan_" + str(Time.get_unix_time_from_system()) + "_" + str(randi())
@@ -6484,6 +6441,13 @@ func _poll_office_directive(delta: float) -> void:
 		return
 	if office_directive_wait <= 0.0 and not (last_cli_pid > 0 and OS.is_process_running(last_cli_pid)):
 		office_directive_id = ""
+		# A saved decision can outlive its receipt. Reconcile without resending the order.
+		if not FileAccess.file_exists(_resolve_request_path()) and not current_state_path.is_empty():
+			load_state_from_file(current_state_path)
+			if journal.shade.visible and journal.page != "Review decision":
+				journal.refresh()
+			_show_office_directive_feedback(office_directive_action, "Receipt unavailable. Check the latest report before placing another order.")
+			return
 		_show_office_directive_feedback(office_directive_action, "No reply yet. Check that the simulation watcher is running.")
 
 func _update_rural_road_briefing(state: Dictionary) -> void:
@@ -8133,7 +8097,7 @@ func run_cli_request_processor_sync(timeout_msec: int = 8000) -> Dictionary:
 func check_for_decision_results() -> bool:
 	# The CLI writes its reply before removing the shared request. Keep the slot
 	# reserved until cleanup finishes so it cannot remove the next nomination.
-	if not office_directive_id.is_empty() and last_cli_pid > 0 and OS.is_process_running(last_cli_pid):
+	if not office_directive_id.is_empty() and (FileAccess.file_exists(_resolve_request_path()) or (last_cli_pid > 0 and OS.is_process_running(last_cli_pid))):
 		return false
 	var res_path := _resolve_result_path()
 	if not FileAccess.file_exists(res_path):

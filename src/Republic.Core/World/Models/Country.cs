@@ -3286,8 +3286,8 @@ public sealed class Country
         TaxPolicy.ImportTariffRate = clampedTariff;
 
         var incomeDelta = clampedIncome - prevIncome;
-        Accounts.AdjustPolicy(this, "Tax rates revised", (Accounts.OpeningGdp ?? GDP) *
-            (-.01 * incomeDelta - .015 * (clampedCorp - prevCorp) - .005 * (clampedTariff - prevTariff)));
+        if (incomeDelta != 0 || clampedCorp != prevCorp || clampedTariff != prevTariff)
+            Accounts.Book(this, $"Tax rates for next quarter (income {clampedIncome:P1}, corporate {clampedCorp:P1}, tariff {clampedTariff:P1})", 0, 0);
         var prevApproval = HappinessRating;
         var prevStability = BaselineStability;
 

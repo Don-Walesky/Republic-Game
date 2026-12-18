@@ -1569,10 +1569,23 @@ internal static class DomesticDecisionService
         {
             outcome = PresidentialWorkspaceHandler.InitiateIrrigationDamProject(country, simTime, confirmed: true);
         }
+        else if (projectType?.Trim().ToLowerInvariant() is "road" or "roads" or "national road program" or "national road" or "road program")
+        {
+            outcome = PresidentialWorkspaceHandler.InitiateRoadProject(country, simTime, confirmed: true);
+        }
         else
         {
-            // Default to Road
-            outcome = PresidentialWorkspaceHandler.InitiateRoadProject(country, simTime, confirmed: true);
+            var invalid = new PresidentialActionResult
+            {
+                RequestId = requestId ?? string.Empty,
+                Success = false,
+                Result = "UnknownProject",
+                Message = "Unrecognized project. No funds were spent. Review the public works catalogue.",
+                CountryName = country.Name,
+                TreasuryBalance = country.Treasury.Balance
+            };
+            TryWriteResultFile(targetStatePath, invalid);
+            return invalid;
         }
 
         if (!outcome.IsSuccess)

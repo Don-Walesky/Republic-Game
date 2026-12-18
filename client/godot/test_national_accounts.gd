@@ -28,6 +28,7 @@ func inspect(page: String) -> void:
 		if rect.end.y > 1082 or rect.end.x > 1922 or rect.position.x < -2 or rect.position.y < -2:
 			outside += 1
 			if outside <= 3: print("OFFSCREEN ",page," ",node.name," ",rect)
+	if small or outside: check(false, page + " readability")
 	print("VIEW ", page," tiny ",small," outside ",outside)
 
 func click(prefix: String) -> bool:
@@ -105,5 +106,10 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	check(book.state.national_accounts.works_output >= 90000 and not book.state.national_accounts.projects[0].active, "Road delivers after 24 hours")
+	for operation in ["rate_hike", "rate_cut", "regime_managed", "regime_pegged", "regime_floating", "rebalance_budget"]:
+		office.call("_on_" + operation + "_pressed")
+		await inspect(operation)
+		check(book.page == "Review decision", operation + " requires authorization")
+		click("Return to")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

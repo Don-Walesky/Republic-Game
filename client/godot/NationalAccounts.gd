@@ -30,10 +30,12 @@ static func links(book) -> void:
 static func report(book) -> void:
 	var data: Dictionary = book.state.national_accounts
 	var delta := float(data.change)
+	if data.has("quarterly_budget"):
+		book.line("Quarterly ministry spending including governance    " + money(data.quarterly_budget), MUTED, 20)
 	book.line("GDP    %s" % money(data.gdp), GOLD, 32)
 	book.line("%s since the opening report    •    %s per resident" % [change(delta), money(data.per_person)], GREEN if delta >= 0 else RED)
 	book.line("Annual domestic output is separate from the treasury. Construction costs are paid once. Benefits enter output on completion.", MUTED, 20)
-	for pair in [["Completed projects", data.works_output], ["Enacted laws", data.policy_output], ["Enterprise and other changes", data.other_output]]:
+	for pair in [["Completed projects", data.works_output], ["Laws and economic policy", data.policy_output], ["Enterprise and other changes", data.other_output]]:
 		book.line("%s     %s" % [pair[0], change(pair[1])], MUTED, 21)
 	book.section("Simulated HDI    %.6f" % data.hdi)
 	for pair in [["Health access", data.health], ["Education access", data.education], ["Income proxy", data.income]]:
