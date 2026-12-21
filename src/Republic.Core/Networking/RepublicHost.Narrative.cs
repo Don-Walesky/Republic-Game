@@ -1,0 +1,108 @@
+namespace Republic.Core.Networking;
+
+using Republic.Core.Narrative.Models;
+using Republic.Core.Narrative.Services;
+using Republic.Core.World.Models;
+
+public sealed partial class RepublicHost
+{
+    private Country? GoverningCountry(string playerId, string countryId)
+    {
+        if (!IsOwner(playerId, countryId)) return null;
+        var country = World.Countries.FirstOrDefault(c => c.Id == countryId);
+        if (country == null) return null;
+        var career = country.History.Career;
+        return !career.Opposition && !string.IsNullOrWhiteSpace(career.PlayerParty)
+            && career.PlayerParty == country.RulingParty?.Name ? country : null;
+    }
+
+    private static IEnumerable<StoryEvent> PendingStories(Country country, ulong tick)
+    {
+        foreach (var story in StoryCatalogue.Create())
+        {
+            if (country.StoryReceipts.Any(r => r.StoryId == story.Id)) continue;
+            if ((story.PrerequisiteTick > 0 && tick >= story.PrerequisiteTick)
+                || country.StoryReceipts.Any(r => r.FollowUpEventId == story.Id))
+            {
+                story.IsTriggered = true;
+                yield return story;
+            }
+        }
+    }
+
+    public IReadOnlyList<StoryEvent> GetPendingStories(string playerId, string countryId)
+    {
+        lock (_saveLock)
+        {
+            var country = GoverningCountry(playerId, countryId);
+            return country == null ? [] : PendingStories(country, _currentClock.Tick).ToList();
+        }
+    }
+
+    // Trusted host callers only. Never accept the player identity from a request payload.
+    public StoryReceipt? SubmitStoryChoice(string playerId, string countryId, string storyId,
+        string choiceId, string requestId)
+    {
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128) return null;
+        lock (_saveLock)
+        {
+            var country = GoverningCountry(playerId, countryId);
+            if (country == null || HasCorruptSaveDetected || string.IsNullOrWhiteSpace(SaveFilePath))
+                return null;
+
+            var receipts = country.StoryReceipts;
+            var previous = receipts.FirstOrDefault(r => r.RequestId == requestId);
+            if (previous != null)
+                return previous.StoryId == storyId && previous.ChoiceId == choiceId ? previous : null;
+
+            var tick = _currentClock.Tick;
+            var story = PendingStories(country, tick).FirstOrDefault(s => s.Id == storyId);
+            var choice = story?.Choices.FirstOrDefault(c => c.Id == choiceId);
+            if (story == null || choice == null) return null;
+
+            double cash = 0, approval = 0;
+            foreach (var effect in choice.Effects)
+            {
+                if (!double.IsFinite(effect.DeltaValue) || effect.TargetId != null) return null;
+                switch (effect.TargetMetric)
+                {
+                    case "Treasury": cash += effect.DeltaValue; break;
+                    case "Approval": approval += effect.DeltaValue; break;
+                    default: return null;
+                }
+            }
+
+            var before = country.ApprovalRating;
+            var after = Math.Clamp(before + approval, 0, 100);
+            var receipt = new StoryReceipt(requestId, storyId, choiceId, tick, cash,
+                after - before, choice.FollowUpEventId);
+            var accounts = country.Accounts;
+            var opening = accounts.OpeningGdp;
+            var recent = accounts.Recent.ToArray();
+            var committed = country.Treasury.TrySettle(cash, () =>
+            {
+                var saved = false;
+                try
+                {
+                    country.ApprovalRating = after;
+                    receipts.Add(receipt);
+                    if (cash != 0) accounts.Book(country, story.Title, cash, 0);
+                    saved = TrySaveWorld();
+                    return saved;
+                }
+                finally
+                {
+                    if (!saved)
+                    {
+                        country.ApprovalRating = before;
+                        receipts.Remove(receipt);
+                        accounts.OpeningGdp = opening;
+                        accounts.Recent.Clear();
+                        accounts.Recent.AddRange(recent);
+                    }
+                }
+            });
+            return committed ? receipt : null;
+        }
+    }
+}

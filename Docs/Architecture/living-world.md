@@ -54,3 +54,11 @@ Scope remains single-world engine tests. WorldManager.Snapshot omits the Economi
 Run Tools/Verify-LivingWorld.ps1 from PowerShell with the .NET SDK and NuGet access. The script restores, builds all projects and runs Release tests with coverage. On Windows with scripts disabled, use a process-scoped RemoteSigned policy for this local script.
 
 Verification on Windows with SDK 10.0.302 completed with zero build warnings or errors, 1003 passed, zero failed or skipped and Cobertura output. Browser, ARM64 and hosted CI remain unverified.
+
+## Increment 2 | Sovereign story settlement
+
+RepublicHost.GetPendingStories and SubmitStoryChoice use the existing host clock, registered country, owner and ElectoralCareer. Missing party identity, opposition status or a ruling party mismatch denies access. The story catalogue is shared with the legacy engine. The host projects the catalogue from the current tick and country receipts. The legacy global engine is a separate simulation path and must never settle a host command.
+
+Country.StoryReceipts defaults to empty in older saves. Each receipt retains the request, story, option, tick, signed cash, realized approval points and follow-up. A matching retry returns its receipt. Reusing the key for a different choice fails. Each story resolves once per nation. Country.ApprovalRating currently aliases HappinessRating. Ledger cash has zero direct GDP impact. The host lock covers validation through temporary-file replacement. A failed write restores the previous treasury, approval, accounts and receipt list. No global flags are assigned to countries during migration.
+
+Four focused host tests passed covering reload, follow-up, two-country isolation, failed persistence, stale office, insufficient funds, concurrent submission and replay. This is an in-process command. Caller authentication, browser transport, inbox presentation, long-run balancing of gas proceeds and delayed chains remain open. Do not expose a caller-supplied player ID to a browser.

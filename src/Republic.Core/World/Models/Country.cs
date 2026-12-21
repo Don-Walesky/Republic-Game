@@ -1,4 +1,4 @@
-namespace Republic.Core.World.Models;
+﻿namespace Republic.Core.World.Models;
 
 using System.Text.Json.Serialization;
 using Republic.Core.Cabinet.Models;
@@ -401,6 +401,8 @@ public sealed class Country
     /// Defaults to the standard national baseline (450,000,000,000.0).
     /// </summary>
     public double GrossDomesticProduct { get; set; } = 450_000_000_000.0;
+    public List<Republic.Core.Narrative.Models.StoryReceipt> StoryReceipts { get; init; } = [];
+
     public NationalAccounts Accounts { get; set; } = new();
 
     /// <summary>

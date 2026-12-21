@@ -1,4 +1,4 @@
-namespace Republic.Core.Networking;
+﻿namespace Republic.Core.Networking;
 
 using System;
 using System.Collections.Concurrent;
@@ -232,6 +232,11 @@ public sealed partial class RepublicHost : IDisposable
     /// </summary>
     public bool ReconnectPlayer(string oldPlayerId, string newClientId, string countryId)
     {
+        lock (_saveLock) return ReconnectPlayerLocked(oldPlayerId, newClientId, countryId);
+    }
+
+    private bool ReconnectPlayerLocked(string oldPlayerId, string newClientId, string countryId)
+    {
         if (string.IsNullOrWhiteSpace(oldPlayerId) || string.IsNullOrWhiteSpace(newClientId) || string.IsNullOrWhiteSpace(countryId))
         {
             return false;
@@ -276,7 +281,7 @@ public sealed partial class RepublicHost : IDisposable
     public void SetHostCountry(CountrySnapshot country)
     {
         ArgumentNullException.ThrowIfNull(country);
-        _countryOwners[country.Id] = "host";
+        lock (_saveLock) _countryOwners[country.Id] = "host";
         _playerCountries["host"] = country.Id;
         BroadcastCountry(country);
         SaveWorld();
@@ -1092,12 +1097,14 @@ public sealed partial class RepublicHost : IDisposable
     /// Persists the full shared world state (clock, countries, treasuries, ownership, diplomacy, trades)
     /// to a single file on the host.
     /// </summary>
-    public void SaveWorld(string? filePath = null)
+    public void SaveWorld(string? filePath = null) => TrySaveWorld(filePath);
+
+    private bool TrySaveWorld(string? filePath = null)
     {
         var path = filePath ?? SaveFilePath;
         if (string.IsNullOrWhiteSpace(path))
         {
-            return;
+            return false;
         }
 
         lock (_saveLock)
@@ -1147,10 +1154,12 @@ public sealed partial class RepublicHost : IDisposable
                 File.WriteAllText(tempPath, json);
                 File.Move(tempPath, path, overwrite: true);
                 HasCorruptSaveDetected = false;
+                return true;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[RepublicHost] SaveWorld failed: {ex.Message}");
+                return false;
             }
         }
     }

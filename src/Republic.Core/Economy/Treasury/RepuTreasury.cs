@@ -1,4 +1,4 @@
-namespace Republic.Core.Economy.Treasury;
+﻿namespace Republic.Core.Economy.Treasury;
 
 /// <summary>
 /// Domain model representing a sovereign nation's accumulated liquid REPU treasury balance.
@@ -18,6 +18,27 @@ public sealed class RepuTreasury
     public const string CurrencyCode = "REPU";
 
     private double _balance;
+
+    // Caller must hold the host mutation lock through persistence.
+    internal bool TrySettle(double delta, Func<bool> commit)
+    {
+        var before = _balance;
+        if (!double.IsFinite(delta) || !double.IsFinite(before + delta) || before + delta < 0)
+            return false;
+
+        var committed = false;
+        try
+        {
+            if (delta < 0 && !TryWithdraw(-delta)) return false;
+            if (delta > 0) Deposit(delta);
+            committed = commit();
+            return committed;
+        }
+        finally
+        {
+            if (!committed) _balance = before;
+        }
+    }
     private readonly HashSet<string> _appliedSnapshotIds = new(StringComparer.Ordinal);
 
     /// <summary>
