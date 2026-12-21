@@ -80,3 +80,9 @@ Economic rivals fund one standard road project at R500,000 and use the injected 
 Remaining work includes persistent bilateral treaty state, recipient-specific communications, coordinated transaction receipts across AI services and the host, and expanding domestic strategy beyond the first road. Intelligence assignments currently allow a registered bot without a sovereign treasury to use its limited starting agents. Economic and military spending requires a country.
 
 Verification after increment 4 ran Tools/Verify-LivingWorld.ps1 on Windows. All four Release projects built with zero warnings or errors. All 1014 tests passed, none skipped, and Cobertura coverage was generated.
+
+## Increment 5 | Closed browser office
+
+See [the closed office runbook](../Operations/closed-office.md) for the scoring model, single-writer deployment, WAT epoch, invitation flow and test commands. Store login credentials only as salted ASP.NET Identity hashes in a private roster. The host exclusively selects the country. The browser sends only a story ID, option ID and retry key. Its view is rebuilt from the sovereign record. HTTP polling supports recovery from missed updates. WebSocket clock messages carry only the authoritative tick. Do not expose the separate TCP listener.
+
+The private world provisions equivalent countries with civil unrest reachable through the first gas auction. World save version 1 adds optional NationalCrises on each country. Old saves default to an empty list. The online roster uses independent account IDs and cannot automatically adopt a local country. Stop the service before provisioning. Keep the roster and save together for disaster recovery. No migration of live accounts is included.

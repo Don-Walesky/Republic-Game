@@ -208,3 +208,9 @@ Track [P0 defects A1-A4, verification and P1-P3 dependencies](Architecture/livin
 - A3 world episode suppression, fiscal reserve conservation and slot restoration implemented. Move global indicators to sovereign inputs and expose reserve management.
 - A4 rival targeting and national charges implemented in simulation. Verify reconnection, proposal expiry, country mail routing and host integration.
 - A1 remains open. NationalStrengthTests asserts treasury-only scaling and zero diplomatic and military contributions for newly founded countries. Preserve the founding regression cases. Define the transition to observed performance, validate recognized counterparties, fulfilled agreements, branch readiness, equipment and sustained funding, and display the evidence and sample period before ranking.
+
+### Closed office follow-up
+
+- A1 measured scoring implemented with explicit founding estimates. Tune thresholds and replace proxies as verified logistics, reputation and workforce activity become available.
+- Verify Linux ARM64 startup, Caddy HTTPS, backups, restore and rollback on a staging VM. Test 10, 25, 50, 100 and 150–200 clients only after adding trade, communication and registration to the existing five-client test.
+- Extend the invite-only online agenda to additional crises, full campaign onboarding, authority transitions and offline economic progression. Address per-player rate limiting behind the proxy before expanding.

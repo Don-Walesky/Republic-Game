@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Republic playtest state
+
+[Service]
+Type=oneshot
+User=republic
+StateDirectory=republic
+UMask=0077
+ExecStart=/opt/republic/current/backup.sh

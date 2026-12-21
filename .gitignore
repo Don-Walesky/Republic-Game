@@ -499,3 +499,7 @@ artifacts/
 client/godot/builds/
 
 
+
+# Version the Linux deployment scripts under the otherwise ignored architecture directory
+!Tools/arm64/
+!Tools/arm64/*

@@ -1,0 +1,26 @@
+[Unit]
+Description=Republic closed playtest
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=republic
+Group=republic
+WorkingDirectory=/opt/republic/current
+ExecStart=/opt/republic/current/Republic.Server
+EnvironmentFile=/etc/republic.env
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=REPUBLIC_DATA=/var/lib/republic
+StateDirectory=republic
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
