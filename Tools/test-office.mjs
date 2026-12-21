@@ -1,0 +1,112 @@
+// Run after a Release build. Only temporary, isolated worlds and loopback HTTP.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import assert from "node:assert/strict";
+import { createServer } from "node:net";
+
+const seed = Number(process.argv[2] ?? 20261221);
+let random = seed;
+const next = () => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0);
+const dotnet = process.env.REPUBLIC_DOTNET ?? "dotnet";
+const dll = resolve("src/Republic.Server/bin/Release/net8.0/Republic.Server.dll");
+const dir = mkdtempSync(join(tmpdir(), "republic-test-"));
+const probe = createServer().listen(0, "127.0.0.1");
+await once(probe, "listening");
+const origin = "http://127.0.0.1:" + probe.address().port;
+probe.close();
+const env = { ...process.env, REPUBLIC_DATA: dir, ASPNETCORE_ENVIRONMENT: "Development",
+    REPUBLIC_ORIGIN: origin, ASPNETCORE_URLS: origin, Logging__LogLevel__Default: "Critical" };
+let server;
+async function start() {
+    server = spawn(dotnet, [dll], {env, stdio:"inherit"});
+    for (let i=0; i<150; i++) {
+        if (server.exitCode !== null) throw Error("Host exited");
+        try { if ((await fetch(origin+"/health")).ok) return; } catch {}
+        await delay(100);
+    }
+    throw Error("Host unavailable");
+}
+async function stop() {
+    if (server && server.exitCode === null && !server.signalCode) {
+        const closed = once(server,"exit");
+        server.kill("SIGKILL");
+        await closed;
+    }
+}
+const clients = Array.from({length:5}, (_,i)=>({
+    loginName:"tester"+i, name:"Republic of Test "+i,
+    auction: (next() & 1) === 1
+}));
+async function call(route, c, data, status=200, site=origin) {
+    const res = await fetch(origin+"/api/"+route, {method:data?"POST":"GET",
+        headers:{"content-type":"application/json",cookie:c.cookie??"",origin:site},
+        body:data ? JSON.stringify(data) : undefined});
+    assert.equal(res.status,status,route+" returned "+res.status);
+    if (route === "login" && status===200) {
+        const cookie = res.headers.get("set-cookie");
+        assert.match(cookie,/httponly/i);
+        assert.match(cookie,/samesite=strict/i);
+        c.cookie = cookie.split(";")[0];
+    }
+    return status===200 && route!=="logout" ? res.json() : res.text();
+}
+const login = c => call("login",c,{loginName:c.loginName,secret:c.secret});
+try {
+    for (const c of clients)
+        c.secret = execFileSync(dotnet,[dll,"invite",c.loginName,c.name],{env,encoding:"utf8"}).trim();
+    await start();
+    await call("office",{},null,401);
+    await call("login",{},{loginName:"tester0",secret:"wrong"},401);
+    await Promise.all(clients.map(login));
+    const first = clients[0];
+    await call("decision",first,{},403,"https://untrusted.invalid");
+    await call("decision",first,{countryId:"another",storyId:"x",choiceId:"x",requestId:"a"},400);
+    const ws = new WebSocket(origin.replace("http","ws")+"/api/clock", {headers:{Origin:origin,Cookie:first.cookie}});
+    const clock = await Promise.race([once(ws,"message"),delay(5000, null, {ref:false})]);
+    assert.ok(clock && Number.isFinite(Number(clock[0].data)));
+    ws.close();
+    const initial = await call("office", first);
+    if (initial.tick < 25) await delay((26-initial.tick)*1000);
+    const started = performance.now();
+    await Promise.all(clients.map(async c=>{
+        const state = await call("office",c);
+        assert.equal(state.name,c.name);
+        assert.equal(state.balance,100_000_000);
+        const cmd = {storyId:"story-oil-discovery",choiceId:c.auction?"auction":"nationalize",requestId:"shared"};
+        const [a,b] = await Promise.all([call("decision",c,cmd),call("decision",c,cmd)]);
+        assert.deepEqual(a,b);
+        await call("decision",c,{...cmd,requestId:"new"},409);
+        await call("decision",c,{...cmd,choiceId:"missing"},409);
+    }));
+    const elapsed = performance.now()-started;
+    await delay(1600);
+    const affected = clients.find(c=>c.auction);
+    const state = await call("office",affected);
+    const crisis = state.decisions.find(d=>d.category==="Crisis");
+    assert.ok(crisis);
+    const aid = {storyId:crisis.id,choiceId:"relief",requestId:"aid"};
+    await call("decision",clients.find(c=>c!==affected),aid,409);
+    await call("decision",affected,aid);
+    await stop();
+    await start();
+    await call("office",first,null,401);
+    await Promise.all(clients.map(async c=>{
+        await login(c);
+        const restored = await call("office",c);
+        assert.equal(restored.name,c.name);
+        assert.equal(restored.balance,(c.auction?1_300_000_000:600_000_000)-(c===affected?50_000_000:0));
+        assert.equal(restored.approvalRating,(c.auction?33:48)+(c===affected?15:0));
+        assert.equal(restored.recent.length,c===affected?2:1);
+        assert.equal(restored.decisions.some(d=>d.id==="story-assembly-debate"),!c.auction);
+        await call("logout",c,{});
+        await call("office",c,null,401);
+    }));
+    console.log(JSON.stringify({seed,players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed"}));
+} finally {
+    await stop();
+    rmSync(dir,{recursive:true,force:true});
+}

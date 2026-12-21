@@ -253,9 +253,15 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
     private static CrisisRecord? Observe(WorldState world, CrisisCategory category,
         string target, string title, string cause, bool unsafeCondition)
     {
+        return ObserveEpisode(world.Crises, world.LastCrisisTick, category, target, title, cause,
+            unsafeCondition, world.PendingDecisions);
+    }
+
+    internal static CrisisRecord? ObserveEpisode(List<CrisisRecord> history, ulong tick, CrisisCategory category,
+        string target, string title, string cause, bool unsafeCondition, List<DecisionContext>? pending = null)
+    {
         const ulong recoveryTicks = 3, cooldownTicks = 10;
-        var tick = world.LastCrisisTick;
-        var episode = world.Crises.LastOrDefault(c => c.Category == category && c.TargetEntityId == target);
+        var episode = history.LastOrDefault(c => c.Category == category && c.TargetEntityId == target);
         if (episode == null || episode.IsResolved)
         {
             if (!unsafeCondition || (episode != null && tick - episode.StageTick < cooldownTicks)) return null;
@@ -264,7 +270,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
                 Title = title, Description = cause, Category = category, TargetEntityId = target,
                 TriggeredAtTick = tick, StageTick = tick
             };
-            world.Crises.Add(created);
+            history.Add(created);
             return created;
         }
 
@@ -276,7 +282,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
             {
                 stage = CrisisStage.Resolved;
                 episode.IsResolved = true;
-                world.PendingDecisions.RemoveAll(d => d.Id == episode.Id);
+                pending?.RemoveAll(d => d.Id == episode.Id);
             }
         }
         else if (episode.Responded && stage == CrisisStage.Intervention && tick - episode.StageTick < 3)

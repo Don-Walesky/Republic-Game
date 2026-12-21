@@ -1,5 +1,6 @@
 namespace Republic.Core.Networking;
 
+using Republic.Core.Crises.Models;
 using Republic.Core.Narrative.Models;
 using Republic.Core.Narrative.Services;
 using Republic.Core.World.Models;
@@ -18,6 +19,21 @@ public sealed partial class RepublicHost
 
     private static IEnumerable<StoryEvent> PendingStories(Country country, ulong tick)
     {
+        foreach (var episode in country.NationalCrises.Where(c => c.TargetEntityId == country.Id &&
+            c.Category == CrisisCategory.Political && !c.IsResolved && !c.Responded && c.Stage != CrisisStage.Recovery))
+        {
+            yield return new StoryEvent
+            {
+                Id = episode.Id, Title = episode.Title, Category = "Crisis", IsTriggered = true,
+                NarrativeText = episode.Description,
+                Choices = [new StoryChoice
+                {
+                    Id = "relief", Text = "Fund civil reform and public aid",
+                    Effects = [new() { TargetMetric = "Treasury", DeltaValue = -50_000_000 },
+                               new() { TargetMetric = "Approval", DeltaValue = 15 }]
+                }]
+            };
+        }
         foreach (var story in StoryCatalogue.Create())
         {
             if (country.StoryReceipts.Any(r => r.StoryId == story.Id)) continue;
@@ -79,6 +95,8 @@ public sealed partial class RepublicHost
             var accounts = country.Accounts;
             var opening = accounts.OpeningGdp;
             var recent = accounts.Recent.ToArray();
+            var crisis = country.NationalCrises.FirstOrDefault(c => c.Id == storyId);
+            var original = crisis?.Copy();
             var committed = country.Treasury.TrySettle(cash, () =>
             {
                 var saved = false;
@@ -86,6 +104,12 @@ public sealed partial class RepublicHost
                 {
                     country.ApprovalRating = after;
                     receipts.Add(receipt);
+                    if (crisis != null)
+                    {
+                        crisis.Responded = true;
+                        crisis.Stage = CrisisStage.Intervention;
+                        crisis.StageTick = tick;
+                    }
                     if (cash != 0) accounts.Book(country, story.Title, cash, 0);
                     saved = TrySaveWorld();
                     return saved;
@@ -96,6 +120,8 @@ public sealed partial class RepublicHost
                     {
                         country.ApprovalRating = before;
                         receipts.Remove(receipt);
+                        if (crisis != null && original != null)
+                            country.NationalCrises[country.NationalCrises.IndexOf(crisis)] = original;
                         accounts.OpeningGdp = opening;
                         accounts.Recent.Clear();
                         accounts.Recent.AddRange(recent);
