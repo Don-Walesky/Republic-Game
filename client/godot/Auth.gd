@@ -38,6 +38,11 @@ func _enter_tree() -> void:
 var guide := preload("res://PlayerGuide.gd").new()
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		$MainPanel.hide()
+		$CampaignOffice.modulate.a = 0.35
+		add_child(preload("res://OnlineOffice.gd").new())
+		return
 	$CampaignOffice.modulate.a = 0
 	create_tween().tween_property($CampaignOffice, "modulate:a", 0.62, 0.85)
 	add_child(guide)
