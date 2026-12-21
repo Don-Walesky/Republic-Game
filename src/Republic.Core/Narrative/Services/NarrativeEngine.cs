@@ -48,6 +48,7 @@ public sealed class NarrativeEngine : INarrativeEngine
             {
                 new StoryChoice
                 {
+                    Id = "nationalize",
                     Text = "Nationalize gas extraction under state energy corporation.",
                     OutcomeDescription = "State revenues surge; private energy sector objects.",
                     Effects = new List<PolicyEffect>
@@ -59,6 +60,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 },
                 new StoryChoice
                 {
+                    Id = "auction",
                     Text = "Auction extraction rights to international conglomerates.",
                     OutcomeDescription = "Immediate capital influx; public uproar over foreign control.",
                     Effects = new List<PolicyEffect>
@@ -81,6 +83,7 @@ public sealed class NarrativeEngine : INarrativeEngine
             {
                 new StoryChoice
                 {
+                    Id = "regulate",
                     Text = "Fast-track strict environmental protection standards.",
                     OutcomeDescription = "Protect maritime ecosystems; development delays expected.",
                     Effects = new List<PolicyEffect>
@@ -90,6 +93,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 },
                 new StoryChoice
                 {
+                    Id = "expedite",
                     Text = "Grant expedited drilling permits with tax incentives.",
                     OutcomeDescription = "Accelerated production schedule.",
                     Effects = new List<PolicyEffect>
@@ -111,6 +115,7 @@ public sealed class NarrativeEngine : INarrativeEngine
             {
                 new StoryChoice
                 {
+                    Id = "disclose",
                     Text = "Order full public disclosure and independent commission inquiry.",
                     OutcomeDescription = "Restores public trust; destabilizes intelligence cabinet relations.",
                     Effects = new List<PolicyEffect>
@@ -120,6 +125,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 },
                 new StoryChoice
                 {
+                    Id = "seal",
                     Text = "Invoke executive privilege and seal national security records.",
                     OutcomeDescription = "Protects intelligence operations; sparks parliamentary protest.",
                     Effects = new List<PolicyEffect>
@@ -141,6 +147,7 @@ public sealed class NarrativeEngine : INarrativeEngine
             {
                 new StoryChoice
                 {
+                    Id = "deploy",
                     Text = "Deploy armored task force and elevate alert status to DEFCON 3.",
                     OutcomeDescription = "Deters further incursions; raises regional tension.",
                     Effects = new List<PolicyEffect>
@@ -150,6 +157,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 },
                 new StoryChoice
                 {
+                    Id = "mediate",
                     Text = "Request immediate neutral diplomatic mediation via international summit.",
                     OutcomeDescription = "De-escalates border friction peacefully.",
                     Effects = new List<PolicyEffect>
@@ -211,37 +219,45 @@ public sealed class NarrativeEngine : INarrativeEngine
     public async Task<bool> MakeStoryChoiceAsync(string storyEventId, string choiceId, CancellationToken cancellationToken = default)
     {
         StoryEvent? storyEvent;
+        StoryChoice? chosenOption;
         StoryEvent? followUpEvent = null;
 
         lock (_lock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             storyEvent = _events.FirstOrDefault(e => e.Id == storyEventId);
-            if (storyEvent == null || storyEvent.IsResolved)
+            if (storyEvent == null || !storyEvent.IsTriggered || storyEvent.IsResolved)
+                return false;
+
+            chosenOption = storyEvent.Choices.FirstOrDefault(c => c.Id == choiceId);
+            if (chosenOption == null)
+                return false;
+
+            if (!string.IsNullOrEmpty(chosenOption.FollowUpEventId))
             {
+                followUpEvent = _events.FirstOrDefault(e => e.Id == chosenOption.FollowUpEventId);
+                if (followUpEvent == null || followUpEvent.IsTriggered || followUpEvent.IsResolved)
+                    return false;
+            }
+
+            var delta = chosenOption.Effects.Where(e => e.TargetMetric == "Treasury").Sum(e => e.DeltaValue);
+            if (!double.IsFinite(delta))
+                return false;
+
+            // Reserve the decision before EconomicService publishes a synchronous update.
+            storyEvent.IsResolved = true;
+            storyEvent.SelectedChoiceId = chosenOption.Id;
+            if (delta < 0 && !_worldManager.Economic.WithdrawTreasury(-delta))
+            {
+                storyEvent.IsResolved = false;
+                storyEvent.SelectedChoiceId = null;
                 return false;
             }
+            if (delta > 0)
+                _worldManager.Economic.DepositTreasury(delta);
 
-            storyEvent.IsResolved = true;
-            var choice = storyEvent.Choices.FirstOrDefault(c => c.Id == choiceId) ?? storyEvent.Choices[0];
-
-            if (!string.IsNullOrEmpty(choice.FollowUpEventId))
-            {
-                followUpEvent = _events.FirstOrDefault(e => e.Id == choice.FollowUpEventId);
-                if (followUpEvent != null)
-                {
-                    followUpEvent.IsTriggered = true;
-                }
-            }
-        }
-
-        var chosenOption = storyEvent.Choices.FirstOrDefault(c => c.Id == choiceId) ?? storyEvent.Choices[0];
-
-        foreach (var effect in chosenOption.Effects)
-        {
-            if (effect.TargetMetric == "Treasury")
-            {
-                _worldManager.Economic.DepositTreasury(effect.DeltaValue);
-            }
+            if (followUpEvent != null)
+                followUpEvent.IsTriggered = true;
         }
 
         _logger?.LogInfo($"NARRATIVE CHOICE MADE: '{chosenOption.Text}' in '{storyEvent.Title}'");
@@ -273,6 +289,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 {
                     Id = e.Id,
                     IsTriggered = e.IsTriggered,
+                    SelectedChoiceId = e.SelectedChoiceId,
                     IsResolved = e.IsResolved
                 }).ToList()
             };
@@ -295,6 +312,7 @@ public sealed class NarrativeEngine : INarrativeEngine
                 {
                     existing.IsTriggered = item.IsTriggered;
                     existing.IsResolved = item.IsResolved;
+                    existing.SelectedChoiceId = item.IsResolved ? item.SelectedChoiceId : null;
                 }
             }
         }

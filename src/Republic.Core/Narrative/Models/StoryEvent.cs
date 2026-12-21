@@ -10,6 +10,7 @@ public sealed class StoryEvent
     public string NarrativeText { get; init; } = string.Empty;
     public string Category { get; init; } = "Political";
     public bool IsTriggered { get; set; }
+    public string? SelectedChoiceId { get; set; }
     public bool IsResolved { get; set; }
     public ulong PrerequisiteTick { get; init; }
     public string? PrerequisiteMetric { get; init; }

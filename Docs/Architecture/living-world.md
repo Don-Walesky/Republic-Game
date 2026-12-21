@@ -6,12 +6,12 @@ Fetched origin. Main a5589cb is an ancestor of Living Presidency 00092b4 (13 add
 
 Read alongside [the earlier inventory and bridge review](web-audit.md). This pass traces the high-risk paths below and runs the solution tests. Other classifications are provisional pending end-to-end verification. The baseline passed 1000 Release tests, zero skipped, SDK 10.0.302 targeting net8.0. Core, App (DI 10.0.10), CLI and xUnit 2.9.3 tests use nullable checks and warnings as errors. Restore needs NuGet audit access. Actions uses SDK 8 on Ubuntu. Main run 42257236429 failed with no reported steps or logs on job 128027559965. Workflow comments attribute this to billing. Confirm in owner settings before claiming a cause. Feature pushes are outside the configured push filter. Verify on PR.
 
-## Inventory and confirmed bug register
+## Baseline inventory and confirmed bug register
 
 |Area|Classification|Evidence and impact|
 |---|---|---|
 |A1 National strength and rankings|Implemented but defective|NationalStrength averages six components including two constants of zero. Ceiling at most 66.67%. R1B caps the treasury-only economic term.|
-|A2 Narrative decisions|Implemented but defective|RepublicEngine and NarrativeEngine use tick triggers. Choice lookup falls back twice, accepts dormant stories and resolves before effects. EconomicService ignores negative deposits so border deployment is free. Approval has no handler. No StoryChoiceMadeEvent subscriber found in src.|
+|A2 Narrative decisions|Implemented but defective|NarrativeEngine defines tick triggers. No production caller of EvaluateNarrativeTriggersAsync was found. Choice lookup falls back twice, accepts dormant stories and resolves before effects. EconomicService ignores negative deposits so border deployment is free. Approval has no handler. No StoryChoiceMadeEvent subscriber found in src.|
 |A3 Crisis lifecycle|Implemented but defective|RepublicEngine evaluates each tick. CrisisTriggerEngine guards only equal ticks. Sustained thresholds can republish events. Fiscal option declares +R100M without a linked source. Verify settlement before asserting money changed.|
 |A4 Rival AI|Requires redesign|RivalAIService selects player-country or first country, uses global R25M deposit and lacks an explicit infiltrator on the infiltration call.|
 |Elections|Requires further verification|ElectionService can derive 90 incumbent plus 10 opposition at the upper bound. At the lower bound 10 plus 80 leaves 10 undecided. Check all campaign updates for conservation.|
@@ -45,3 +45,12 @@ Split PresidentialDeskBridge exports and commands, snapshot projections by domai
 
 Load stages 5, 10, 25, 50, 100, 150 and 200 active clients must register, decide, trade, message and reconnect. Inject restart and duplicate requests. Stop on any leaked state, duplicate settlement, lost receipt or clock regression. Record p95 latency, CPU, memory, bandwidth and recovery time per stage. No production capacity claim until measured.
 
+## Increment 1 | A2 engine rules and save compatibility
+
+The engine accepts only an active story and one of its own stable option IDs. Nationalization credits R500M and opens the assembly debate. Auction credits R1.2B without that debate. Deployment requires R50M and leaves the decision open if unfunded. A resolved story rejects retries. New story snapshots add nullable SelectedChoiceId. Existing saves retain resolution flags with an unknown historical choice. No backfill or migration is required. Refresh outstanding options from the engine after upgrade because previously generated option GUIDs expire.
+
+Scope remains single-world engine tests. WorldManager.Snapshot omits the EconomicService indicators, so a restored story flag alone cannot guarantee durable settlement. SaveGameManager captures CurrentTick but its load path needs a clock restoration test. Avoid wiring live decisions to this balance. Next route through authenticated country handlers with a durable receipt and explicit approval target. Verify rollback on save failure, concurrent commands against different stories, two-country isolation, Godot inbox refresh and reload in a fresh process. Do not equate faction approval with national happiness.
+
+Run Tools/Verify-LivingWorld.ps1 from PowerShell with the .NET SDK and NuGet access. The script restores, builds all projects and runs Release tests with coverage. On Windows with scripts disabled, use a process-scoped RemoteSigned policy for this local script.
+
+Verification on Windows with SDK 10.0.302 completed with zero build warnings or errors, 1003 passed, zero failed or skipped and Cobertura output. Browser, ARM64 and hosted CI remain unverified.

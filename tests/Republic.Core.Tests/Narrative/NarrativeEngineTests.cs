@@ -74,4 +74,50 @@ public sealed class NarrativeEngineTests
         Assert.Single(newEngine.GetActiveStoryEvents());
         Assert.Equal("Offshore Energy Reserve Uncovered", newEngine.GetActiveStoryEvents()[0].Title);
     }
+
+    [Fact]
+    public async Task InvalidOrDormantChoiceLeavesStoryAndBalanceUntouched()
+    {
+        var engine = new NarrativeEngine(_world, _eventBus, _workspace, _logger);
+        var balance = _world.Economic.GetIndicators().TreasuryBalance;
+        Assert.False(await engine.MakeStoryChoiceAsync("story-oil-discovery", "nationalize"));
+        await engine.EvaluateNarrativeTriggersAsync(10);
+        Assert.False(await engine.MakeStoryChoiceAsync("story-oil-discovery", "unknown"));
+        Assert.Empty(engine.GetResolvedStoryEvents());
+        Assert.Single(engine.GetActiveStoryEvents());
+        Assert.Equal(balance, _world.Economic.GetIndicators().TreasuryBalance);
+    }
+
+    [Fact]
+    public async Task DeploymentRequiresFundsAndChargesOnceAcrossRestore()
+    {
+        var engine = new NarrativeEngine(_world, _eventBus);
+        await engine.EvaluateNarrativeTriggersAsync(25);
+        const string story = "story-border-skirmish";
+        var indicators = _world.Economic.GetIndicators();
+        indicators.TreasuryBalance = 49_999_999;
+        Assert.False(await engine.MakeStoryChoiceAsync(story, "deploy"));
+        Assert.Equal(49_999_999, indicators.TreasuryBalance);
+        _world.Economic.DepositTreasury(1);
+        Assert.True(await engine.MakeStoryChoiceAsync(story, "deploy"));
+        Assert.Equal(0, indicators.TreasuryBalance);
+
+        var restored = new NarrativeEngine(_world, _eventBus);
+        restored.RestoreNarrativeState(engine.GetNarrativeState());
+        Assert.Equal("deploy", Assert.Single(restored.GetResolvedStoryEvents()).SelectedChoiceId);
+        Assert.False(await restored.MakeStoryChoiceAsync(story, "mediate"));
+    }
+
+    [Fact]
+    public async Task CompetingChoicesCreditOnlyOneOutcome()
+    {
+        var engine = new NarrativeEngine(_world, _eventBus);
+        await engine.EvaluateNarrativeTriggersAsync(10);
+        var before = _world.Economic.GetIndicators().TreasuryBalance;
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            Task.Run(() => engine.MakeStoryChoiceAsync("story-oil-discovery", "auction"))));
+        Assert.Single(results, accepted => accepted);
+        Assert.Equal(before + 1_200_000_000, _world.Economic.GetIndicators().TreasuryBalance);
+        Assert.Empty(engine.GetActiveStoryEvents());
+    }
 }

@@ -12,5 +12,6 @@ public sealed class StoryEventSnapshot
 {
     public string Id { get; set; } = string.Empty;
     public bool IsTriggered { get; set; }
+    public string? SelectedChoiceId { get; set; }
     public bool IsResolved { get; set; }
 }
