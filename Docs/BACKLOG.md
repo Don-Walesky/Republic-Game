@@ -197,3 +197,7 @@ Merge to Main
 - **Wave 7-9 (Defense, Diplomacy & Live Networking):** Military, sovereign diplomacy & treaties, live multiplayer transport
 - **Live Operations:** Polish, persistent multi-country balance, community scenarios
 
+
+## Living World
+
+Track [P0 defects A1-A4, verification and P1-P3 dependencies](Architecture/living-world.md). Start with narrative validation and financial regression tests.

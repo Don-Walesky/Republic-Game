@@ -1,0 +1,47 @@
+﻿# Living World audit and delivery plan | 21 December 2026
+
+## Baseline and evidence
+
+Fetched origin. Main a5589cb is an ancestor of Living Presidency 00092b4 (13 additional commits, 141 changed files, +21658/-11564). Retain its journal, campaign, office routing, national accounts and receipt fixes. Remaining divergent remote heads cover archived engine prototypes, documentation hierarchy and Copilot agent guidance. Build-fix heads are already ancestors. Isolate work on feature/republic-living-world. No main merge.
+
+Read alongside [the earlier inventory and bridge review](web-audit.md). This pass traces the high-risk paths below and runs the solution tests. Other classifications are provisional pending end-to-end verification. The baseline passed 1000 Release tests, zero skipped, SDK 10.0.302 targeting net8.0. Core, App (DI 10.0.10), CLI and xUnit 2.9.3 tests use nullable checks and warnings as errors. Restore needs NuGet audit access. Actions uses SDK 8 on Ubuntu. Main run 42257236429 failed with no reported steps or logs on job 128027559965. Workflow comments attribute this to billing. Confirm in owner settings before claiming a cause. Feature pushes are outside the configured push filter. Verify on PR.
+
+## Inventory and confirmed bug register
+
+|Area|Classification|Evidence and impact|
+|---|---|---|
+|A1 National strength and rankings|Implemented but defective|NationalStrength averages six components including two constants of zero. Ceiling at most 66.67%. R1B caps the treasury-only economic term.|
+|A2 Narrative decisions|Implemented but defective|RepublicEngine and NarrativeEngine use tick triggers. Choice lookup falls back twice, accepts dormant stories and resolves before effects. EconomicService ignores negative deposits so border deployment is free. Approval has no handler. No StoryChoiceMadeEvent subscriber found in src.|
+|A3 Crisis lifecycle|Implemented but defective|RepublicEngine evaluates each tick. CrisisTriggerEngine guards only equal ticks. Sustained thresholds can republish events. Fiscal option declares +R100M without a linked source. Verify settlement before asserting money changed.|
+|A4 Rival AI|Requires redesign|RivalAIService selects player-country or first country, uses global R25M deposit and lacks an explicit infiltrator on the infiltration call.|
+|Elections|Requires further verification|ElectionService can derive 90 incumbent plus 10 opposition at the upper bound. At the lower bound 10 plus 80 leaves 10 undecided. Check all campaign updates for conservation.|
+|Yield, capacity, tax, debt, public works|Partially implemented|NationalYieldSchedule defines four six-hour WAT boundaries and eight per evaluation. Cycle, offline, cabinet and capacity tests exist. Prove long absences drain backlog exactly once and reconcile against country ledger.|
+|Office, onboarding, ministers, correspondence|Partially implemented|ExecutiveOffice reads local state. Existing campaign, journal and appointment flows need browser and timing trials.|
+|Persistent character memory, delegation, demographic polling|Requires further verification|Trace official identity across reshuffles, polling cohorts and delegated authority before adding models.|
+|Story integration|Implemented but not integrated|App registers singleton. SaveGameManager captures flags. Choice calls found only in tests. No country or chosen option in snapshot.|
+|Strategies, province overlays, global news, trade, legacy|Partially implemented|Reuse country profiles, domestic news, host international commands, Country.History and AchievementService. Verify each layer, public redaction and settlement separately.|
+|Opposition and succession|Requires further verification|Term history and party changes exist. Test loss of executive access across every command and reconnect.|
+|Browser multiplayer and ARM64 operations|Requires redesign|RepublicHost uses TcpListener. Godot local JSON and file dispatch cannot establish server ownership. No dedicated ASP.NET project in solution.|
+|Analytics and load testing|Requires further verification|Trace TelemetryService output separately from consented session metrics. No capacity inferred from unit tests.|
+|Council|Not implemented in reviewed paths|Defer until bilateral reliability is demonstrated.|
+
+## Debt, risks and architecture decision LW-01
+
+Keep the C# simulation and 2D Godot Compatibility client. Extract one handler per command behind the existing router. Separate country state, player identity and expiring office authority. Server derives country from authenticated membership and validates office at execution. Serialize world mutations initially. Commit command receipt, ledger postings, state version and event outbox together. Scope request keys to actor and command with payload comparison. Persist RNG seed and simulation position for replay. CountryProfileFactory already accepts seeded randomness. Use RepublicTime for gameplay deadlines and UTC for audit timestamps.
+
+Highest risks are global EconomicService versus Country.Treasury divergence, mutable indicators, concurrent saves, replayed commands and stale permissions. Keep singleton story effects away from multiplayer until country isolation tests pass. Restore archived saves into a copy, check balances and history, and retain original for rollback. Normalize inflation fractions versus happiness and approval points at typed boundaries. Replace culture-dependent C0 crisis output with R. Verify legacy currency strings across all views. Test election totals, offline scheduling and duplicate event delivery before balance changes.
+
+Split PresidentialDeskBridge exports and commands, snapshot projections by domain, Country rules by aggregate and Program composition by transport. Extract ExecutiveOffice and PresidentialDesk views around shared navigation and Onboarding steps around persisted progress. Preserve wire names with snapshot fixtures.
+
+## Dependencies, integration and acceptance
+
+1. P0 reproducible build → A2 validation and debit → scoped ledger and authorization → country-specific approval and delayed story queue. Reject stale, unknown, duplicate and unfunded commands without side effects. Reload must preserve outcomes.
+2. P0 ledger → A3 persisted country/cause episodes → A4 budgeted target selection → A1 projections. Exercise emerging, developing, critical, intervention, recovery and resolved states across reload. Notify on transitions only. Balance relief against debt or reserves. Test AI-to-AI actions and conserved funds. Compare productivity per worker, fiscal sustainability, education, health, infrastructure, institutions, treaty compliance, influence, readiness, equipment and logistics across size and age cohorts. Show contributions and test hoarding resistance before publishing ranks.
+3. P0 authority → ASP.NET HTTPS commands and WebSocket deltas with snapshot resync. Use revocable sessions, rate limits, admin separation and version checks. Export Godot HTML5/WASM without local processes. Publish linux-arm64 behind TLS reverse proxy on Ubuntu. Start with single writer and durable transactional storage. Use systemd restart, graceful drain, structured logs, disk and memory alerts, scheduled off-host backups and tested snapshot rollback. Measure cost against $20/month before provisioning.
+4. P1 verified events → Chief of Staff inbox grouped by urgency, deadline and consequence → mandates, character memory, delegation and crisis chains. Show forecast ranges separately from actual ledger changes. Compare seeded multi-year strategy runs for scarcity, inflation, growth, approval, elections and recovery. Record anonymized onboarding funnel, first decision time, errors, latency and D1/D7 retention separately from simulation telemetry.
+5. P1 2D journey → identity and flag, resources, adviser, mandate, election, briefing, first decision and objective within 15 minutes. Measure countdown before changing it. Restrict acceleration to isolated practice. Reuse executive typography, keyboard focus, scalable text and labelled status. Test narrow and wide browser layouts.
+6. P2 event history → RGNN, archives, achievements and public profiles. Province projections → selectable political, economic, infrastructure, resources, demographic, security, electoral and project layers. Reconcile each with server data. Extend AI strategies and rankings after balance tests.
+7. P3 office permissions → opposition and return to office. Transactional trade → international markets → Council only after ownership, bilateral diplomacy, communications and trade pass integration tests.
+
+Load stages 5, 10, 25, 50, 100, 150 and 200 active clients must register, decide, trade, message and reconnect. Inject restart and duplicate requests. Stop on any leaked state, duplicate settlement, lost receipt or clock regression. Record p95 latency, CPU, memory, bandwidth and recovery time per stage. No production capacity claim until measured.
+
