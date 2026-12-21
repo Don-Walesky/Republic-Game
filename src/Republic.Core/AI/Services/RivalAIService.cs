@@ -6,7 +6,7 @@ using Republic.Core.Diagnostics;
 using Republic.Core.Diplomacy.Models;
 using Republic.Core.Diplomacy.Services;
 using Republic.Core.Events;
-using Republic.Core.Intelligence.Models;
+using Republic.Core.Time;
 using Republic.Core.Intelligence.Services;
 using Republic.Core.World;
 
@@ -20,7 +20,7 @@ public sealed class RivalAIService : IRivalAIService
     private readonly IDiplomacyService _diplomacyService;
     private readonly IInterPlayerWarfareService _warfareService;
     private readonly IIntelligenceService _intelligenceService;
-    private readonly IEventBus _eventBus;
+    private readonly IRepublicClock? _clock;
     private readonly ILogger? _logger;
     private readonly object _lock = new();
 
@@ -30,13 +30,14 @@ public sealed class RivalAIService : IRivalAIService
         IInterPlayerWarfareService warfareService,
         IIntelligenceService intelligenceService,
         IEventBus eventBus,
-        ILogger? logger = null)
+        ILogger? logger = null, IRepublicClock? clock = null)
     {
         _worldManager = worldManager ?? throw new ArgumentNullException(nameof(worldManager));
         _diplomacyService = diplomacyService ?? throw new ArgumentNullException(nameof(diplomacyService));
         _warfareService = warfareService ?? throw new ArgumentNullException(nameof(warfareService));
         _intelligenceService = intelligenceService ?? throw new ArgumentNullException(nameof(intelligenceService));
-        _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
+        ArgumentNullException.ThrowIfNull(eventBus);
+        _clock = clock;
         _logger = logger;
     }
 
@@ -74,60 +75,82 @@ public sealed class RivalAIService : IRivalAIService
             bots = _bots.ToList();
         }
 
-        var actionsTaken = 0;
-        var playerCountry = _worldManager.Countries.GetAllCountries().FirstOrDefault(c => c.Id == "player-country") ?? _worldManager.Countries.GetAllCountries().FirstOrDefault();
-
-        if (playerCountry == null)
+        var world = _worldManager.Current;
+        var countries = _worldManager.Countries.GetAllCountries();
+        var actions = 0;
+        foreach (var bot in bots.OrderBy(b => b.CountryId, StringComparer.Ordinal))
         {
-            return 0;
-        }
-
-        foreach (var bot in bots)
-        {
-            var relation = _diplomacyService.GetRelation(bot.CountryId, playerCountry.Id);
-
-            // 1. Aggressive AI Action
-            if (bot.Behavior == RivalAIBehavior.Aggressive || bot.AggressionIndex >= 0.7)
+            cancellationToken.ThrowIfCancellationRequested();
+            var id = bot.CountryId;
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            var home = _worldManager.Countries.GetCountry(id);
+            var aggressive = bot.Behavior == RivalAIBehavior.Aggressive || bot.AggressionIndex >= .7;
+            var diplomatic = !aggressive && (bot.Behavior == RivalAIBehavior.Diplomatic || bot.CooperationIndex >= .6);
+            string? target;
+            lock (world)
             {
-                if (playerCountry.BaselineStability < 50.0 && relation.Status != DiplomaticStatus.Allied)
+                if (world.LastRivalTurn.GetValueOrDefault(id) >= currentTick) continue;
+                world.LastRivalTurn[id] = currentTick;
+
+                if (!aggressive && !diplomatic && bot.Behavior == RivalAIBehavior.Economic)
                 {
-                    actionsTaken++;
-                    _logger?.LogWarning($"RIVAL AI [{bot.Name}]: Launching Cyber Attack against destabilized player nation.");
-                    await _warfareService.LaunchCyberAttackAsync(bot.CountryId, playerCountry.Id, "PowerGrid", cancellationToken).ConfigureAwait(false);
+                    if (home == null || _clock == null) continue;
+                    if (home.ActiveRoadProject != null)
+                    {
+                        if (home.CompleteRoadProject(_clock.CurrentTime)) actions++;
+                    }
+                    else if (home.RoadProject == null && home.StartRoadProject(_clock) is { } project)
+                    {
+                        home.Accounts.Book(home, "National road programme", -project.Cost, 0);
+                        actions++;
+                    }
+                    continue;
                 }
-            }
-            // 2. Diplomatic AI Action
-            else if (bot.Behavior == RivalAIBehavior.Diplomatic || bot.CooperationIndex >= 0.6)
-            {
-                if (relation.Status == DiplomaticStatus.Neutral)
-                {
-                    actionsTaken++;
-                    _logger?.LogInfo($"RIVAL AI [{bot.Name}]: Proposing Trade Agreement to player nation.");
-                    await _diplomacyService.ProposeTreatyAsync(bot.CountryId, playerCountry.Id, TreatyType.TradeAgreement, $"Pact of Amity ({bot.Name})", cancellationToken).ConfigureAwait(false);
-                }
-            }
-            // 3. Opportunistic AI Action
-            else if (bot.Behavior == RivalAIBehavior.Opportunistic)
-            {
-                actionsTaken++;
-                await _intelligenceService.InfiltrateTargetAsync(playerCountry.Id, 1, cancellationToken).ConfigureAwait(false);
-            }
-            // 4. Defensive / Isolationist AI Action
-            else if (bot.Behavior == RivalAIBehavior.Defensive)
-            {
-                actionsTaken++;
-                _logger?.LogInfo($"RIVAL AI [{bot.Name}]: Fortifying sovereign border defenses.");
-                await _intelligenceService.ConductCounterEspionageSweepAsync(cancellationToken).ConfigureAwait(false);
-            }
-            // 5. Economic / Merchant AI Action
-            else if (bot.Behavior == RivalAIBehavior.Economic)
-            {
-                actionsTaken++;
-                _logger?.LogInfo($"RIVAL AI [{bot.Name}]: Extending international commercial credit lines.");
-                _worldManager.Economic.DepositTreasury(25_000_000.0);
-            }
-        }
 
-        return actionsTaken;
+                if (!aggressive && !diplomatic && bot.Behavior == RivalAIBehavior.Defensive)
+                {
+                    if (_intelligenceService.SweepCountry(id)) actions++;
+                    continue;
+                }
+
+                if (!aggressive && !diplomatic && bot.Behavior != RivalAIBehavior.Opportunistic) continue;
+                if ((aggressive || diplomatic) && home == null) continue;
+                if (aggressive && home!.Treasury.Balance < 25_000_000) continue;
+                if (!aggressive && !diplomatic && world.RivalNetworks
+                    .Where(n => n.SourceCountryId == id).Sum(n => n.AssignedAgentsCount) >= 3) continue;
+
+                var candidate = countries.Where(c => c.Id != id)
+                    .Where(c => !world.LastRivalTarget.TryGetValue(c.Id, out var last)
+                        || (currentTick > last && currentTick - last >= 300))
+                    .Select(c => (Nation: c, Relation: _diplomacyService.GetRelation(id, c.Id)))
+                    .Where(x => diplomatic
+                        ? x.Relation.Status == DiplomaticStatus.Neutral && x.Relation.ActiveTreaties.Count == 0
+                        : x.Relation.Status is not (DiplomaticStatus.Allied or DiplomaticStatus.Friendly)
+                            && (!aggressive || x.Nation.BaselineStability < 50))
+                    .OrderBy(x => world.LastRivalTarget.GetValueOrDefault(x.Nation.Id))
+                    .ThenBy(x => aggressive ? x.Nation.BaselineStability : -x.Relation.ReputationScore)
+                    .ThenBy(x => x.Nation.Id, StringComparer.Ordinal)
+                    .FirstOrDefault();
+                target = candidate.Nation?.Id;
+                if (target == null) continue;
+                if (aggressive)
+                {
+                    if (!home!.Treasury.TryWithdraw(25_000_000)) continue;
+                    home.Accounts.Book(home, "Intelligence operations", -25_000_000, 0);
+                }
+                world.LastRivalTarget[target] = currentTick;
+            }
+
+            if (aggressive)
+                await _warfareService.LaunchCyberAttackAsync(id, target, "PowerGrid", cancellationToken).ConfigureAwait(false);
+            else if (diplomatic)
+                await _diplomacyService.ProposeTreatyAsync(id, target, TreatyType.TradeAgreement,
+                    $"Pact of Amity ({bot.Name})", cancellationToken).ConfigureAwait(false);
+            else if (!await _intelligenceService.AssignAgentAsync(id, target, cancellationToken).ConfigureAwait(false))
+                continue;
+            _logger?.LogInfo($"Rival action by {id} toward {target} at tick {currentTick}");
+            actions++;
+        }
+        return actions;
     }
 }

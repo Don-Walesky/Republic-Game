@@ -122,6 +122,27 @@ public sealed class InterPlayerWarfareService : IInterPlayerWarfareService
             AttackerCountryId = attackerId,
         };
 
+        var target = _worldManager.Countries.GetCountry(targetId);
+        if (target != null)
+        {
+            // Registered nations pay from their own reserves. Unfunded repairs disrupt stability.
+            lock (_worldManager.Current)
+            {
+                if (target.Treasury.TryWithdraw(100_000_000))
+                    target.Accounts.Book(target, "Emergency infrastructure repairs", -100_000_000, 0);
+                else
+                    target.BaselineStability = Math.Max(0, target.BaselineStability - 2);
+                crisis.IsResolved = true;
+                crisis.Stage = CrisisStage.Resolved;
+                crisis.StageTick = _worldManager.Current.CurrentTick;
+                _worldManager.Current.Crises.Add(crisis);
+            }
+            await _eventBus.PublishAsync(new InterPlayerAttackLaunchedEvent(attackerId, targetId,
+                "CyberAttack", CrisisSeverity.Moderate, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
+            return crisis;
+        }
+
+        // Legacy scenario without a registered sovereign.
         // Deduct emergency response costs
         _worldManager.Economic.WithdrawTreasury(100_000_000.0);
         _logger?.LogWarning($"WARFARE: Cyber attack targeted '{targetSector}' in '{targetId}' launched by '{attackerId}'");

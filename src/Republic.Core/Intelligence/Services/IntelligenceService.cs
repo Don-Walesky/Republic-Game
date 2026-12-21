@@ -33,11 +33,47 @@ public sealed class IntelligenceService : IIntelligenceService
         _logger = logger;
     }
 
+    public async Task<bool> AssignAgentAsync(string sourceId, string targetId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(sourceId) || sourceId == targetId
+            || _worldManager.Countries.GetCountry(targetId) == null) return false;
+        SpyNetwork network;
+        lock (_worldManager.Current)
+        {
+            var networks = _worldManager.Current.RivalNetworks;
+            if (networks.Where(n => n.SourceCountryId == sourceId).Sum(n => n.AssignedAgentsCount) >= 3)
+                return false;
+            network = networks.FirstOrDefault(n => n.SourceCountryId == sourceId && n.TargetCountryId == targetId)
+                ?? new SpyNetwork { SourceCountryId = sourceId, TargetCountryId = targetId,
+                    AssignedAgentsCount = 0, InfiltrationLevel = 0 };
+            if (network.AssignedAgentsCount == 0) networks.Add(network);
+            network.AssignedAgentsCount++;
+            network.InfiltrationLevel += 10;
+        }
+        await _eventBus.PublishAsync(new SpyNetworkEstablishedEvent(network, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public bool SweepCountry(string countryId)
+    {
+        lock (_worldManager.Current)
+        {
+            var country = _worldManager.Countries.GetCountry(countryId);
+            var networks = _worldManager.Current.RivalNetworks;
+            if (country == null || !networks.Any(n => n.TargetCountryId == countryId)
+                || !country.Treasury.TryWithdraw(15_000_000)) return false;
+            country.Accounts.Book(country, "Counterintelligence sweep", -15_000_000, 0);
+            networks.RemoveAll(n => n.TargetCountryId == countryId);
+            return true;
+        }
+    }
+
     public SpyNetwork GetOrCreateNetwork(string targetCountryId)
     {
         lock (_lock)
         {
-            var network = _networks.FirstOrDefault(n => n.TargetCountryId == targetCountryId);
+            var network = _networks.FirstOrDefault(n => n.SourceCountryId.Length == 0 && n.TargetCountryId == targetCountryId);
             if (network == null)
             {
                 network = new SpyNetwork { TargetCountryId = targetCountryId };

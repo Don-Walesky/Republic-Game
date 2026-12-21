@@ -10,6 +10,9 @@ public sealed class WorldState
     public List<Models.Faction>? Factions { get; set; }
     public List<Decisions.Models.DecisionContext> PendingDecisions { get; set; } = [];
     public List<Crises.Models.CrisisRecord> Crises { get; set; } = [];
+    public List<Intelligence.Models.SpyNetwork> RivalNetworks { get; set; } = [];
+    public Dictionary<string, ulong> LastRivalTurn { get; set; } = [];
+    public Dictionary<string, ulong> LastRivalTarget { get; set; } = [];
     public ulong LastCrisisTick { get; set; }
 
     /// <summary>

@@ -58,4 +58,72 @@ public sealed class RivalAIServiceTests
         Assert.Equal(1, actions);
         Assert.NotEmpty(_workspace.Email.GetInbox());
     }
+
+    [Fact]
+    public async Task EconomicRivalBuildsOnceFromOwnFundsOnRepublicClock()
+    {
+        var clock = Republic.Core.Time.RepublicClock.CreateControlled();
+        var service = new RivalAIService(_world, _diplomacyService, _warfareService,
+            _intelligenceService, _eventBus, _logger, clock);
+        var home = _world.Countries.RegisterCountry(new Country { Id = "home", Name = "Home" });
+        service.RegisterRivalBot(new RivalAIBot { CountryId = home.Id, Behavior = RivalAIBehavior.Economic });
+        var global = _world.Economic.GetIndicators().TreasuryBalance;
+        Assert.Equal(0, await service.ProcessAITickAsync(100));
+        home.Treasury.Deposit(600_000);
+        Assert.Equal(1, await service.ProcessAITickAsync(200));
+        Assert.Equal(100_000, home.Treasury.Balance);
+        Assert.Equal(0, await service.ProcessAITickAsync(200));
+        Assert.Equal(0, await service.ProcessAITickAsync(300));
+        clock.Advance(TimeSpan.FromHours(24));
+        Assert.Equal(1, await service.ProcessAITickAsync(400));
+        Assert.True(Assert.Single(home.Projects).Completed);
+        Assert.Equal(0, await service.ProcessAITickAsync(500));
+        Assert.Equal(global, _world.Economic.GetIndicators().TreasuryBalance);
+    }
+
+    [Fact]
+    public async Task RivalNetworksRotateAvoidAlliesAndSurviveRestore()
+    {
+        var service = new RivalAIService(_world, _diplomacyService, _warfareService,
+            _intelligenceService, _eventBus);
+        foreach (var id in new[] { "ally", "rival", "bot", "player-country" })
+            _world.Countries.RegisterCountry(new Country { Id = id, Name = id });
+        _diplomacyService.GetRelation("rival", "ally").Status = Republic.Core.Diplomacy.Models.DiplomaticStatus.Allied;
+        service.RegisterRivalBot(new RivalAIBot { CountryId = "rival" });
+        Assert.Equal(1, await service.ProcessAITickAsync(100));
+        Assert.Equal("bot", Assert.Single(_world.Current.RivalNetworks).TargetCountryId);
+        _world.Restore(_world.Snapshot());
+        Assert.Equal(0, await service.ProcessAITickAsync(100));
+        Assert.Equal(1, await service.ProcessAITickAsync(200));
+        Assert.Equal("player-country", _world.Current.RivalNetworks.Last().TargetCountryId);
+        Assert.Equal(0, await service.ProcessAITickAsync(300));
+        Assert.Equal(1, await service.ProcessAITickAsync(400));
+        Assert.Equal(0, await service.ProcessAITickAsync(500));
+        Assert.Equal(3, _world.Current.RivalNetworks.Sum(n => n.AssignedAgentsCount));
+        var bot = _world.Countries.GetCountry("bot")!;
+        Assert.False(_intelligenceService.SweepCountry("bot"));
+        bot.Treasury.Deposit(15_000_000);
+        Assert.True(_intelligenceService.SweepCountry("bot"));
+        Assert.Equal(0, bot.Treasury.Balance);
+        Assert.Equal("player-country", Assert.Single(_world.Current.RivalNetworks).TargetCountryId);
+    }
+
+    [Fact]
+    public async Task AggressiveRivalPaysAndOnlyEligibleTargetBearsRepairCost()
+    {
+        var service = new RivalAIService(_world, _diplomacyService, _warfareService,
+            _intelligenceService, _eventBus);
+        var source = _world.Countries.RegisterCountry(new Country { Id = "source", Name = "Source" });
+        var target = _world.Countries.RegisterCountry(new Country { Id = "target", Name = "Target", BaselineStability = 30 });
+        var global = _world.Economic.GetIndicators().TreasuryBalance;
+        service.RegisterRivalBot(new RivalAIBot { CountryId = source.Id, Behavior = RivalAIBehavior.Aggressive });
+        target.Treasury.Deposit(100_000_000);
+        Assert.Equal(0, await service.ProcessAITickAsync(100));
+        source.Treasury.Deposit(25_000_000);
+        Assert.Equal(1, await service.ProcessAITickAsync(200));
+        Assert.Equal(0, source.Treasury.Balance);
+        Assert.Equal(0, target.Treasury.Balance);
+        Assert.Equal(global, _world.Economic.GetIndicators().TreasuryBalance);
+        Assert.Equal(target.Id, Assert.Single(_world.Current.Crises).TargetEntityId);
+    }
 }

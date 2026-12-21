@@ -7,6 +7,8 @@ using Republic.Core.Intelligence.Models;
 /// </summary>
 public interface IIntelligenceService
 {
+    Task<bool> AssignAgentAsync(string sourceId, string targetId, CancellationToken cancellationToken = default);
+    bool SweepCountry(string countryId);
     SpyNetwork GetOrCreateNetwork(string targetCountryId);
     Task<SpyNetwork> InfiltrateTargetAsync(string targetCountryId, int additionalAgents = 2, CancellationToken cancellationToken = default);
     Task<CovertOperation> LaunchOperationAsync(CovertOperationType type, string targetCountryId, string title, CancellationToken cancellationToken = default);

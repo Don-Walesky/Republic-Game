@@ -201,3 +201,10 @@ Merge to Main
 ## Living World
 
 Track [P0 defects A1-A4, verification and P1-P3 dependencies](Architecture/living-world.md). Start with narrative validation and financial regression tests.
+
+### Living World progress
+
+- A2 host settlement and replay tests implemented. Connect authenticated sessions, country inbox, follow-up scheduling and public outcomes.
+- A3 world episode suppression, fiscal reserve conservation and slot restoration implemented. Move global indicators to sovereign inputs and expose reserve management.
+- A4 rival targeting and national charges implemented in simulation. Verify reconnection, proposal expiry, country mail routing and host integration.
+- A1 remains open. NationalStrengthTests asserts treasury-only scaling and zero diplomatic and military contributions for newly founded countries. Preserve the founding regression cases. Define the transition to observed performance, validate recognized counterparties, fulfilled agreements, branch readiness, equipment and sustained funding, and display the evidence and sample period before ranking.
