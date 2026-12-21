@@ -5,6 +5,8 @@ namespace Republic.Core.World.Models;
 /// </summary>
 public sealed class Faction
 {
+    internal Faction Copy() => (Faction)MemberwiseClone();
+
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public string Name { get; init; } = string.Empty;
     public string Ideology { get; init; } = "Centrist";

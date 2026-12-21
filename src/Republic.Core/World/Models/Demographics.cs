@@ -5,6 +5,18 @@ namespace Republic.Core.World.Models;
 /// </summary>
 public sealed class Demographics
 {
+    internal Demographics Copy() => (Demographics)MemberwiseClone();
+
+    internal void Restore(Demographics source)
+    {
+        TotalPopulation = source.TotalPopulation;
+        GrowthRate = source.GrowthRate;
+        HappinessRating = source.HappinessRating;
+        LiteracyRate = source.LiteracyRate;
+        EmploymentRate = source.EmploymentRate;
+        UrbanPercentage = source.UrbanPercentage;
+    }
+
     public long TotalPopulation { get; set; } = 10_000_000;
     public double GrowthRate { get; set; } = 0.012;
     public double HappinessRating { get; set; } = 68.5;

@@ -7,6 +7,7 @@ using Republic.Core.World.Models;
 /// </summary>
 public interface IPoliticalCultureService
 {
+    void RestoreFactions(IEnumerable<Faction> factions);
     Faction RegisterFaction(Faction faction);
     Faction? GetFaction(string factionId);
     IReadOnlyList<Faction> GetFactions();

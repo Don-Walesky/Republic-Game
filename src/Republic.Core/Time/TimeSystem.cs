@@ -136,6 +136,7 @@ public sealed class TimeSystem : ITimeSystem
     public TimeSystemState Serialize() => new()
     {
         CurrentTick = CurrentTick,
+        ControlledElapsed = _clock.IsControlled ? CurrentRepublicTime.ElapsedDuration : null,
         AccumulatedSeconds = _accumulatedSeconds,
         TimeScale = TimeScale,
         IsPaused = IsPaused,
@@ -151,9 +152,9 @@ public sealed class TimeSystem : ITimeSystem
         TimeScale = Math.Max(0d, state.TimeScale);
         IsPaused = state.IsPaused;
         _calendar.Restore(state.CurrentDate);
-        if (_clock is IControlledRepublicClock controlledClock)
+        if (_clock.IsControlled && _clock is IControlledRepublicClock controlledClock)
         {
-            controlledClock.SetElapsed(ElapsedTime);
+            controlledClock.SetElapsed(state.ControlledElapsed ?? ElapsedTime);
         }
 
         _logger.LogInfo($"Restored time system to tick {CurrentTick} ({CurrentDate.Year}/{CurrentDate.Month}/{CurrentDate.Day}).");

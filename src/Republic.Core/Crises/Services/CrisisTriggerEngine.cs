@@ -20,7 +20,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
     private readonly IWorkspaceManager _workspaceManager;
     private readonly IEventBus _eventBus;
     private readonly ILogger? _logger;
-    private ulong _lastEvaluationTick;
+
 
     public CrisisTriggerEngine(
         IWorldManager worldManager,
@@ -38,35 +38,43 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
 
     public int EvaluateSimulationMetrics(ulong currentTick)
     {
-        if (currentTick == _lastEvaluationTick)
+        var world = _worldManager.Current;
+        lock (world)
         {
-            return 0;
+            if (currentTick <= world.LastCrisisTick) return 0;
+            world.LastCrisisTick = currentTick;
+            return Evaluate(world, currentTick);
         }
+    }
 
-        _lastEvaluationTick = currentTick;
+    private int Evaluate(WorldState world, ulong currentTick)
+    {
+        var scope = world.WorldId.ToString("N");
         var triggeredCrises = 0;
 
         var econ = _worldManager.Economic.GetIndicators();
         var demo = _worldManager.Demographics.GetDemographics();
 
         // 1. Fiscal Crisis Check
-        if (econ.TreasuryBalance <= 0 || econ.InflationRate >= 0.15)
+        if (Observe(world, CrisisCategory.Economic, scope, "Fiscal crisis",
+            "Depleted treasury or inflation at least 15%", econ.TreasuryBalance <= 0 || econ.InflationRate >= 0.15) is { } fiscal)
         {
             triggeredCrises++;
-            _logger?.LogWarning($"CRISIS TRIGGERED: Fiscal Crisis detected at tick {currentTick} (Treasury: {econ.TreasuryBalance:C0})");
+            _logger?.LogWarning($"CRISIS TRIGGERED: Fiscal Crisis detected at tick {currentTick} (Treasury: R{econ.TreasuryBalance:N0})");
             _eventBus.PublishAsync(new FiscalCrisisEvent(econ.TreasuryBalance, econ.InflationRate, DateTimeOffset.UtcNow));
 
             _workspaceManager.Email.ReceiveEmail(new EmailMessage
             {
                 Sender = "Finance Ministry",
                 Subject = "URGENT: Impending Sovereign Default",
-                Body = "Mr. President, national treasury reserves have dropped below critical operating thresholds.",
+                Body = "Treasury depleted or inflation at 15% or above. Review the fiscal response options.",
                 Folder = "Inbox",
                 ActionRequired = true,
             });
 
             _decisionEngine.RegisterDecision(new DecisionContext
             {
+                Id = fiscal.Id,
                 Title = "Emergency Fiscal Stabilization",
                 Description = "Select an immediate strategy to restore national solvency.",
                 Category = "Economy",
@@ -76,10 +84,10 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
                     new DecisionOption
                     {
                         Label = "Emergency Reserve Drawdown",
-                        Description = "Inject $100M into national accounts.",
+                        Description = "Transfer R100M from previously funded emergency reserves. Requires R100M in reserve.",
+                        ReserveDraw = 100_000_000,
                         Effects = new List<PolicyEffect>
                         {
-                            new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 100_000_000 },
                             new PolicyEffect { TargetMetric = "Happiness", DeltaValue = -2.0 }
                         }
                     },
@@ -98,7 +106,8 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
         }
 
         // 2. Civil Unrest Check
-        if (demo.HappinessRating < 35.0)
+        if (Observe(world, CrisisCategory.Political, scope, "Civil unrest",
+            "Public happiness below 35%", demo.HappinessRating < 35.0) is { } unrest)
         {
             triggeredCrises++;
             _logger?.LogWarning($"CRISIS TRIGGERED: Civil Unrest detected at tick {currentTick} (Happiness: {demo.HappinessRating:0.0}%)");
@@ -115,6 +124,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
 
             _decisionEngine.RegisterDecision(new DecisionContext
             {
+                Id = unrest.Id,
                 Title = "Nationwide Civil Unrest",
                 Description = "Widespread demonstrations threaten public order.",
                 Category = "Domestic Security",
@@ -137,7 +147,8 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
 
         // 3. Coup Threat Check (Military faction approval < 25%)
         var militaryFaction = _worldManager.PoliticalCulture.GetFactions().FirstOrDefault(f => f.Name.Contains("Military", StringComparison.OrdinalIgnoreCase) || f.Name.Contains("Armed", StringComparison.OrdinalIgnoreCase));
-        if (militaryFaction != null && militaryFaction.ApprovalRating < 25.0)
+        if (Observe(world, CrisisCategory.Security, scope, "Coup threat",
+            "Military approval below 25%", militaryFaction?.ApprovalRating < 25.0) is { } coup && militaryFaction != null)
         {
             triggeredCrises++;
             _logger?.LogWarning($"CRISIS TRIGGERED: Coup Threat detected at tick {currentTick} (Military Approval: {militaryFaction.ApprovalRating:0.0}%)");
@@ -154,6 +165,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
 
             _decisionEngine.RegisterDecision(new DecisionContext
             {
+                Id = coup.Id,
                 Title = "Military Coup Ultimatum",
                 Description = "High command officers threaten to seize control of government facilities.",
                 Category = "National Defense",
@@ -163,7 +175,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
                     new DecisionOption
                     {
                         Label = "Increase Defense Appropriations",
-                        Description = "Approve $200M defense allocation.",
+                        Description = "Approve R200M defense allocation.",
                         TreasuryCost = 200_000_000,
                         Effects = new List<PolicyEffect>
                         {
@@ -175,9 +187,11 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
         }
 
         // 4. Armed Insurgency Check (Country baseline stability < 25%)
-        var lowStabilityCountry = _worldManager.Countries.GetAllCountries().FirstOrDefault(c => c.BaselineStability < 25.0);
-        if (lowStabilityCountry != null)
+        foreach (var lowStabilityCountry in _worldManager.Countries.GetAllCountries())
         {
+            if (Observe(world, CrisisCategory.GeopoliticalAggression, lowStabilityCountry.Id,
+                "Armed insurgency", "Stability below 25%", lowStabilityCountry.BaselineStability < 25.0) == null)
+                continue;
             triggeredCrises++;
             _logger?.LogWarning($"CRISIS TRIGGERED: Armed Insurgency in '{lowStabilityCountry.Name}' (Stability: {lowStabilityCountry.BaselineStability:0.0})");
             _eventBus.PublishAsync(new InsurgencyBeganEvent(lowStabilityCountry.Id, CrisisSeverity.Catastrophic, DateTimeOffset.UtcNow));
@@ -193,7 +207,8 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
         }
 
         // 5. Environmental & Natural Disaster Check (Every 1000 ticks)
-        if (currentTick > 0 && currentTick % 1000 == 0)
+        if (Observe(world, CrisisCategory.NaturalDisaster, scope, "Earthquake",
+            "Seismic event in Region-1", currentTick % 1000 == 0) is { } disaster)
         {
             triggeredCrises++;
             _logger?.LogWarning($"CRISIS TRIGGERED: Natural Disaster at tick {currentTick}");
@@ -210,6 +225,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
 
             _decisionEngine.RegisterDecision(new DecisionContext
             {
+                Id = disaster.Id,
                 Title = "Disaster Relief Allocation",
                 Description = "A major natural disaster requires urgent emergency funding.",
                 Category = "Disaster Relief",
@@ -219,7 +235,7 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
                     new DecisionOption
                     {
                         Label = "Deploy Federal Disaster Aid",
-                        Description = "Allocate $75M in emergency reconstruction aid.",
+                        Description = "Allocate R75M in emergency reconstruction aid.",
                         TreasuryCost = 75_000_000,
                         Effects = new List<PolicyEffect>
                         {
@@ -231,5 +247,53 @@ public sealed class CrisisTriggerEngine : ICrisisTriggerEngine
         }
 
         return triggeredCrises;
+    }
+
+    // Only a new episode emits an initial bulletin and a response prompt.
+    private static CrisisRecord? Observe(WorldState world, CrisisCategory category,
+        string target, string title, string cause, bool unsafeCondition)
+    {
+        const ulong recoveryTicks = 3, cooldownTicks = 10;
+        var tick = world.LastCrisisTick;
+        var episode = world.Crises.LastOrDefault(c => c.Category == category && c.TargetEntityId == target);
+        if (episode == null || episode.IsResolved)
+        {
+            if (!unsafeCondition || (episode != null && tick - episode.StageTick < cooldownTicks)) return null;
+            var created = new CrisisRecord
+            {
+                Title = title, Description = cause, Category = category, TargetEntityId = target,
+                TriggeredAtTick = tick, StageTick = tick
+            };
+            world.Crises.Add(created);
+            return created;
+        }
+
+        var stage = episode.Stage;
+        if (!unsafeCondition)
+        {
+            if (stage != CrisisStage.Recovery) stage = CrisisStage.Recovery;
+            else if (tick - episode.StageTick >= recoveryTicks)
+            {
+                stage = CrisisStage.Resolved;
+                episode.IsResolved = true;
+                world.PendingDecisions.RemoveAll(d => d.Id == episode.Id);
+            }
+        }
+        else if (episode.Responded && stage == CrisisStage.Intervention && tick - episode.StageTick < 3)
+        {
+            return null;
+        }
+        else
+        {
+            stage = tick - episode.TriggeredAtTick >= 5 ? CrisisStage.Critical : CrisisStage.Developing;
+            episode.Severity = stage == CrisisStage.Critical ? CrisisSeverity.Catastrophic : CrisisSeverity.Severe;
+        }
+
+        if (episode.Stage != stage)
+        {
+            episode.Stage = stage;
+            episode.StageTick = tick;
+        }
+        return null;
     }
 }

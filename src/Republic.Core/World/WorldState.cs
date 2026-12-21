@@ -5,6 +5,13 @@ namespace Republic.Core.World;
 /// </summary>
 public sealed class WorldState
 {
+    public Models.EconomicIndicator? Economy { get; set; }
+    public Models.Demographics? Population { get; set; }
+    public List<Models.Faction>? Factions { get; set; }
+    public List<Decisions.Models.DecisionContext> PendingDecisions { get; set; } = [];
+    public List<Crises.Models.CrisisRecord> Crises { get; set; } = [];
+    public ulong LastCrisisTick { get; set; }
+
     /// <summary>
     /// Gets or sets the world identifier.
     /// </summary>

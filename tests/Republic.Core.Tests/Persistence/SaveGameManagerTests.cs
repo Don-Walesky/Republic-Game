@@ -48,6 +48,39 @@ public sealed class SaveGameManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task FiscalEpisodeAndFundedResponseSurviveSlotReload()
+    {
+        var decisions = new Republic.Core.Decisions.Services.DecisionEngine(_world, _eventBus);
+        var crises = new Republic.Core.Crises.Services.CrisisTriggerEngine(_world, decisions, _workspace, _eventBus);
+        var economy = _world.Economic.GetIndicators();
+        economy.InflationRate = .18;
+        var before = economy.TreasuryBalance;
+        crises.EvaluateSimulationMetrics(1);
+        var prompt = Assert.Single(decisions.GetPendingDecisions());
+        var draw = prompt.Options.Single(o => o.ReserveDraw > 0);
+        Assert.False(await decisions.ExecuteDecisionAsync(prompt.Id, draw.Id));
+        Assert.True(economy.SetAsideReserve(draw.ReserveDraw));
+        _time.Deserialize(new TimeSystemState { CurrentTick = 1, CurrentDate = _time.CurrentDate });
+        await _saveManager.SaveGameAsync("crisis");
+        Assert.True(await decisions.ExecuteDecisionAsync(prompt.Id, draw.Id));
+        _time.Deserialize(new TimeSystemState { CurrentTick = 90, CurrentDate = _time.CurrentDate });
+        await _saveManager.LoadGameAsync("crisis");
+        Assert.Equal(1UL, _time.CurrentTick);
+        Assert.Equal(before - draw.ReserveDraw, economy.TreasuryBalance);
+        Assert.Equal(draw.ReserveDraw, economy.EmergencyReserve);
+        Assert.Equal(0, crises.EvaluateSimulationMetrics(2));
+        Assert.Equal(prompt.Id, Assert.Single(decisions.GetPendingDecisions()).Id);
+        Assert.True(await decisions.ExecuteDecisionAsync(prompt.Id, draw.Id));
+        Assert.Equal(before, economy.TreasuryBalance);
+        Assert.Equal(0, economy.EmergencyReserve);
+        await _saveManager.SaveGameAsync("crisis");
+        await _saveManager.LoadGameAsync("crisis");
+        Assert.Empty(decisions.GetPendingDecisions());
+        Assert.Equal(0, crises.EvaluateSimulationMetrics(3));
+        Assert.False(await decisions.ExecuteDecisionAsync(prompt.Id, draw.Id));
+    }
+
+    [Fact]
     public async Task SaveAndLoadGame_RoundTripsState()
     {
         await _world.RegisterEntityAsync("Region", "North Province");

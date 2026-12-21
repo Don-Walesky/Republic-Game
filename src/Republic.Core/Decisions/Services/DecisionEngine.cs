@@ -11,11 +11,11 @@ using Republic.Core.World;
 /// </summary>
 public sealed class DecisionEngine : IDecisionEngine
 {
-    private readonly List<DecisionContext> _pendingDecisions = new();
+    private List<DecisionContext> Pending => _worldManager.Current.PendingDecisions;
     private readonly IWorldManager _worldManager;
     private readonly IEventBus _eventBus;
     private readonly ILogger? _logger;
-    private readonly object _lock = new();
+
 
     public DecisionEngine(IWorldManager worldManager, IEventBus eventBus, ILogger? logger = null)
     {
@@ -27,9 +27,9 @@ public sealed class DecisionEngine : IDecisionEngine
     public void RegisterDecision(DecisionContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        lock (_lock)
+        lock (_worldManager.Current)
         {
-            _pendingDecisions.Add(context);
+            Pending.Add(context);
         }
 
         _logger?.LogInfo($"Decision prompted [{context.Category}]: '{context.Title}' ({context.Options.Count} options)");
@@ -38,48 +38,53 @@ public sealed class DecisionEngine : IDecisionEngine
 
     public DecisionContext? GetDecision(string decisionId)
     {
-        lock (_lock)
+        lock (_worldManager.Current)
         {
-            return _pendingDecisions.FirstOrDefault(d => d.Id == decisionId);
+            return Pending.FirstOrDefault(d => d.Id == decisionId);
         }
     }
 
     public IReadOnlyList<DecisionContext> GetPendingDecisions()
     {
-        lock (_lock)
+        lock (_worldManager.Current)
         {
-            return _pendingDecisions.ToList().AsReadOnly();
+            return Pending.ToList().AsReadOnly();
         }
     }
 
     public async Task<bool> ExecuteDecisionAsync(string decisionId, string optionId, CancellationToken cancellationToken = default)
     {
         DecisionContext? context;
-        lock (_lock)
+        DecisionOption? option;
+        var world = _worldManager.Current;
+        lock (world)
         {
-            context = _pendingDecisions.FirstOrDefault(d => d.Id == decisionId);
-            if (context == null)
+            cancellationToken.ThrowIfCancellationRequested();
+            context = Pending.FirstOrDefault(d => d.Id == decisionId);
+            option = context?.Options.FirstOrDefault(o => o.Id == optionId);
+            if (context == null || option == null) return false;
+            var economy = _worldManager.Economic.GetIndicators();
+            if (!double.IsFinite(option.TreasuryCost) || option.TreasuryCost < 0
+                || !double.IsFinite(option.ReserveDraw) || option.ReserveDraw < 0
+                || option.ReserveDraw > economy.EmergencyReserve
+                || option.TreasuryCost > economy.TreasuryBalance) return false;
+
+            Pending.Remove(context);
+            if (option.TreasuryCost > 0 && !_worldManager.Economic.WithdrawTreasury(option.TreasuryCost))
             {
+                Pending.Add(context);
                 return false;
             }
-
-            _pendingDecisions.Remove(context);
+            if (option.ReserveDraw > 0) economy.ReleaseReserve(option.ReserveDraw);
+            ApplyPolicyEffects(option.Effects);
+            var crisis = world.Crises.FirstOrDefault(c => c.Id == decisionId && !c.IsResolved);
+            if (crisis != null)
+            {
+                crisis.Responded = true;
+                crisis.Stage = Crises.Models.CrisisStage.Intervention;
+                crisis.StageTick = world.LastCrisisTick;
+            }
         }
-
-        var option = context.Options.FirstOrDefault(o => o.Id == optionId);
-        if (option == null)
-        {
-            return false;
-        }
-
-        // Apply treasury cost if specified
-        if (option.TreasuryCost > 0)
-        {
-            _worldManager.Economic.WithdrawTreasury(option.TreasuryCost);
-        }
-
-        // Apply policy effects
-        await ApplyPolicyEffectsAsync(option.Effects).ConfigureAwait(false);
 
         _logger?.LogInfo($"Executed decision '{context.Title}' - Chosen option: '{option.Label}'");
         await _eventBus.PublishAsync(new DecisionExecutedEvent(context.Id, option, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
@@ -91,12 +96,12 @@ public sealed class DecisionEngine : IDecisionEngine
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentNullException.ThrowIfNull(effects);
 
-        await ApplyPolicyEffectsAsync(effects).ConfigureAwait(false);
+        ApplyPolicyEffects(effects);
         _logger?.LogInfo($"Direct policy decree enacted: '{title}' ({effects.Count} effects applied)");
         await _eventBus.PublishAsync(new DecreeEnactedEvent(Guid.NewGuid().ToString("N"), title, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
     }
 
-    private Task ApplyPolicyEffectsAsync(List<PolicyEffect> effects)
+    private void ApplyPolicyEffects(List<PolicyEffect> effects)
     {
         foreach (var effect in effects)
         {
@@ -149,7 +154,5 @@ public sealed class DecisionEngine : IDecisionEngine
                     break;
             }
         }
-
-        return Task.CompletedTask;
     }
 }

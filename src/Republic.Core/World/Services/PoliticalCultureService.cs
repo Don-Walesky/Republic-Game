@@ -22,6 +22,15 @@ public sealed class PoliticalCultureService : IPoliticalCultureService
         _logger = logger;
     }
 
+    public void RestoreFactions(IEnumerable<Faction> factions)
+    {
+        lock (_lock)
+        {
+            _factions.Clear();
+            _factions.AddRange(factions);
+        }
+    }
+
     public Faction RegisterFaction(Faction faction)
     {
         ArgumentNullException.ThrowIfNull(faction);

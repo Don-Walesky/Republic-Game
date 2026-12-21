@@ -53,6 +53,7 @@ public sealed class SaveGameManager : ISaveGameManager
         var fullState = new FullGameState
         {
             SaveName = slotName,
+            Clock = _timeSystem.Serialize(),
             CurrentTick = _timeSystem.CurrentTick,
             SaveTimestamp = DateTimeOffset.UtcNow,
             World = _worldManager.Snapshot(),
@@ -96,6 +97,7 @@ public sealed class SaveGameManager : ISaveGameManager
 
         var state = envelope.State;
         _worldManager.Restore(state.World);
+        if (state.Clock != null) _timeSystem.Deserialize(state.Clock);
         if (state.Narrative != null)
         {
             _narrativeEngine?.RestoreNarrativeState(state.Narrative);

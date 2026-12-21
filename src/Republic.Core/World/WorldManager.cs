@@ -119,8 +119,22 @@ public sealed class WorldManager : IWorldManager
     }
 
     /// <inheritdoc />
-    public WorldState Snapshot() => new()
+    public WorldState Snapshot()
     {
+        lock (Current)
+        {
+            return SnapshotLocked();
+        }
+    }
+
+    private WorldState SnapshotLocked() => new()
+    {
+        Economy = Economic.GetIndicators().Copy(),
+        Population = Demographics.GetDemographics().Copy(),
+        Factions = PoliticalCulture.GetFactions().Select(f => f.Copy()).ToList(),
+        PendingDecisions = Current.PendingDecisions.ToList(),
+        Crises = Current.Crises.Select(c => c.Copy()).ToList(),
+        LastCrisisTick = Current.LastCrisisTick,
         WorldId = Current.WorldId,
         Name = Current.Name,
         CreatedAt = Current.CreatedAt,
@@ -137,6 +151,9 @@ public sealed class WorldManager : IWorldManager
         ArgumentNullException.ThrowIfNull(state);
         Current = new WorldState
         {
+            PendingDecisions = state.PendingDecisions.ToList(),
+            Crises = state.Crises.Select(c => c.Copy()).ToList(),
+            LastCrisisTick = state.LastCrisisTick,
             WorldId = state.WorldId,
             Name = state.Name,
             CreatedAt = state.CreatedAt,
@@ -152,6 +169,10 @@ public sealed class WorldManager : IWorldManager
         {
             _entities[entity.Id] = entity;
         }
+
+        Economic.GetIndicators().Restore(state.Economy ?? new());
+        Demographics.GetDemographics().Restore(state.Population ?? new());
+        PoliticalCulture.RestoreFactions(state.Factions?.Select(f => f.Copy()) ?? []);
 
         Countries.Clear();
         if (state.Countries != null)

@@ -14,6 +14,7 @@ using Republic.Core.Workspace.Models;
 public sealed class FullGameState
 {
     public string SaveName { get; set; } = "Autosave";
+    public Republic.Core.Time.TimeSystemState? Clock { get; set; }
     public ulong CurrentTick { get; set; }
     public DateTimeOffset SaveTimestamp { get; set; } = DateTimeOffset.UtcNow;
     public WorldState World { get; set; } = new();

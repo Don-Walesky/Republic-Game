@@ -10,6 +10,8 @@ public sealed class TimeSystemState
     /// </summary>
     public ulong CurrentTick { get; set; }
 
+    public TimeSpan? ControlledElapsed { get; set; }
+
     /// <summary>
     /// Gets or sets the accumulated real time not yet converted into ticks.
     /// </summary>
