@@ -37,6 +37,8 @@ public sealed partial class RepublicHost
         }
         if (ConstituencyAgenda.Pending(country, tick) is { } motion) yield return motion;
 
+        foreach (var proposal in CabinetAgenda.Pending(country, tick)) yield return proposal;
+
         foreach (var story in StoryCatalogue.Create())
         {
             if (country.StoryReceipts.Any(r => r.StoryId == story.Id)) continue;
@@ -62,7 +64,7 @@ public sealed partial class RepublicHost
     public StoryReceipt? SubmitStoryChoice(string playerId, string countryId, string storyId,
         string choiceId, string requestId)
     {
-        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128) return null;
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128 || requestId.StartsWith("system:", StringComparison.Ordinal)) return null;
         lock (_saveLock)
         {
             var country = GoverningCountry(playerId, countryId);
@@ -100,6 +102,9 @@ public sealed partial class RepublicHost
             var recent = accounts.Recent.ToArray();
             var crisis = country.NationalCrises.FirstOrDefault(c => c.Id == storyId);
             var original = crisis?.Copy();
+            var nominee = CabinetAgenda.Appointment(story, choiceId);
+            var capacity = nominee == null ? null : country.StateCapacity.Clone();
+            var hadVacancy = nominee != null && country.Cabinet.ContainsKey(nominee.Portfolio);
             DistrictProject? project = null;
             if (story.Category == "Constituency" && choiceId is "fund" or "temporary")
             {
@@ -114,6 +119,7 @@ public sealed partial class RepublicHost
                 {
                     country.ApprovalRating = after;
                     receipts.Add(receipt);
+                    if (nominee != null) country.AppointMinister(nominee);
                     if (project != null) country.DistrictProjects.Add(project);
                     if (before >= 35 && after < 35 && !country.NationalCrises.Any(c =>
                         c.TargetEntityId == country.Id && c.Category == CrisisCategory.Political && !c.IsResolved))
@@ -135,6 +141,12 @@ public sealed partial class RepublicHost
                     {
                         country.ApprovalRating = before;
                         receipts.Remove(receipt);
+                        if (nominee != null)
+                        {
+                            if (hadVacancy) country.Cabinet[nominee.Portfolio] = null;
+                            else country.Cabinet.Remove(nominee.Portfolio);
+                            country.StateCapacity = capacity!;
+                        }
                         if (project != null) country.DistrictProjects.Remove(project);
                         if (newUnrest != null) country.NationalCrises.Remove(newUnrest);
                         if (crisis != null && original != null)

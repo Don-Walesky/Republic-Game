@@ -52,6 +52,16 @@ func check_screens() -> void:
 			var online := preload("res://OnlineOffice.gd").new()
 			page.add_child(online)
 			await inspect(page)
+			var briefing := {"name":"Test Republic", "tick":120, "timeString":"Morning", "balance":100, "approvalRating":50,
+				"crises":[], "projects":[{"title":"Market road", "due":720, "temporary":false}], "infrastructure":0.3,
+				"cabinet":[{"name":"Bisi Adeyemi", "portfolio":"Finance", "competence":0.91, "integrity":0.94}],
+				"recent":[{"initiator":"Residents", "headline":"Petition unanswered", "approvalChange":-3}],
+				"decisions":[], "lines":[], "explanation":"Awaiting report"}
+			online.pending = "office"
+			online._received(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(briefing).to_utf8_buffer())
+			await inspect(page)
+			if not online.content.get_children().any(func(c): return c is Label and "10 min remaining" in c.text):
+				failures["project"] = "Project timer missing"
 			online._review("example", "fund", "Fund the contract and publish the findings. ".repeat(4))
 			await process_frame
 			if online.confirm.get_label().get_theme_font_size("font_size") < 21:

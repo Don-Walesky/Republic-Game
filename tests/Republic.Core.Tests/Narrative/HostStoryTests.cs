@@ -129,6 +129,66 @@ public sealed class HostStoryTests : IDisposable
         Assert.Equal(0.42, saved.StateCapacity.InfrastructureCondition!.Value, 6);
     }
 
+    [Fact]
+    public void InactionEscalatesOncePerDeadlineWithNoUnauthorizedSpending()
+    {
+        var time = RepublicClock.CreateControlled().CurrentTime;
+        var c = _host.World.Countries.First(x => x.Id == "north");
+        c.ApprovalRating = 37;
+        Assert.True(_host.AdvanceOffices(time, 3659));
+        Assert.Empty(c.StoryReceipts);
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.False(_host.AdvanceOffices(time, 3660));
+        Assert.Empty(c.StoryReceipts);
+        Assert.Empty(c.NationalCrises);
+        Assert.Equal(37, c.ApprovalRating);
+        _host.SaveFilePath = _path;
+        Assert.True(_host.AdvanceOffices(time, 3660));
+        Assert.True(_host.AdvanceOffices(time, 3660));
+        Assert.Equal("Residents", Assert.Single(c.StoryReceipts).Initiator);
+        Assert.Single(c.NationalCrises);
+        Assert.Null(_host.SubmitStoryChoice("north", "north", "district-0-petition", "defer", "late"));
+        Assert.True(_host.AdvanceOffices(time, 3960));
+        var hearing = _host.GetPendingStories("north", "north").Single(s => s.Id == "district-0-hearing");
+        Assert.Contains("60 min left", hearing.NarrativeText);
+        Assert.Contains(hearing.Choices, choice => choice.Id == "joint");
+        Assert.True(_host.AdvanceOffices(time, 7560));
+        Assert.Equal("Opposition caucus", c.StoryReceipts.Last().Initiator);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Assert.True(restored.AdvanceOffices(time, 11460));
+        var saved = restored.World.Countries.First(x => x.Id == "north");
+        Assert.Equal("Local press", saved.StoryReceipts.Last().Initiator);
+        Assert.Equal(28, saved.ApprovalRating);
+        Assert.Equal(100, saved.Treasury.Balance);
+        Assert.True(restored.AdvanceOffices(time, 97860));
+        Assert.Contains(restored.GetPendingStories("north", "north"), s => s.Id == "district-1-petition");
+    }
+
+    [Fact]
+    public void AppointeesInfluenceContractsAndInitiateRevenueReviewAfterRestart()
+    {
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 120 });
+        var nation = _host.World.Countries.First(x => x.Id == "north");
+        var oldCapacity = nation.StateCapacity.CivilServiceQuality;
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.Null(_host.SubmitStoryChoice("north", "north", "nominate-Finance", "adeyemi", "finance"));
+        Assert.Empty(nation.Cabinet);
+        Assert.Equal(oldCapacity, nation.StateCapacity.CivilServiceQuality);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", "nominate-Finance", "adeyemi", "finance"));
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", "nominate-Infrastructure", "okoro", "works"));
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", Gas, "nationalize", "field"));
+        Assert.Equal(-9_000_000, _host.SubmitStoryChoice("north", "north", "district-0-petition", "fund", "road")!.Cash);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        restored.UpdateClock(new NetworkClockSnapshot { Tick = 1019 });
+        Assert.DoesNotContain(restored.GetPendingStories("north", "north"), s => s.Id == "gas-review");
+        restored.UpdateClock(new NetworkClockSnapshot { Tick = 1020 });
+        Assert.Contains(restored.GetPendingStories("north", "north"), s => s.NarrativeText.Contains("Bisi Adeyemi"));
+        Assert.Equal(22_000_000, restored.SubmitStoryChoice("north", "north", "gas-review", "reserve", "review")!.Cash);
+        Assert.Null(restored.SubmitStoryChoice("north", "north", "gas-review", "share", "again"));
+        Assert.DoesNotContain(restored.GetPendingStories("south", "south"), s => s.Id == "gas-review");
+    }
+
     public void Dispose()
     {
         _host.Dispose();

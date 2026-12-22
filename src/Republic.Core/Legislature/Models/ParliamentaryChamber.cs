@@ -143,12 +143,19 @@ public sealed class ParliamentaryChamber
         }
         else if (normIncentive is "committee_chair" or "chair" or "committee")
         {
+            if (lawmaker.LoyaltyToOriginal > 50)
+                return (false, $"{lawmaker.Name} will not leave their party for a chair. Discuss constituency funding instead.");
+            if (Lawmakers.Any(m => m.HasDefectedToRulingParty && m.DefectionIncentive == "Committee Chairmanship (Institutional Power)"))
+                return (false, "The coalition committee chair is already occupied. Negotiate another incentive.");
+
             // Committee chairing causes minor internal ruling party friction
             country.HappinessRating = Math.Clamp(country.HappinessRating - 1.0, 0.0, 100.0);
             lawmaker.DefectionIncentive = "Committee Chairmanship (Institutional Power)";
         }
         else if (normIncentive is "executive_patronage" or "patronage" or "war_chest")
         {
+            if (lawmaker.LoyaltyToOriginal >= 70)
+                return (false, $"{lawmaker.Name} refuses patronage. Only a public constituency commitment will be considered.");
             const double cost = 150_000.0;
             if (country.Treasury.Balance < cost)
             {

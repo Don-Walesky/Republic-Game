@@ -11,6 +11,20 @@ using Xunit;
 
 public sealed class LegislatureChamberTests
 {
+    [Fact]
+    public void LoyaltyAndSingleChairPreventFreeMajority()
+    {
+        var c = new Country();
+        var chamber = c.Legislature;
+        var approval = c.HappinessRating;
+        Assert.False(chamber.CourtLawmaker("lawmaker_thorne", "committee_chair", c).Success);
+        Assert.True(chamber.CourtLawmaker("lawmaker_sterling", "committee_chair", c).Success);
+        Assert.False(chamber.CourtLawmaker("lawmaker_diallo", "committee_chair", c).Success);
+        Assert.Equal(Math.Max(0, approval - 1), c.HappinessRating);
+        Assert.False(chamber.HasWorkingMajority);
+        Assert.Equal(100, chamber.RulingPartySeats + chamber.IndependentSeats + chamber.OppositionSeats);
+    }
+
     private static RepublicTime CreateTestTime(int hour = 6)
     {
         var clock = RepublicClock.CreateControlled();

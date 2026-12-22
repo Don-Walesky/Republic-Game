@@ -160,6 +160,8 @@ func _received(result: int, status: int, _headers: PackedStringArray, body: Pack
 		return
 	signed_in = true
 	clock.text = state.timeString
+	for project in state.get("projects", []):
+		project.minutes_left = ceili(maxf(0, project.due - state.tick) / 60.0)
 	state.erase("tick")
 	state.erase("timeString")
 	var key := JSON.stringify(state)
@@ -176,10 +178,12 @@ func _render(state: Dictionary) -> void:
 	_text(content, "Treasury   R %.0f       /       Public approval   %.1f%%" % [state.balance, state.approvalRating], 27, GOLD)
 	for crisis in state.crises:
 		_text(content, "ALERT     %s    •    %s" % [crisis.title, crisis.stage], 25, Color("#ffb69a"))
+	for minister in state.get("cabinet", []):
+		_text(content, "%s    /    %s    /    Competence %.0f%%    /    Integrity %.0f%%" % [minister.portfolio, minister.name, minister.competence * 100, minister.integrity * 100], 22)
 	if not state.get("projects", []).is_empty():
 		_text(content, "District works    /    Infrastructure %.0f%%" % (state.infrastructure * 100), 27, GOLD)
 		for project in state.projects:
-			var progress := "Delivered" if project.completed != null else ("Awaiting public order" if state.approvalRating < 35 else "%d seconds remaining" % maxi(0, int(project.due) - int(state.tick)))
+			var progress := "Delivered" if project.get("completed") != null else ("Awaiting public order" if state.approvalRating < 35 else "%d min remaining" % project.minutes_left)
 			_text(content, "%s    /    %s    /    %s" % [project.title, "Temporary" if project.temporary else "Permanent", progress], 22)
 	_text(content, "Presidential agenda", 32)
 	if state.decisions.is_empty():
@@ -200,6 +204,9 @@ func _render(state: Dictionary) -> void:
 	if not state.recent.is_empty():
 		_text(content, "Recent decisions", 30, GOLD)
 	for receipt in state.recent:
+		if receipt.get("initiator") != null:
+			_text(content, "%s    /    Approval %+.1f points" % [receipt.headline, receipt.approvalChange], 22, GOLD)
+			continue
 		_text(content, "%s    •    R %+.0f    •    Approval %+.1f points" % [receipt.choiceId.capitalize(), receipt.cash, receipt.approvalChange], 22)
 
 func _review(story: String, choice: String, summary: String) -> void:

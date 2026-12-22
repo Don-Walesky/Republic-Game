@@ -3925,7 +3925,10 @@ func _update_policy_and_bills_modal(state: Dictionary) -> void:
 
 	# Update Lawmakers Floor Roster
 	var lawmakers_list = state.get("lawmakers", [])
+	if policy_modal:
+		policy_modal.custom_minimum_size.x = 1760
 	if lawmakers_vbox and lawmakers_list is Array and not lawmakers_list.is_empty():
+		var chair_taken: bool = lawmakers_list.any(func(member): return member is Dictionary and member.get("has_defected", false) and str(member.get("defection_incentive", "")).begins_with("Committee Chairmanship"))
 		for child in lawmakers_vbox.get_children():
 			child.queue_free()
 
@@ -3958,7 +3961,7 @@ func _update_policy_and_bills_modal(state: Dictionary) -> void:
 				var stance_lbl := Label.new()
 				stance_lbl.add_theme_font_size_override("font_size", 8)
 				stance_lbl.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9, 1.0))
-				stance_lbl.text = "Stance: %s" % l_stance
+				stance_lbl.text = "%s    /    Party loyalty %.0f%%" % [l_stance, float(lmk.get("loyalty", 0))]
 				info_vbox.add_child(stance_lbl)
 
 				hbox.add_child(info_vbox)
@@ -3972,19 +3975,22 @@ func _update_policy_and_bills_modal(state: Dictionary) -> void:
 				else:
 					var btn_grant := Button.new()
 					btn_grant.add_theme_font_size_override("font_size", 8)
-					btn_grant.text = "🏛️ District Grant (R250k | 0% Corrup)"
+					btn_grant.text = "Grant R250k"
 					btn_grant.pressed.connect(func(): _on_court_lawmaker_pressed(l_id, "district_grant"))
 					hbox.add_child(btn_grant)
 
 					var btn_chair := Button.new()
 					btn_chair.add_theme_font_size_override("font_size", 8)
-					btn_chair.text = "📜 Comm. Chair (Free | -1% Frict)"
+					btn_chair.text = "Chair occupied" if chair_taken else ("Chair declined" if float(lmk.get("loyalty", 60)) > 50 else "Chair (-1 approval)")
+					btn_chair.disabled = chair_taken or float(lmk.get("loyalty", 60)) > 50
 					btn_chair.pressed.connect(func(): _on_court_lawmaker_pressed(l_id, "committee_chair"))
 					hbox.add_child(btn_chair)
 
 					var btn_pat := Button.new()
 					btn_pat.add_theme_font_size_override("font_size", 8)
-					btn_pat.text = "💼 Patronage (R150k | +2.5% Corrup)"
+					btn_pat.text = "Patronage declined" if float(lmk.get("loyalty", 60)) >= 70 else "Patronage R150k"
+					btn_pat.disabled = float(lmk.get("loyalty", 60)) >= 70
+					btn_pat.tooltip_text = "Patronage increases corruption by 2.5 points."
 					btn_pat.pressed.connect(func(): _on_court_lawmaker_pressed(l_id, "executive_patronage"))
 					hbox.add_child(btn_pat)
 

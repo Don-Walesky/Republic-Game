@@ -3,6 +3,8 @@ namespace Republic.Core.Networking;
 using Republic.Core.Crises.Models;
 using Republic.Core.Crises.Services;
 using Republic.Core.Time;
+using Republic.Core.Narrative.Models;
+using Republic.Core.Narrative.Services;
 using Republic.Core.World.Models;
 
 public sealed partial class RepublicHost
@@ -35,9 +37,17 @@ public sealed partial class RepublicHost
             var old = _currentClock;
             _currentClock = NetworkClockSnapshot.FromRepublicTime(time, tick);
             var changes = new List<(Country Country, CrisisRecord? Before)>();
+            var interventions = new List<(Country Nation, double Approval, StoryReceipt Receipt)>();
             var deliveries = new List<(Country Country, int Index, DistrictProject Before, double? Condition)>();
             foreach (var c in World.Countries)
             {
+                if (_countryOwners.ContainsKey(c.Id) && !c.History.Career.Opposition &&
+                    ConstituencyAgenda.Expired(c, tick) is { } intervention)
+                {
+                    interventions.Add((c, c.ApprovalRating, intervention));
+                    c.ApprovalRating += intervention.ApprovalChange;
+                    c.StoryReceipts.Add(intervention);
+                }
                 // Work can resume once public order returns. Only permanent repairs improve capacity.
                 if (c.ApprovalRating >= 35)
                 {
@@ -60,8 +70,13 @@ public sealed partial class RepublicHost
                 if (created != null || episode?.Stage != before?.Stage)
                     changes.Add((c, created == null ? before : null));
             }
-            if ((changes.Count == 0 && deliveries.Count == 0) || TrySaveWorld()) return true;
+            if ((changes.Count == 0 && deliveries.Count == 0 && interventions.Count == 0) || TrySaveWorld()) return true;
             _currentClock = old;
+            foreach (var (nation, approval, receipt) in interventions)
+            {
+                nation.StoryReceipts.Remove(receipt);
+                nation.ApprovalRating = approval;
+            }
             foreach (var delivery in deliveries.AsEnumerable().Reverse())
             {
                 delivery.Country.DistrictProjects[delivery.Index] = delivery.Before;
@@ -87,6 +102,8 @@ public sealed partial class RepublicHost
             return new
             {
                 c.Name, c.Treasury.Balance, c.ApprovalRating, _currentClock.Tick, _currentClock.TimeString,
+                cabinet = c.Cabinet.Values.OfType<Republic.Core.Cabinet.Models.Minister>()
+                    .Select(m => new { m.Name, portfolio = m.Portfolio.ToString(), m.Competence, m.Integrity }).ToArray(),
                 projects = c.DistrictProjects.Where(p => p.Completed == null).Concat(
                     c.DistrictProjects.Where(p => p.Completed != null).TakeLast(3)).ToArray(),
                 infrastructure = c.StateCapacity.InfrastructureCondition ?? 0.3,

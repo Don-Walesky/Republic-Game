@@ -2820,9 +2820,9 @@ public sealed class Country
 
         // 3. Infrastructure -> Infrastructure Condition
         var infra = GetMinister(CabinetPortfolio.Infrastructure);
-        StateCapacity.InfrastructureCondition = infra != null
-            ? Math.Min(infra.Competence, infra.Experience)
-            : VacantPortfolioFactor;
+        var baseline = infra != null ? Math.Min(infra.Competence, infra.Experience) : VacantPortfolioFactor;
+        StateCapacity.InfrastructureCondition = Math.Min(1, baseline +
+            0.02 * DistrictProjects.Count(p => !p.Temporary && p.Completed != null));
     }
 
     /// <summary>
