@@ -115,8 +115,8 @@ func setup(host, path: String) -> void:
 	shade.hide()
 	shade.add_child(paper)
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	paper.offset_left = 304
-	paper.offset_right = -304
+	paper.offset_left = 210
+	paper.offset_right = -210
 	paper.offset_top = 64
 	paper.offset_bottom = -64
 	paper.add_theme_stylebox_override("panel", style("102235", "c09658", 32))

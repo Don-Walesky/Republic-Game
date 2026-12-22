@@ -20,7 +20,7 @@ var refresh := Timer.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		add_theme_constant_override("margin_" + side, 200 if side in ["left", "right"] else 62)
+		add_theme_constant_override("margin_" + side, 110 if side in ["left", "right"] else 62)
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(INK, 0.97)
@@ -84,6 +84,7 @@ func _text(parent: Control, value: String, size: int, color := Color.WHITE) -> v
 func _button(parent: Control, value: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = value
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_size_override("font_size", 22)
 	button.custom_minimum_size.y = 55
 	button.pressed.connect(action)
@@ -198,4 +199,5 @@ func _render(state: Dictionary) -> void:
 func _review(story: String, choice: String, summary: String) -> void:
 	selection = {"storyId": story, "choiceId": choice, "requestId": Crypto.new().generate_random_bytes(16).hex_encode()}
 	confirm.dialog_text = summary
-	confirm.popup_centered()
+	confirm.dialog_autowrap = true
+	confirm.popup_centered(Vector2i(880, 320))

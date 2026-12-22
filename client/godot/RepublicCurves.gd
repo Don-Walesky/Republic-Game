@@ -10,6 +10,7 @@ const DETAIL := 6
 static func apply(root: Control) -> void:
 	var source := ThemeDB.get_default_theme()
 	var rounded := Theme.new()
+	rounded.default_font_size = preload("res://InterfaceReadability.gd").BODY
 	for kind in ["Button", "OptionButton", "MenuButton", "LineEdit", "TextEdit",
 			"Panel", "PanelContainer", "PopupMenu", "PopupPanel", "ProgressBar",
 			"HScrollBar", "VScrollBar", "HSlider", "VSlider", "TabBar", "TabContainer",

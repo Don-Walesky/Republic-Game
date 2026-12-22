@@ -54,6 +54,18 @@ func run() -> void:
 	check(form.guide.last_key == "lost" and "Short by" in form.guide.title.text, "Defeat report")
 	await inspect_tab("election")
 	form._select_campaign_tab("decisions")
+	# A resolved election closes the campaign. Test approval in a fresh race.
+	change_scene_to_file("res://Auth.tscn")
+	await scene_changed
+	error = await Profiles.launch_test(0, self)
+	if not error.is_empty():
+		print(error)
+		quit(1)
+		return
+	await scene_changed
+	form = current_scene
+	form._select_campaign_tab("decisions")
+	count = form.decisions_box.get_child_count()
 	var before: float = form.campaign_time_remaining
 	form.decisions_box.get_child(0).find_children("*","Button",true,false)[0].pressed.emit()
 	check(form.decisions_box.get_child_count() == count - 1 and form.staff.last_change != "", "Approve and report")

@@ -66,7 +66,7 @@ func run() -> void:
 			await capture(title + "-room")
 			journal.room_view.hide()
 		print(title, " ", journal.paper.size, " ", journal.body.size)
-		if journal.body.get_child_count() == 0 or journal.paper.size.x > 1400:
+		if journal.body.get_child_count() == 0 or not root.get_visible_rect().encloses(journal.paper.get_global_rect()) or journal.body.size.x > journal.scroll.size.x + 1:
 			quit(1)
 			return
 	journal.open("Regions")

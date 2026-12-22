@@ -2166,11 +2166,12 @@ func _layout_header() -> void:
 	var below: float = layer.get_node("TopBar").size.y + 2
 	var room := $OfficeEnvironment as Control
 	room.offset_top = below
-	room.offset_bottom = -100
-	room.offset_left = 0 if journal.compact else 142
+	room.offset_bottom = -maxf(100, bottom_dock.get_combined_minimum_size().y)
+	bottom_dock.offset_top = room.offset_bottom
+	room.offset_left = 0 if journal.compact else maxf(142, nav_bar_panel.get_combined_minimum_size().x)
 	room.offset_right = 0 if journal.compact else -300
 	nav_bar_panel.position = Vector2(0, below)
-	nav_bar_panel.size = Vector2(142, room.size.y)
+	nav_bar_panel.size = Vector2(maxf(142, nav_bar_panel.get_combined_minimum_size().x), room.size.y)
 	news_rail.position = Vector2(room.position.x + room.size.x, below)
 	news_rail.size = Vector2(300, room.size.y)
 	_resize_dock(left_dock, is_left_dock_expanded())
@@ -2192,8 +2193,13 @@ func _ready() -> void:
 	$InterfaceLayer.move_child(news_rail, nav_bar_panel.get_index())
 	news_rail.size = Vector2(300, 880)
 	news_rail.setup()
-	Nav.install($InterfaceLayer/NavBarPanel/NavBarHBox, Nav.RAIL, Nav.ICONS, 52)
-	Nav.install($InterfaceLayer/BottomDock/BottomDockHBox/BottomNavPills, Nav.DOCK, Nav.SYMBOLS, 48)
+	Nav.install($InterfaceLayer/NavBarPanel/NavBarHBox, Nav.RAIL, Nav.ICONS, 36)
+	for button in $InterfaceLayer/NavBarPanel/NavBarHBox.get_children():
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	$InterfaceLayer/TopBar/TopBarHBox/CardEconomy.custom_minimum_size.x = 320
+	Nav.install($InterfaceLayer/BottomDock/BottomDockHBox/BottomNavPills, Nav.DOCK, Nav.SYMBOLS, 40)
 	# These destinations already have a permanent button on the office rail.
 	for duplicate in [btn_nav_overview, btn_nav_government, btn_nav_economy, btn_nav_diplomacy]:
 		duplicate.hide()

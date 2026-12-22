@@ -891,7 +891,7 @@ func _show_stage(stage: ScreenStage) -> void:
 		$PanelContainer/VBox/Header/TitleBox/Title.text = "REPUBLIC — CAMPAIGN HEADQUARTERS" if staff.visible else "THE ROAD TO POWER"
 		$PanelContainer/VBox/Header/TitleBox/Subtitle.text = "National election   /   50% required for victory" if staff.visible else "Electoral Registry & Sovereign Founding Commission"
 		if staff.visible:
-			$PanelContainer.offset_right = -442
+			$PanelContainer.offset_right = staff.offset_left - 22
 			var surface := StyleBoxFlat.new()
 			surface.bg_color = Color("091727e8")
 			surface.set_corner_radius_all(20)

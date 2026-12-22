@@ -76,6 +76,10 @@ func run() -> void:
 	check(guide.target == office.btn_nav_development, "Construction begins")
 	office.trigger_project_completion("National highway")
 	check(guide.title.text == "Project complete", "Construction complete")
+	office.journal.set_layout(false)
+	await process_frame
+	await process_frame
+	await process_frame
 	var room: Rect2 = office.get_node("OfficeEnvironment").get_global_rect()
 	check(office.nav_bar_panel.get_global_rect().end.y <= room.end.y + 1, "Rail above dock")
 	check(office.nav_bar_panel.get_global_rect().end.x <= room.position.x, "Rail fits")

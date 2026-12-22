@@ -29,7 +29,7 @@ func _ready() -> void:
 	add_child(card)
 	card.anchor_left = 1
 	card.anchor_right = 1
-	card.size.x = 398
+	card.size.x = 490
 	card.minimum_size_changed.connect(func(): card.size.y = card.get_combined_minimum_size().y)
 	card.position.y = 154
 	var column := VBoxContainer.new()
@@ -51,7 +51,7 @@ func _ready() -> void:
 	header.add_child(close)
 	for label in [title, message]:
 		column.add_child(label)
-		label.custom_minimum_size.x = 352
+		label.custom_minimum_size.x = 444
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_font_size_override("font_size", 23 if label == title else 18)
 		label.add_theme_color_override("font_color", Color.WHITE if label == title else Color("c7d9e7"))
@@ -109,7 +109,7 @@ func replay() -> void:
 	card.show()
 	card.size.y = 0
 	card.modulate.a = 0
-	card.offset_left = -406
+	card.offset_left = -498
 	card.offset_right = -8
 	motion = create_tween()
 	motion.tween_property(card, "position:x", card.position.x - 14, 0.38).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)

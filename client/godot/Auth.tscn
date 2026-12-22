@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c6xq5m8far2p1"]
 
-[ext_resource type="Script" uid="uid://dgwmnia56xnkc" path="res://Auth.gd" id="1_auth_script"]
+[ext_resource type="Script" path="res://Auth.gd" id="1_auth_script"]
 [ext_resource type="Texture2D" uid="uid://bc5lg4gpqmwdb" path="res://assets/branding/republic_banner_feathered.png" id="2_banner_tex"]
 
 [ext_resource type="Texture2D" path="res://assets/offices/campaign_hq.png" id="3_campaign"]

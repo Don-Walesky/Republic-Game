@@ -18,7 +18,7 @@ func setup(controller) -> void:
 	name = "CampaignStaff"
 	anchor_left = 1
 	anchor_right = 1
-	offset_left = -420
+	offset_left = -512
 	offset_right = -22
 	offset_top = 570
 	add_theme_constant_override("separation", 10)

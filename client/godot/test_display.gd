@@ -11,6 +11,10 @@ func inspect(page: Control) -> void:
 	for item in page.find_children("*", "Control", true, false):
 		if not item.is_visible_in_tree() or item.get_viewport() != root:
 			continue
+		if item is Label or item is Button or item is TextEdit or item is LineEdit or item is RichTextLabel:
+			var key := "normal_font_size" if item is RichTextLabel else "font_size"
+			if item.get_theme_font_size(key) < preload("res://InterfaceReadability.gd").BODY:
+				failures[item.get_path()] = "Text below body size"
 		var bounds: Rect2 = item.get_global_rect()
 		if item is ScrollContainer and item.get_h_scroll_bar().visible:
 			failures[item.name] = "scroll " + str(item.get_h_scroll_bar().max_value) + " in " + str(item.size.x)
@@ -43,6 +47,16 @@ func check_screens() -> void:
 		var page := (load("res://" + screen + ".tscn") as PackedScene).instantiate() as Control
 		root.add_child(page)
 		await inspect(page)
+		if screen == "Auth":
+			page.get_node("MainPanel").hide()
+			var online := preload("res://OnlineOffice.gd").new()
+			page.add_child(online)
+			await inspect(page)
+			online._review("example", "fund", "Fund the contract and publish the findings. ".repeat(4))
+			await process_frame
+			if online.confirm.get_label().get_theme_font_size("font_size") < 21:
+				failures["confirm"] = "Small confirmation"
+			online.confirm.hide()
 		if screen == "ExecutiveOffice":
 			var layer := page.get_node("InterfaceLayer")
 			var nav: Rect2 = layer.get_node("NavBarPanel").get_global_rect()
