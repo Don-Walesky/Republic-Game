@@ -29,6 +29,49 @@ public sealed class HostStoryTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("fund", "public", "contractor records", "completed work")]
+    [InlineData("defer", "written", "delay", "outstanding repairs")]
+    public void DistrictAgendaFollowsLocalDecisionsAcrossRestart(string action, string hearing, string demand, string report)
+    {
+        var north = _host.World.Countries.First(c => c.Id == "north");
+        north.Treasury.Deposit(20_000_000);
+        void Advance(RepublicHost host, ulong tick) => host.UpdateClock(new NetworkClockSnapshot { Tick = tick });
+        static string? Motion(RepublicHost host, string player = "north") =>
+            host.GetPendingStories(player, player).SingleOrDefault(s => s.Category == "Constituency")?.NarrativeText;
+
+        Advance(_host, 59);
+        Assert.Null(Motion(_host));
+        Advance(_host, 60);
+        Assert.Contains("petition", Motion(_host));
+        Assert.Null(_host.SubmitStoryChoice("south", "south", "district-0-petition", "fund", "poor"));
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", "district-0-petition", action, "first"));
+        Advance(_host, 359);
+        Assert.Null(Motion(_host));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Advance(restored, 360);
+        Assert.Contains(demand, Motion(restored));
+        Assert.Contains("petition", Motion(restored, "south"));
+        Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-hearing", hearing, "second"));
+        Advance(restored, 660);
+        Assert.Contains(report, Motion(restored));
+        Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-report", "file", "third"));
+        Advance(restored, 87059);
+        Assert.Null(Motion(restored));
+        Advance(restored, 87060);
+        Assert.Contains("clinics", Motion(restored));
+    }
+    [Fact]
+    public void UnansweredPetitionDrawsScrutinyAndCommitteeOffer()
+    {
+        _host.World.Countries.First(c => c.Id == "north").Treasury.Deposit(3_000_000);
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 959 });
+        Assert.Null(_host.SubmitStoryChoice("north", "north", "district-0-petition", "temporary", "early"));
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 960 });
+        var petition = _host.GetPendingStories("north", "north").Single(s => s.Category == "Constituency");
+        Assert.Contains("budget committee", petition.NarrativeText);
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", petition.Id, "temporary", "late"));
+    }
     public void Dispose()
     {
         _host.Dispose();

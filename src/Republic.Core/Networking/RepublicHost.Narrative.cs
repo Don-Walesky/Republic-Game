@@ -34,6 +34,8 @@ public sealed partial class RepublicHost
                 }]
             };
         }
+        if (ConstituencyAgenda.Pending(country, tick) is { } motion) yield return motion;
+
         foreach (var story in StoryCatalogue.Create())
         {
             if (country.StoryReceipts.Any(r => r.StoryId == story.Id)) continue;
