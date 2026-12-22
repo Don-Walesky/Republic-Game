@@ -128,6 +128,60 @@ public sealed class HostedGovernanceTests : IDisposable
         Act("north", "produce");
     }
 
+    [Fact]
+    public void CounteredContractResumesAfterSanctionsAndRestartWithoutPrepayment()
+    {
+        var time = RepublicClock.CreateControlled().CurrentTime;
+        Assert.True(_host.AdvanceOffices(time, 10));
+        Act("north", "produce");
+        Act("north", "list");
+        Act("south", "bid-3", "north");
+        var stale = Move("north", "sell-accept", "south");
+        Act("north", "counter", "south");
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "old"));
+        Assert.Equal(100_000_000, CountryOf("south").Treasury.Balance);
+        Act("south", "purchase-accept", "north");
+        Assert.Equal(99_000_000, CountryOf("south").Treasury.Balance);
+        Assert.True(_host.AdvanceOffices(time, 909));
+        Assert.Equal(25, CountryOf("south").Inventory.GetQuantity("Industrial supplies"));
+        Act("south", "Sanctioned", "north");
+        Assert.True(_host.AdvanceOffices(time, 910));
+        Assert.Equal(99_000_000, CountryOf("south").Treasury.Balance);
+        Act("south", "Recognized", "north");
+        _host.SaveFilePath = Path.Combine(_path, "bad.sav");
+        Assert.False(_host.AdvanceOffices(time, 911));
+        Assert.Equal(99_000_000, CountryOf("south").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Assert.True(_host.AdvanceOffices(time, 911));
+        Assert.True(_host.AdvanceOffices(time, 911));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Assert.True(restored.AdvanceOffices(time, 1811));
+        Assert.True(restored.AdvanceOffices(time, 2711));
+        var seller = restored.World.Countries.Single(c => c.Id == "north");
+        var buyer = restored.World.Countries.Single(c => c.Id == "south");
+        Assert.Empty(seller.SupplyOrders);
+        Assert.Equal(102_000_000, seller.Treasury.Balance);
+        Assert.Equal(96_000_000, buyer.Treasury.Balance);
+        Assert.Equal(100, buyer.Inventory.GetQuantity("Industrial supplies"));
+        Assert.Equal(0, seller.Inventory.GetQuantity("Industrial supplies"));
+    }
+
+    [Fact]
+    public void FirstAcceptedBidClosesRivalBidsAndCancellationStopsDelivery()
+    {
+        Act("north", "produce");
+        Act("north", "list");
+        Act("west", "bid-4", "north");
+        Act("south", "bid-3", "north");
+        Act("north", "sell-accept", "south");
+        Assert.Single(CountryOf("north").SupplyOrders);
+        Assert.Empty(Read("west").GetProperty("orders").EnumerateArray());
+        Act("north", "sell-cancel", "south");
+        Assert.True(_host.AdvanceOffices(RepublicClock.CreateControlled().CurrentTime, 900));
+        Assert.Equal(99_250_000, CountryOf("south").Treasury.Balance);
+        Assert.Equal(75, CountryOf("north").Inventory.GetQuantity("Industrial supplies"));
+    }
+
     public void Dispose()
     {
         _host.Dispose();

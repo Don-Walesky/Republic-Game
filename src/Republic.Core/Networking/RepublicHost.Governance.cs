@@ -9,15 +9,18 @@ public sealed partial class RepublicHost
     private const string Supplies = "Industrial supplies";
     private sealed record OfficeAction(string Id, string Section, string Text, string Verb, string? Target);
 
+    // Confirmations expire when the mandate, receipt history or specific offer changes.
+    private static OfficeAction Offer(Country c, string section, string verb, string text,
+        string? target = null, string? revision = null) =>
+        new($"{c.History.Career.Elections}/{c.StoryReceipts.Count}/{verb}/{target}/{revision}",
+            section, text, verb, target);
+
     private string Relation(string from, string to) =>
         _diplomacy.TryGetValue($"{from}:{to}", out var relation) ? relation.Status : "Unrecognized";
 
     private IEnumerable<OfficeAction> OfficeActions(Country c)
     {
         var career = c.History.Career;
-        // Any intervening receipt invalidates an old confirmation, including a competing sale.
-        OfficeAction Offer(string section, string verb, string text, string? target = null, string? revision = null) =>
-            new($"{career.Elections}/{c.StoryReceipts.Count}/{verb}/{target}/{revision}", section, text, verb, target);
         var used = c.StoryReceipts.Where(r => r.StoryId == "office" &&
                 r.ChoiceId.StartsWith($"{career.Elections}/", StringComparison.Ordinal))
             .Select(r => r.ChoiceId.Split('/').ElementAtOrDefault(2)).ToHashSet();
@@ -27,18 +30,19 @@ public sealed partial class RepublicHost
         {
             if (career.PlayedSeconds >= career.NextOutreach)
             {
-                yield return Offer("Opposition", "listen", "Meet district leaders   /   5 min cooldown");
-                yield return Offer("Opposition", "coalition", "Build a coalition   /   15 min cooldown");
-                yield return Offer("Opposition", "scrutiny", "Investigate spending   /   10 min cooldown");
+                yield return Offer(c, "Opposition", "listen", "Meet district leaders   /   5 min cooldown");
+                yield return Offer(c, "Opposition", "coalition", "Build a coalition   /   15 min cooldown");
+                yield return Offer(c, "Opposition", "scrutiny", "Investigate spending   /   10 min cooldown");
             }
             yield break;
         }
 
+        foreach (var order in TradeActions(c)) yield return order;
         foreach (var member in c.Legislature.Lawmakers.Where(m => !m.HasDefectedToRulingParty))
         {
-            yield return Offer("Assembly", "grant", $"District grant for {member.Name}   /   R250,000   /   +{member.SeatWeight} seats", member.Id);
+            yield return Offer(c, "Assembly", "grant", $"District grant for {member.Name}   /   R250,000   /   +{member.SeatWeight} seats", member.Id);
             if (member.LoyaltyToOriginal <= 50 && !c.Legislature.Lawmakers.Any(m => m.DefectionIncentive.StartsWith("Committee Chairmanship", StringComparison.Ordinal)))
-                yield return Offer("Assembly", "chair", $"Offer the committee chair to {member.Name}   /   -1 approval", member.Id);
+                yield return Offer(c, "Assembly", "chair", $"Offer the committee chair to {member.Name}   /   -1 approval", member.Id);
         }
         if (c.Legislature.HasWorkingMajority && c.PendingBill == null)
         {
@@ -46,19 +50,19 @@ public sealed partial class RepublicHost
             {
                 var verb = "bill-" + category;
                 if (!Used(verb))
-                    yield return Offer("Assembly", verb, $"{policy.Title}   /   R{policy.Cash:+#,0;-#,0;0}   /   {policy.Effect}");
+                    yield return Offer(c, "Assembly", verb, $"{policy.Title}   /   R{policy.Cash:+#,0;-#,0;0}   /   {policy.Effect}");
             }
         }
 
         if (!Used("produce"))
-            yield return Offer("Industry", "produce", "Manufacture 100 supply units   /   R2m   /   once per term");
+            yield return Offer(c, "Industry", "produce", "Manufacture 100 supply units   /   R2m   /   once per term");
         if (c.ExportListing != null)
-            yield return Offer("Industry", "withdraw", "Withdraw your export offer");
-        else if (c.Inventory.GetQuantity(Supplies) >= 100)
+            yield return Offer(c, "Industry", "withdraw", "Withdraw your export offer");
+        else if (!c.SupplyOrders.Any(o => o.Delivered > 0) && c.Inventory.GetQuantity(Supplies) >= 100)
         {
-            yield return Offer("Industry", "list", "Offer 100 supply units to the first eligible buyer for R5m");
+            yield return Offer(c, "Industry", "list", "Offer 100 supply units to the first eligible buyer for R5m");
             if (c.ArmedForces.CompositeReadiness < 100)
-                yield return Offer("Defense", "equip", "Equip the armed forces   /   100 supply units   /   +10 readiness up to 100");
+                yield return Offer(c, "Defense", "equip", "Equip the armed forces   /   100 supply units   /   +10 readiness up to 100");
         }
 
         foreach (var peer in World.Countries.Where(n => n.Id != c.Id && _countryOwners.ContainsKey(n.Id)))
@@ -66,17 +70,17 @@ public sealed partial class RepublicHost
             var status = Relation(c.Id, peer.Id);
             var revision = $"{peer.History.Career.Elections}-{Relation(peer.Id, c.Id)}";
             if (status != "Recognized")
-                yield return Offer("Diplomacy", "Recognized", $"Normalize relations with {peer.Name} and end your sanctions or alliance offer", peer.Id, revision);
+                yield return Offer(c, "Diplomacy", "Recognized", $"Normalize relations with {peer.Name} and end your sanctions or alliance offer", peer.Id, revision);
             if (status != "Sanctioned")
-                yield return Offer("Diplomacy", "Sanctioned", $"Sanction {peer.Name} and block bilateral trade", peer.Id, revision);
+                yield return Offer(c, "Diplomacy", "Sanctioned", $"Sanction {peer.Name} and block bilateral trade", peer.Id, revision);
             if (!Embargoed(c.Id, peer.Id) && status != "AllianceOffered")
-                yield return Offer("Diplomacy", "AllianceOffered", $"Offer a mutual defense alliance to {peer.Name}", peer.Id, revision);
+                yield return Offer(c, "Diplomacy", "AllianceOffered", $"Offer a mutual defense alliance to {peer.Name}", peer.Id, revision);
             if (peer.ExportListing is { } listing && !Embargoed(c.Id, peer.Id) && !peer.History.Career.Opposition)
-                yield return Offer("Industry", "buy", $"Buy 100 supply units from {peer.Name}   /   R5m", peer.Id, listing);
-            yield return Offer("Intelligence", "assess", $"Assess {peer.Name} military readiness   /   " +
+                yield return Offer(c, "Industry", "buy", $"Buy 100 supply units from {peer.Name}   /   R5m", peer.Id, listing);
+            yield return Offer(c, "Intelligence", "assess", $"Assess {peer.Name} military readiness   /   " +
                 (AreAllied(c.Id, peer.Id) ? "free allied briefing" : "R1m"), peer.Id, revision);
             if (AreAllied(c.Id, peer.Id) && !Used("exercise") && !peer.History.Career.Opposition)
-                yield return Offer("Defense", "exercise", $"Joint exercise with {peer.Name}   /   R3m   /   both gain 5 readiness", peer.Id, revision);
+                yield return Offer(c, "Defense", "exercise", $"Joint exercise with {peer.Name}   /   R3m   /   both gain 5 readiness", peer.Id, revision);
         }
     }
 
@@ -98,7 +102,7 @@ public sealed partial class RepublicHost
             var committed = false;
             try
             {
-                committed = CommitOffice(source, action.Verb is "buy" or "exercise" ? target : null, (c, peer) =>
+                committed = CommitOffice(source, action.Section == "Contracts" || action.Verb is "buy" or "exercise" ? target : null, (c, peer) =>
                 {
                     var cash = c.Treasury.Balance;
                     var approval = c.ApprovalRating;
@@ -127,6 +131,7 @@ public sealed partial class RepublicHost
     private string? ApplyOfficeAction(Country c, Country? peer, OfficeAction action)
     {
         var time = _currentClock.SimulationTime ?? c.FoundingTime;
+        if (action.Section == "Contracts" && peer != null) return Negotiate(c, peer, action);
         switch (action.Verb)
         {
             case "coalition": case "listen": case "scrutiny":
@@ -151,6 +156,7 @@ public sealed partial class RepublicHost
                 return "Export offer opened";
             case "withdraw":
                 c.ExportListing = null;
+                c.SupplyOrders.Clear();
                 return "Export offer withdrawn";
             case "equip":
                 if (!c.Inventory.TryRemove(Supplies, 100)) return null;
@@ -189,6 +195,7 @@ public sealed partial class RepublicHost
                 var terms = new FlexibleTradeTerms(peer.Id, c.Id, Supplies, 100, currencyPayment: -5_000_000, createdAt: time);
                 if (!SettleSpot(terms, peer.Treasury, c.Treasury)) return null;
                 peer.ExportListing = null;
+                peer.SupplyOrders.Clear();
                 var sale = $"Sold 100 supply units to {c.Name}";
                 peer.Accounts.Book(peer, sale, 5_000_000, 0);
                 NotifyPartner(peer, sale, 5_000_000);

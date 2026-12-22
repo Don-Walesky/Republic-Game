@@ -131,7 +131,20 @@ try {
     const sold = await call("office",seller);
     assert.equal(sold.balance,active.balance+3_000_000);
     assert.equal(sold.listed,false);
-    console.log(JSON.stringify({seed,players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    await login(rival);
+    for (const verb of ["produce","list"])
+        await call("decision",rival,await order(rival,verb));
+    await call("decision",seller,await order(seller,"bid-3"));
+    await call("decision",rival,await order(rival,"counter"));
+    const contract = await order(seller,"purchase-accept");
+    const firstShipment = await call("decision",seller,contract);
+    assert.equal(firstShipment.cash,-1_000_000);
+    assert.equal((await call("office",rival)).supplies,75);
+    assert.equal((await call("office",seller)).supplies,25);
+    assert.deepEqual((await call("office",buyer)).orders,[]);
+    await call("decision",seller,await order(seller,"purchase-cancel"));
+    assert.deepEqual((await call("office",rival)).orders,[]);
+    console.log(JSON.stringify({seed,contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

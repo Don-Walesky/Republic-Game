@@ -391,6 +391,7 @@ public sealed class Country
     /// </summary>
     public double GrossDomesticProduct { get; set; } = 450_000_000_000.0;
     public List<Republic.Core.Crises.Models.CrisisRecord> NationalCrises { get; init; } = [];
+    public List<SupplyOrder> SupplyOrders { get; init; } = [];
     public string? ExportListing { get; set; }
     public List<DistrictProject> DistrictProjects { get; init; } = [];
     public List<Republic.Core.Narrative.Models.StoryReceipt> StoryReceipts { get; init; } = [];

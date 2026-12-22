@@ -70,7 +70,7 @@ public sealed partial class RepublicHost
                 if (created != null || episode?.Stage != before?.Stage)
                     changes.Add((c, created == null ? before : null));
             }
-            if ((changes.Count == 0 && deliveries.Count == 0 && interventions.Count == 0) || TrySaveWorld()) return true;
+            if ((changes.Count == 0 && deliveries.Count == 0 && interventions.Count == 0) || TrySaveWorld()) return DeliverOrders(tick);
             _currentClock = old;
             foreach (var (nation, approval, receipt) in interventions)
             {
@@ -114,6 +114,7 @@ public sealed partial class RepublicHost
                 ruling = c.RulingParty?.Name, seats = c.Legislature.RulingPartySeats,
                 readiness = c.ArmedForces.CompositeReadiness, supplies = c.Inventory.GetQuantity(Supplies),
                 listed = c.ExportListing != null,
+                orders = OrderReport(c).ToArray(),
                 actions = OfficeActions(c).ToArray(),
                 standings = World.Countries.Where(n => _countryOwners.ContainsKey(n.Id))
                     .Select(n => new { n.Name, strength = n.GetNationalStrength().Total, home = n.Id == c.Id,

@@ -234,6 +234,8 @@ func _governance(state: Dictionary) -> void:
 	else:
 		_text(content, "Approval and permanent works affect the ballot every 12 active hours. A majority of 51 seats unlocks legislation.", 22)
 	_text(content, "Readiness %.1f%%    /    Supplies %d%s" % [state.readiness, state.supplies, "    /    100 listed for sale" if state.listed else ""], 22)
+	for order in state.get("orders", []):
+		_text(content, order, 22, GOLD)
 	var sections := ["Agenda", "Standings"]
 	for action in state.actions:
 		if not sections.has(action.section):

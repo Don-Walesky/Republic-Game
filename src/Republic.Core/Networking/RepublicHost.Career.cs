@@ -75,6 +75,7 @@ public sealed partial class RepublicHost
             foreach (var seat in c.Cabinet.Keys.ToArray()) c.VacatePortfolio(seat);
             c.ActiveAppointment = null;
             c.ExportListing = null;
+            c.SupplyOrders.RemoveAll(o => o.Delivered == 0);
             c.Legislature = new();
         }
         career.ReviewedProjects = delivered;
