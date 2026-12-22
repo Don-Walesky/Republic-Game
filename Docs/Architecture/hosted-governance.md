@@ -1,0 +1,16 @@
+# Hosted governance and international play
+
+The signed-in office receives server-generated actions with each briefing. Each action is checked against the latest role, term, receipt count, target and applicable offer. Existing request IDs return their saved receipt only for the same action. The service stages the affected country records under the shared save lock. A failed save restores the prior records, treasury references and diplomatic status.
+
+| Area | Rules |
+| --- | --- |
+| Assembly | Use constituency grants and a single eligible committee chair to reach 51 seats. A majority opens the existing seven policy categories, each once per term. Bills use the country vote and national accounts. |
+| Industry | Produce 100 industrial supplies for R2m once per term. List 100 units for R5m, withdraw, or use them for readiness. The first eligible purchase settles cash and goods together. |
+| Diplomacy | Recognition contributes to national strength. Sanctions by either side block trade. They do not erase the historical recognition of sovereignty. Both players must offer an alliance for it to take effect. |
+| Defense | Equipment uses 100 supplies for ten readiness points. A joint exercise costs the initiator R3m once per term and adds five points to both allies. A hosted border deployment adds five points. Readiness caps at 100. |
+| Intelligence | A private assessment costs R1m, waived for allies. It reports a readiness range at a specific tick. Other countries do not receive the report. |
+| Standings | Public comparison uses composite national strength, country names and bilateral diplomatic positions. Treasury balances, internal approval and private decisions stay out of standings. |
+
+The initial market offers one fixed lot size and price. Negotiated prices, recurring deliveries, combat and a complete transfer of every local command remain outside this hosted release. The server still runs the local and hosted modes as separate worlds. Player correspondence is unchanged.
+
+Verification uses HostedGovernanceTests, the extended Tools/test-office.mjs five-player HTTP restart test, and the Godot display suite. These checks do not establish production capacity. Each office action serializes the participating countries and writes a world save, so larger lobbies need throughput testing.

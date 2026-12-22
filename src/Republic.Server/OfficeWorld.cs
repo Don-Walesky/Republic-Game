@@ -23,7 +23,7 @@ sealed class OfficeWorld : BackgroundService
             var now = _clock.CurrentTime;
             var country = Country.Found(player.Name, now, id, treasury: new RepuTreasury(100_000_000, id),
                 profile: new CountryProfile(player.Name, population: 15_000_000, foundingTime: now),
-                party: new() { Name = "Founding Coalition" }, happinessRating: 38);
+                party: new() { Name = "Founding Coalition", Support = 55 }, happinessRating: 38);
             country.History.Career.Identify(country, player.Id);
             if (!Host.ProvisionOffice(player.Id, country)) throw new InvalidDataException("World ownership mismatch.");
         }

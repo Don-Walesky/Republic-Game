@@ -105,7 +105,33 @@ try {
         await call("logout",c,{});
         await call("office",c,null,401);
     }));
-    console.log(JSON.stringify({seed,players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed"}));
+    const [seller,buyer,rival] = clients;
+    await call("active",seller,{},401);
+    await Promise.all([seller,buyer,rival].map(login));
+    const active = await call("active",seller,{});
+    assert.equal(active.standings.length, clients.length);
+    assert.ok(active.standings.every(n => !("balance" in n) && !("approvalRating" in n)));
+    const order = async (client,verb) => {
+        const state = await call("office",client);
+        const action = state.actions.find(a=>a.verb===verb);
+        assert.ok(action,verb);
+        return {storyId:"office",choiceId:action.id,requestId:verb};
+    };
+    for (const verb of ["produce","list"])
+        await call("decision",seller,await order(seller,verb));
+    const [buy,late] = await Promise.all([order(buyer,"buy"),order(rival,"buy")]);
+    const sale = await call("decision",buyer,buy);
+    assert.equal(sale.cash,-5_000_000);
+    await call("decision",rival,late,409);
+    await stop();
+    await start();
+    await Promise.all([seller,buyer].map(login));
+    assert.deepEqual(await call("decision",buyer,buy), sale);
+    assert.equal((await call("office",buyer)).supplies,100);
+    const sold = await call("office",seller);
+    assert.equal(sold.balance,active.balance+3_000_000);
+    assert.equal(sold.listed,false);
+    console.log(JSON.stringify({seed,players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

@@ -10,7 +10,8 @@ internal static class ConstituencyAgenda
     private static ulong Opens(Country country, StoryReceipt? last, int phase)
     {
         var start = last?.Tick ?? (ulong)Math.Max(0, country.FoundingTime.ElapsedDuration.TotalSeconds);
-        return start + (last == null ? 60UL : phase == 0 ? 86400UL : 300UL);
+        var opens = start + (last == null ? 60UL : phase == 0 ? 86400UL : 300UL);
+        return Math.Max(opens, country.History.Career.ReturnedToOfficeAt);
     }
 
     // No spending or presidential signature is implied by a stakeholder closing a case.

@@ -45,6 +45,12 @@ public sealed partial class RepublicHost
             if ((story.PrerequisiteTick > 0 && tick >= story.PrerequisiteTick)
                 || country.StoryReceipts.Any(r => r.FollowUpEventId == story.Id))
             {
+                if (story.Id == "story-border-skirmish")
+                    story.Choices[0] = new StoryChoice
+                    {
+                        Id = "deploy", Text = "Deploy a task force (+5 military readiness up to 100)",
+                        Effects = story.Choices[0].Effects, OutcomeDescription = story.Choices[0].OutcomeDescription
+                    };
                 story.IsTriggered = true;
                 yield return story;
             }
@@ -102,6 +108,8 @@ public sealed partial class RepublicHost
             var recent = accounts.Recent.ToArray();
             var crisis = country.NationalCrises.FirstOrDefault(c => c.Id == storyId);
             var original = crisis?.Copy();
+            var deployment = storyId == "story-border-skirmish" && choiceId == "deploy"
+                ? country.ArmedForces.Branches.Select(b => (Branch: b, Before: b.ReadinessScore)).ToArray() : [];
             var nominee = CabinetAgenda.Appointment(story, choiceId);
             var capacity = nominee == null ? null : country.StateCapacity.Clone();
             var hadVacancy = nominee != null && country.Cabinet.ContainsKey(nominee.Portfolio);
@@ -118,6 +126,7 @@ public sealed partial class RepublicHost
                 try
                 {
                     country.ApprovalRating = after;
+                    foreach (var unit in deployment) unit.Branch.ReadinessScore = Math.Min(100, unit.Before + 5);
                     receipts.Add(receipt);
                     if (nominee != null) country.AppointMinister(nominee);
                     if (project != null) country.DistrictProjects.Add(project);
@@ -140,6 +149,7 @@ public sealed partial class RepublicHost
                     if (!saved)
                     {
                         country.ApprovalRating = before;
+                        foreach (var unit in deployment) unit.Branch.ReadinessScore = unit.Before;
                         receipts.Remove(receipt);
                         if (nominee != null)
                         {

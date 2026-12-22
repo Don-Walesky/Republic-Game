@@ -7,6 +7,8 @@ public sealed class ElectoralCareer
     public const long Period = 12L * 3600;
     private const long LegacyPeriod = 5000L * 3600;
     public long? TermStartedAt { get; set; }
+    public ulong ReturnedToOfficeAt { get; set; }
+    public int ReviewedProjects { get; set; }
     public bool RoadVerdictRecorded { get; set; }
     public string LastAccountability { get; set; } = "";
     public long PlayedSeconds { get; set; }

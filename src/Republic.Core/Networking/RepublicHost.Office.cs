@@ -96,7 +96,7 @@ public sealed partial class RepublicHost
     {
         lock (_saveLock)
         {
-            if (!_playerCountries.TryGetValue(player, out var id) || GoverningCountry(player, id) is not { } c)
+            if (OwnedOffice(player) is not { } c)
                 return null;
             var strength = c.GetNationalStrength();
             return new
@@ -110,7 +110,16 @@ public sealed partial class RepublicHost
                 strength.Lines, strength.Explanation, strength.Provisional,
                 crises = c.NationalCrises.Where(x => !x.IsResolved)
                     .Select(x => new { x.Title, stage = x.Stage.ToString(), x.TriggeredAtTick }).ToArray(),
-                decisions = PendingStories(c, _currentClock.Tick).ToList(),
+                career = c.History.Career.Report(c),
+                ruling = c.RulingParty?.Name, seats = c.Legislature.RulingPartySeats,
+                readiness = c.ArmedForces.CompositeReadiness, supplies = c.Inventory.GetQuantity(Supplies),
+                listed = c.ExportListing != null,
+                actions = OfficeActions(c).ToArray(),
+                standings = World.Countries.Where(n => _countryOwners.ContainsKey(n.Id))
+                    .Select(n => new { n.Name, strength = n.GetNationalStrength().Total, home = n.Id == c.Id,
+                        relation = Relation(c.Id, n.Id), incoming = Relation(n.Id, c.Id) })
+                    .OrderByDescending(n => n.strength).ThenBy(n => n.Name).ToArray(),
+                decisions = c.History.Career.Opposition ? [] : PendingStories(c, _currentClock.Tick).ToList(),
                 recent = c.StoryReceipts.TakeLast(5).Reverse().ToArray()
             };
         }

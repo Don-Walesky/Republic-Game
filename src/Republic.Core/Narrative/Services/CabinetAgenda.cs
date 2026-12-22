@@ -34,6 +34,7 @@ internal static class CabinetAgenda
         foreach (var slate in Slate.GroupBy(c => c.Office))
         {
             var id = "nominate-" + slate.Key;
+            if (country.History.Career.Elections > 0) id += "-" + country.History.Career.Elections;
             if (country.GetMinister(slate.Key) != null || country.StoryReceipts.Any(r => r.StoryId == id)) continue;
             var finance = slate.Key == CabinetPortfolio.Finance;
             yield return new StoryEvent

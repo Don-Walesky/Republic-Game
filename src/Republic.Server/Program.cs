@@ -108,11 +108,19 @@ app.MapGet("/api/office", (HttpContext ctx, OfficeWorld world) =>
     var office = world.Host.ReadOffice(session!.Player);
     return office == null ? Results.StatusCode(403) : Results.Ok(office);
 });
+app.MapPost("/api/active", (HttpContext ctx, OfficeWorld world) =>
+{
+    if (!Authorized(ctx, out var session)) return Results.Unauthorized();
+    var office = world.Host.ActiveOffice(session!.Player);
+    return office == null ? Results.Conflict() : Results.Ok(office);
+});
 app.MapPost("/api/decision", (HttpContext ctx, OfficeWorld world, Command command) =>
 {
     if (!Authorized(ctx, out var session)) return Results.Unauthorized();
     var player = session!.Player;
-    var result = world.Host.SubmitStoryChoice(player, OfficeWorld.CountryId(player),
+    var result = command.StoryId == "office"
+        ? world.Host.SubmitOfficeAction(player, command.ChoiceId, command.RequestId)
+        : world.Host.SubmitStoryChoice(player, OfficeWorld.CountryId(player),
         command.StoryId, command.ChoiceId, command.RequestId);
     return result == null ? Results.Conflict() : Results.Ok(result);
 });

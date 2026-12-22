@@ -11,6 +11,7 @@ var origin := ""
 var pending := ""
 var signed_in := false
 var last_view := ""
+var selected_section := "Agenda"
 var login_name := LineEdit.new()
 var secret := LineEdit.new()
 var confirm := ConfirmationDialog.new()
@@ -64,8 +65,8 @@ func _ready() -> void:
 	add_child(refresh)
 	refresh.wait_time = 5
 	refresh.timeout.connect(func():
-		if signed_in and pending.is_empty() and not confirm.visible:
-			_request("office"))
+		if signed_in and pending.is_empty() and not confirm.visible and get_window().has_focus():
+			_request("active"))
 	refresh.start()
 	if OS.has_feature("web"):
 		origin = str(JavaScriptBridge.eval("window.location.origin"))
@@ -85,7 +86,10 @@ func _text(parent: Control, value: String, size: int, color := Color.WHITE) -> v
 func _button(parent: Control, value: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = value
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if parent is HFlowContainer:
+		button.custom_minimum_size.x = 184
+	else:
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_size_override("font_size", 22)
 	button.custom_minimum_size.y = 55
 	button.pressed.connect(action)
@@ -98,6 +102,7 @@ func _clear() -> void:
 
 func _login() -> void:
 	signed_in = false
+	selected_section = "Agenda"
 	last_view = ""
 	clock.text = ""
 	confirm.hide()
@@ -155,11 +160,17 @@ func _received(result: int, status: int, _headers: PackedStringArray, body: Pack
 		notice.text = "The server sent an unreadable response."
 		return
 	if route == "decision":
-		notice.text = "Decision recorded    •    R %+.0f    •    Approval %+.1f points" % [state.cash, state.approvalChange]
+		notice.text = ("%s" % state.headline if state.get("headline") != null else "Decision recorded") + "    •    R %+.0f    •    Approval %+.1f points" % [state.cash, state.approvalChange]
 		_request("office")
 		return
 	signed_in = true
 	clock.text = state.timeString
+	if state.has("career"):
+		var career: Dictionary = state.career
+		clock.text += "    /    Ballot in " + preload("res://PlayingTime.gd").duration(int(career.seconds_remaining))
+		career.erase("seconds_remaining")
+		career.erase("played_seconds")
+		career.outreach_wait = ceili(career.outreach_wait / 60.0)
 	for project in state.get("projects", []):
 		project.minutes_left = ceili(maxf(0, project.due - state.tick) / 60.0)
 	state.erase("tick")
@@ -185,7 +196,11 @@ func _render(state: Dictionary) -> void:
 		for project in state.projects:
 			var progress := "Delivered" if project.get("completed") != null else ("Awaiting public order" if state.approvalRating < 35 else "%d min remaining" % project.minutes_left)
 			_text(content, "%s    /    %s    /    %s" % [project.title, "Temporary" if project.temporary else "Permanent", progress], 22)
-	_text(content, "Presidential agenda", 32)
+	if state.has("career"):
+		_governance(state)
+		if selected_section != "Agenda":
+			return
+	_text(content, "Opposition briefing" if state.get("career", {}).get("opposition", false) else "Presidential agenda", 32)
 	if state.decisions.is_empty():
 		_text(content, "No decisions pending. This briefing refreshes automatically.", 23)
 	for event in state.decisions:
@@ -205,9 +220,46 @@ func _render(state: Dictionary) -> void:
 		_text(content, "Recent decisions", 30, GOLD)
 	for receipt in state.recent:
 		if receipt.get("initiator") != null:
-			_text(content, "%s    /    Approval %+.1f points" % [receipt.headline, receipt.approvalChange], 22, GOLD)
+			_text(content, "%s    /    R %+.0f    /    Approval %+.1f points" % [receipt.headline, receipt.get("cash", 0), receipt.approvalChange], 22, GOLD)
 			continue
 		_text(content, "%s    •    R %+.0f    •    Approval %+.1f points" % [receipt.choiceId.capitalize(), receipt.cash, receipt.approvalChange], 22)
+
+func _governance(state: Dictionary) -> void:
+	var career: Dictionary = state.career
+	_text(content, "Term %d    /    %s    /    %s governs    /    %d ruling seats" % [career.cycle, "Opposition" if career.opposition else "President", state.ruling, state.seats], 24, GOLD)
+	if career.last_accountability:
+		_text(content, career.last_accountability, 22)
+	if career.opposition:
+		_text(content, "Your party has %.1f%% support. Organize for the next election. Next outreach in %d min." % [career.player_support, career.outreach_wait], 22)
+	else:
+		_text(content, "Approval and permanent works affect the ballot every 12 active hours. A majority of 51 seats unlocks legislation.", 22)
+	_text(content, "Readiness %.1f%%    /    Supplies %d%s" % [state.readiness, state.supplies, "    /    100 listed for sale" if state.listed else ""], 22)
+	var sections := ["Agenda", "Standings"]
+	for action in state.actions:
+		if not sections.has(action.section):
+			sections.append(action.section)
+	if not sections.has(selected_section):
+		selected_section = "Agenda"
+	var tabs := HFlowContainer.new()
+	content.add_child(tabs)
+	for section in sections:
+		_button(tabs, str(section), _select_section.bind(section, state))
+	if selected_section != "Agenda":
+		_text(content, selected_section, 28, GOLD)
+	if selected_section == "Standings":
+		for nation in state.standings:
+			var relation := "Your country" if nation.home else "Your position %s    /    Their position %s" % [nation.relation, nation.incoming]
+			if not nation.home and nation.relation == "AllianceOffered" and nation.incoming == "AllianceOffered":
+				relation = "Mutual defense alliance"
+			_text(content, "%s    /    Strength %.1f%%    /    %s" % [nation.name, nation.strength * 100, relation], 22)
+	for action in state.actions:
+		if action.section == selected_section:
+			_button(content, action.text, _review.bind("office", action.id, action.text))
+
+func _select_section(section: String, state: Dictionary) -> void:
+	selected_section = section
+	_render(state)
+	scroll.scroll_vertical = 0
 
 func _review(story: String, choice: String, summary: String) -> void:
 	selection = {"storyId": story, "choiceId": choice, "requestId": Crypto.new().generate_random_bytes(16).hex_encode()}

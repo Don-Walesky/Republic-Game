@@ -1,0 +1,137 @@
+namespace Republic.Core.Tests.Networking;
+
+using System.Text.Json;
+using Republic.Core.Economy.Treasury;
+using Republic.Core.Networking;
+using Republic.Core.Time;
+using Republic.Core.World.Models;
+
+public sealed class HostedGovernanceTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.sav");
+    private readonly RepublicHost _host;
+    private Country CountryOf(string id) => _host.World.Countries.Single(c => c.Id == id);
+    private JsonElement Read(string id) => JsonSerializer.SerializeToElement(_host.ReadOffice(id), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    private string Move(string who, string verb, string? target = null) =>
+        Read(who).GetProperty("actions").EnumerateArray().First(a => a.GetProperty("verb").GetString() == verb &&
+            (target == null || a.GetProperty("target").GetString() == target)).GetProperty("id").GetString()!;
+    private void Act(string who, string verb, string? target = null) =>
+        Assert.NotNull(_host.SubmitOfficeAction(who, Move(who, verb, target), Guid.NewGuid().ToString()));
+
+    public HostedGovernanceTests()
+    {
+        _host = new RepublicHost(saveFilePath: _path);
+        foreach (var id in new[] { "north", "south", "west" })
+        {
+            var c = new Country { Id = id, Name = id, FoundingTime = RepublicClock.CreateControlled().CurrentTime,
+                RulingParty = new() { Name = "Union", Support = 55 }, HappinessRating = 38,
+                Treasury = new RepuTreasury(100_000_000, id) };
+            c.History.Career.Identify(c, id);
+            Assert.True(_host.ProvisionOffice(id, c));
+        }
+    }
+
+    [Fact]
+    public void OneListingOneBuyerAndAtomicRollback()
+    {
+        Act("north", "produce");
+        Act("north", "list");
+        var first = Move("south", "buy", "north");
+        var second = Move("west", "buy", "north");
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.Null(_host.SubmitOfficeAction("south", first, "buy"));
+        Assert.Equal(98_000_000, CountryOf("north").Treasury.Balance);
+        Assert.Equal(100_000_000, CountryOf("south").Treasury.Balance);
+        Assert.NotNull(CountryOf("north").ExportListing);
+        _host.SaveFilePath = _path;
+        var receipt = _host.SubmitOfficeAction("south", first, "buy");
+        Assert.NotNull(receipt);
+        Assert.Null(_host.SubmitOfficeAction("west", second, "buy"));
+        Assert.Equal(103_000_000, CountryOf("north").Treasury.Balance);
+        Assert.Equal(95_000_000, CountryOf("south").Treasury.Balance);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Assert.Equal(receipt, restored.SubmitOfficeAction("south", first, "buy"));
+        Assert.Equal(100, restored.World.Countries.Single(c => c.Id == "south").Inventory.GetQuantity("Industrial supplies"));
+        Assert.Null(restored.World.Countries.Single(c => c.Id == "north").ExportListing);
+    }
+
+    [Fact]
+    public void SanctionsAndMutualConsentChangeTradeDefenseAndIntelligence()
+    {
+        Act("north", "produce");
+        Act("north", "list");
+        var stale = Move("south", "buy", "north");
+        Act("north", "Sanctioned", "south");
+        Assert.Null(_host.SubmitOfficeAction("south", stale, "buy"));
+        Act("south", "assess", "north");
+        Assert.Equal(99_000_000, CountryOf("south").Treasury.Balance);
+        Act("north", "Recognized", "south");
+        Assert.True(CountryOf("north").HasRelation("south"));
+        Act("north", "AllianceOffered", "south");
+        Assert.False(_host.AreAllied("north","south"));
+        Act("south", "AllianceOffered", "north");
+        Assert.True(_host.AreAllied("north","south"));
+        Act("south", "assess", "north");
+        Assert.Equal(99_000_000, CountryOf("south").Treasury.Balance);
+        var before = CountryOf("north").ArmedForces.CompositeReadiness;
+        Act("south", "exercise", "north");
+        Assert.Equal(Math.Min(100, before + 5), CountryOf("north").ArmedForces.CompositeReadiness);
+        Assert.DoesNotContain("readiness estimate", Read("west").ToString());
+        Assert.DoesNotContain("readiness estimate", Read("north").ToString());
+    }
+
+    [Fact]
+    public void MajorityUnlocksOneHealthActAndPlayClockIgnoresLongGaps()
+    {
+        Act("north", "chair", "lawmaker_sterling");
+        Act("north", "grant", "lawmaker_thorne");
+        var before = CountryOf("north").Treasury.Balance;
+        Act("north", "bill-Health");
+        Assert.Equal(before - 200_000, CountryOf("north").Treasury.Balance);
+        Assert.True(Assert.Single(CountryOf("north").Bills).EffectsFunded);
+        foreach (var category in NationalAccounts.Policies.Keys.Where(k => k != "Health"))
+            Act("north", "bill-" + category);
+        Assert.Equal(7, CountryOf("north").Bills.Count);
+        Assert.True(CountryOf("north").Legislature.HasWorkingMajority);
+        Assert.DoesNotContain(Read("north").GetProperty("actions").EnumerateArray(), a => a.GetProperty("verb").GetString() == "bill-Health");
+        Tick(1);
+        Tick(6);
+        Tick(6);
+        Tick(2000);
+        Assert.Equal(5, CountryOf("north").History.Career.PlayedSeconds);
+    }
+
+    private void Tick(ulong tick)
+    {
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });
+        Assert.NotNull(_host.ActiveOffice("north"));
+    }
+
+    [Fact]
+    public void LosingOfficeWithdrawsAuthorityAndOppositionCanReturn()
+    {
+        var c = CountryOf("north");
+        c.ApprovalRating = 10;
+        c.History.Career.PlayedSeconds = ElectoralCareer.Period - 5;
+        var stale = Move("north", "produce");
+        Tick(10);
+        Tick(15);
+        Assert.True(CountryOf("north").History.Career.Opposition);
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "stale"));
+        Assert.Null(_host.SubmitStoryChoice("north", "north", "story-oil-discovery", "auction", "gas"));
+        Act("north", "scrutiny");
+        Assert.Empty(Read("north").GetProperty("actions").EnumerateArray());
+        CountryOf("north").History.Career.PlayedSeconds = ElectoralCareer.Period * 2 - 5;
+        Tick(20);
+        Assert.False(CountryOf("north").History.Career.Opposition);
+        Assert.Equal("Union", CountryOf("north").RulingParty!.Name);
+        Act("north", "produce");
+    }
+
+    public void Dispose()
+    {
+        _host.Dispose();
+        File.Delete(_path);
+        File.Delete(_path + ".tmp");
+    }
+}

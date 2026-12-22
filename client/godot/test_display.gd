@@ -56,12 +56,24 @@ func check_screens() -> void:
 				"crises":[], "projects":[{"title":"Market road", "due":720, "temporary":false}], "infrastructure":0.3,
 				"cabinet":[{"name":"Bisi Adeyemi", "portfolio":"Finance", "competence":0.91, "integrity":0.94}],
 				"recent":[{"initiator":"Residents", "headline":"Petition unanswered", "approvalChange":-3}],
-				"decisions":[], "lines":[], "explanation":"Awaiting report"}
+				"career":{"played_seconds":120,"seconds_remaining":43080,"cycle":1,"outreach_wait":0,"last_accountability":"","opposition":false,"player_support":55},
+				"readiness":80, "supplies":100, "listed":true, "ruling":"Union", "seats":48,
+				"standings":[{"name":"Other Republic","home":false,"strength":0.53,"relation":"AllianceOffered","incoming":"AllianceOffered"}],
+				"actions":[], "decisions":[], "lines":[], "explanation":"Awaiting report"}
+			for section in ["Assembly", "Industry", "Defense", "Diplomacy", "Intelligence"]:
+				briefing.actions.append({"section":section,"text":"Test action in " + section,"id":section})
 			online.pending = "office"
 			online._received(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(briefing).to_utf8_buffer())
 			await inspect(page)
 			if not online.content.get_children().any(func(c): return c is Label and "10 min remaining" in c.text):
 				failures["project"] = "Project timer missing"
+			for section in ["Standings","Assembly","Industry","Defense","Diplomacy","Intelligence"]:
+				var tab = online.content.find_children("*", "Button", true, false).filter(func(b): return b.text == section)
+				if tab.is_empty():
+					failures[section] = "Navigation missing"
+				else:
+					tab[0].pressed.emit()
+					await inspect(page)
 			online._review("example", "fund", "Fund the contract and publish the findings. ".repeat(4))
 			await process_frame
 			if online.confirm.get_label().get_theme_font_size("font_size") < 21:
