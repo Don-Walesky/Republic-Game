@@ -17,6 +17,7 @@ public sealed partial class RepublicHost
 
     private string? Blocked(Country seller, Country buyer, SupplyOrder order)
     {
+        if (Facing(seller, buyer)) return "border conflict";
         if (Embargoed(seller.Id, buyer.Id)) return "sanctions";
         if (buyer.Treasury.Balance < order.Payment || seller.Inventory.GetQuantity(Supplies) < 25)
             return "settlement unavailable";
@@ -42,7 +43,7 @@ public sealed partial class RepublicHost
     private IEnumerable<OfficeAction> TradeActions(Country c)
     {
         foreach (var seller in World.Countries.Where(n => n != c && n.ExportListing != null &&
-            _countryOwners.ContainsKey(n.Id) && !n.History.Career.Opposition && !Embargoed(n.Id, c.Id)))
+            _countryOwners.ContainsKey(n.Id) && !n.History.Career.Opposition && !Facing(n, c) && !Embargoed(n.Id, c.Id)))
         {
             if (seller.SupplyOrders.Any(o => o.Buyer == c.Id)) continue;
             foreach (var price in new[] { 3, 4 })
@@ -58,7 +59,7 @@ public sealed partial class RepublicHost
             var side = selling ? "sell" : "purchase";
             var description = $"{seller.Name} to {buyer.Name} at R{order.Payment:N0} per 25 units";
             yield return Offer(c, "Contracts", side + "-cancel", $"Cancel remaining terms: {description}", peer.Id, order.Revision);
-            if (order.Delivered != 0 || peer.History.Career.Opposition || Embargoed(c.Id, peer.Id)) continue;
+            if (order.Delivered != 0 || peer.History.Career.Opposition || Facing(c, peer) || Embargoed(c.Id, peer.Id)) continue;
             if (selling == order.Countered) continue;
             yield return Offer(c, "Contracts", side + "-accept", $"Accept {description}. Four shipments, first now then every 15 min.",
                 peer.Id, order.Revision);

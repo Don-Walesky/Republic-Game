@@ -144,7 +144,22 @@ try {
     assert.deepEqual((await call("office",buyer)).orders,[]);
     await call("decision",seller,await order(seller,"purchase-cancel"));
     assert.deepEqual((await call("office",rival)).orders,[]);
-    console.log(JSON.stringify({seed,contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const vs = async (actor,verb,peer) => {
+        const state = await call("office",actor);
+        const move = state.actions.find(a=>a.verb===verb && a.text.includes(peer.name));
+        assert.ok(move,verb);
+        return call("decision",actor,{storyId:"office",choiceId:move.id,requestId:verb});
+    };
+    await call("decision",buyer,await order(buyer,"screen"));
+    await vs(seller,"recon",buyer);
+    assert.match((await call("office",buyer)).recent[0].headline,/detected/);
+    await vs(seller,"Sanctioned",buyer);
+    await vs(seller,"challenge",buyer);
+    assert.ok((await call("office",buyer)).frontier.some(line=>line.includes("Battle")));
+    await call("decision",buyer,await order(buyer,"mediate"));
+    await call("decision",seller,await order(seller,"stand-down"));
+    assert.ok((await call("office",buyer)).frontier.some(line=>line.includes("ceasefire")));
+    console.log(JSON.stringify({seed,mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

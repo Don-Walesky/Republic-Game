@@ -182,6 +182,64 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(75, CountryOf("north").Inventory.GetQuantity("Industrial supplies"));
     }
 
+    [Fact]
+    public void ReconChangesAnEqualContestAndBattleSettlesOnceAfterRestart()
+    {
+        var time = RepublicClock.CreateControlled().CurrentTime;
+        Assert.True(_host.AdvanceOffices(time, 10));
+        Act("north", "recon", "south");
+        Assert.DoesNotContain("estimated strength", Read("south").ToString());
+        Act("north", "Sanctioned", "south");
+        Act("north", "challenge", "south");
+        Assert.NotNull(CountryOf("south").Frontier.Contest);
+        Assert.True(_host.AdvanceOffices(time, 609));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var readiness = CountryOf("north").ArmedForces.CompositeReadiness;
+        Assert.True(restored.AdvanceOffices(time, 610));
+        Assert.True(restored.AdvanceOffices(time, 610));
+        var north = restored.World.Countries.Single(c => c.Id == "north");
+        var south = restored.World.Countries.Single(c => c.Id == "south");
+        Assert.Equal(readiness - 6, north.ArmedForces.CompositeReadiness, 4);
+        Assert.Equal(readiness - 12, south.ArmedForces.CompositeReadiness, 4);
+        Assert.Null(north.Frontier.Contest);
+        Assert.Equal(92_000_000, north.Treasury.Balance);
+    }
+
+    [Fact]
+    public void ScreenDetectsSurveyAndMediationPreventsBattle()
+    {
+        Act("south", "screen");
+        Act("north", "recon", "south");
+        Assert.Null(CountryOf("north").Frontier.ReconTarget);
+        Assert.Contains("detected a survey", Read("south").ToString());
+        Act("north", "Sanctioned", "south");
+        Act("north", "challenge", "south");
+        Act("south", "mediate", "north");
+        Act("north", "stand-down", "south");
+        Assert.True(_host.AdvanceOffices(RepublicClock.CreateControlled().CurrentTime, 600));
+        Assert.Null(CountryOf("north").Frontier.Contest);
+        Assert.Equal(36, CountryOf("north").ApprovalRating);
+        Assert.Contains("without combat", CountryOf("south").Frontier.LastOutcome);
+    }
+
+    [Fact]
+    public void FortificationCountersReconAndFailedSaveDoesNotApplyLosses()
+    {
+        var time = RepublicClock.CreateControlled().CurrentTime;
+        Act("north", "recon", "south");
+        Act("north", "Sanctioned", "south");
+        Act("north", "challenge", "south");
+        Act("south", "fortify", "north");
+        _host.SaveFilePath = Path.Combine(_path, "bad.sav");
+        Assert.False(_host.AdvanceOffices(time, 600));
+        Assert.NotNull(CountryOf("south").Frontier.Contest);
+        Assert.Equal(38, CountryOf("south").ApprovalRating);
+        _host.SaveFilePath = _path;
+        Assert.True(_host.AdvanceOffices(time, 600));
+        Assert.Equal(40, CountryOf("south").ApprovalRating);
+        Assert.Equal(32, CountryOf("north").ApprovalRating);
+    }
+
     public void Dispose()
     {
         _host.Dispose();

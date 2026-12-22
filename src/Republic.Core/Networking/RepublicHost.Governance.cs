@@ -37,6 +37,7 @@ public sealed partial class RepublicHost
             yield break;
         }
 
+        foreach (var defense in FrontierActions(c, Used("challenge"))) yield return defense;
         foreach (var order in TradeActions(c)) yield return order;
         foreach (var member in c.Legislature.Lawmakers.Where(m => !m.HasDefectedToRulingParty))
         {
@@ -67,6 +68,7 @@ public sealed partial class RepublicHost
 
         foreach (var peer in World.Countries.Where(n => n.Id != c.Id && _countryOwners.ContainsKey(n.Id)))
         {
+            if (Facing(c, peer)) continue;
             var status = Relation(c.Id, peer.Id);
             var revision = $"{peer.History.Career.Elections}-{Relation(peer.Id, c.Id)}";
             if (status != "Recognized")
@@ -102,7 +104,7 @@ public sealed partial class RepublicHost
             var committed = false;
             try
             {
-                committed = CommitOffice(source, action.Section == "Contracts" || action.Verb is "buy" or "exercise" ? target : null, (c, peer) =>
+                committed = CommitOffice(source, action.Section is "Contracts" or "Frontier" || action.Verb is "buy" or "exercise" or "recon" ? target : null, (c, peer) =>
                 {
                     var cash = c.Treasury.Balance;
                     var approval = c.ApprovalRating;
@@ -131,6 +133,14 @@ public sealed partial class RepublicHost
     private string? ApplyOfficeAction(Country c, Country? peer, OfficeAction action)
     {
         var time = _currentClock.SimulationTime ?? c.FoundingTime;
+        if (action.Verb == "screen")
+        {
+            if (!c.Treasury.TryWithdraw(1_000_000)) return null;
+            c.Frontier.ScreenUntil = _currentClock.Tick + 1800;
+            return "Counterintelligence screen active for 30 minutes";
+        }
+        if (peer != null && (action.Section == "Frontier" || action.Verb == "recon"))
+            return FrontierDecision(c, peer, action.Verb);
         if (action.Section == "Contracts" && peer != null) return Negotiate(c, peer, action);
         switch (action.Verb)
         {
@@ -204,9 +214,9 @@ public sealed partial class RepublicHost
         }
     }
 
-    private void NotifyPartner(Country peer, string text, double cash) =>
+    private void NotifyPartner(Country peer, string text, double cash, double approval = 0) =>
         peer.StoryReceipts.Add(new("system:" + Guid.NewGuid().ToString("N"), "partner", "settled",
-            _currentClock.Tick, cash, 0, null, "International", text));
+            _currentClock.Tick, cash, approval, null, "International", text));
 
     private static void Train(Country c, int points)
     {

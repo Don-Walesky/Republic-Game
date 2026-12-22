@@ -15,3 +15,11 @@ The market supports instant purchases and private installment bids on a 100-unit
  The server still runs the local and hosted modes as separate worlds. Player correspondence is unchanged.
 
 Verification uses HostedGovernanceTests, the extended Tools/test-office.mjs five-player HTTP restart test, and the Godot display suite. These checks do not establish production capacity. Each office action serializes the participating countries and writes a world save, so larger lobbies need throughput testing.
+
+## Frontier and intelligence
+
+A government can initiate one challenge per elected term against a sanctioned country. Both must be out of existing contests and ceasefires. The challenger needs at least 60 readiness, spends R6m and loses two approval points. The ten-minute warning runs on the host clock including offline time. The defender can request mediation or pay R2m to reinforce. Withdrawal avoids battle. Accepting mediation restores one approval point. Trade pauses for the duration.
+
+Battle compares national combat strength at the deadline. The defender gets a 5% advantage or 20% after reinforcement. A valid private survey of the rival adds 10% effectiveness. The defender wins ties. The winner loses six readiness points and gains two approval points. The loser loses twelve readiness and four approval points. A one-hour ceasefire protects both sides after combat or withdrawal.
+
+A survey costs R2m and produces a rounded force estimate valid for 30 minutes. A R1m counterintelligence screen blocks new surveys for 30 minutes. A detected mission costs its sponsor one additional approval point. The target receives a detection notice. A survey attempt occupies the intelligence team for 30 minutes even on failure. No country receives another player's private report.

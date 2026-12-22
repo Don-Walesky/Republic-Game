@@ -364,7 +364,14 @@ public sealed class RepublicNetworkingTests
                 Approval = "65.0%",
                 TaxRate = "20.0%"
             };
+            // Writes on separate connections can arrive in either order.
+            var registered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.OnCountryUpdated += snapshot =>
+            {
+                if (snapshot.Id == valoriaCountry.Id) registered.TrySetResult(true);
+            };
             await client1.SendCountrySnapshotAsync(valoriaCountry);
+            await registered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             // Connect Client 2 (representing untrusted intruder or owner of Country 2 / Norse)
             using var client2 = new RepublicNetworkClient();
