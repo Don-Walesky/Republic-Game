@@ -98,8 +98,8 @@ try {
         await login(c);
         const restored = await call("office",c);
         assert.equal(restored.name,c.name);
-        assert.equal(restored.balance,(c.auction?1_300_000_000:600_000_000)-(c===affected?50_000_000:0));
-        assert.equal(restored.approvalRating,(c.auction?33:48)+(c===affected?15:0));
+        assert.equal(restored.balance,(c.auction?195_000_000:130_000_000)-(c===affected?30_000_000:0));
+        assert.equal(restored.approvalRating,(c.auction?33:48)+(c===affected?10:0));
         assert.equal(restored.recent.length,c===affected?2:1);
         assert.equal(restored.decisions.some(d=>d.id==="story-assembly-debate"),!c.auction);
         await call("logout",c,{});

@@ -1,6 +1,7 @@
 namespace Republic.Core.Networking;
 
 using Republic.Core.Crises.Models;
+using Republic.Core.Crises.Services;
 using Republic.Core.Narrative.Models;
 using Republic.Core.Narrative.Services;
 using Republic.Core.World.Models;
@@ -20,7 +21,7 @@ public sealed partial class RepublicHost
     private static IEnumerable<StoryEvent> PendingStories(Country country, ulong tick)
     {
         foreach (var episode in country.NationalCrises.Where(c => c.TargetEntityId == country.Id &&
-            c.Category == CrisisCategory.Political && !c.IsResolved && !c.Responded && c.Stage != CrisisStage.Recovery))
+            c.Category == CrisisCategory.Political && !c.IsResolved && !c.Responded && country.ApprovalRating < 35))
         {
             yield return new StoryEvent
             {
@@ -29,8 +30,8 @@ public sealed partial class RepublicHost
                 Choices = [new StoryChoice
                 {
                     Id = "relief", Text = "Fund civil reform and public aid",
-                    Effects = [new() { TargetMetric = "Treasury", DeltaValue = -50_000_000 },
-                               new() { TargetMetric = "Approval", DeltaValue = 15 }]
+                    Effects = [new() { TargetMetric = "Treasury", DeltaValue = -30_000_000 },
+                               new() { TargetMetric = "Approval", DeltaValue = 10 }]
                 }]
             };
         }
@@ -99,6 +100,13 @@ public sealed partial class RepublicHost
             var recent = accounts.Recent.ToArray();
             var crisis = country.NationalCrises.FirstOrDefault(c => c.Id == storyId);
             var original = crisis?.Copy();
+            DistrictProject? project = null;
+            if (story.Category == "Constituency" && choiceId is "fund" or "temporary")
+            {
+                var temporary = choiceId == "temporary";
+                project = new(storyId, story.Title, temporary, tick, tick + (temporary ? 180UL : 600UL));
+            }
+            CrisisRecord? newUnrest = null;
             var committed = country.Treasury.TrySettle(cash, () =>
             {
                 var saved = false;
@@ -106,6 +114,11 @@ public sealed partial class RepublicHost
                 {
                     country.ApprovalRating = after;
                     receipts.Add(receipt);
+                    if (project != null) country.DistrictProjects.Add(project);
+                    if (before >= 35 && after < 35 && !country.NationalCrises.Any(c =>
+                        c.TargetEntityId == country.Id && c.Category == CrisisCategory.Political && !c.IsResolved))
+                        newUnrest = CrisisTriggerEngine.ObserveEpisode(country.NationalCrises, tick, CrisisCategory.Political,
+                            country.Id, "Civil unrest", "Approval fell below 35%. Citizens are calling for relief.", true);
                     if (crisis != null)
                     {
                         crisis.Responded = true;
@@ -122,6 +135,8 @@ public sealed partial class RepublicHost
                     {
                         country.ApprovalRating = before;
                         receipts.Remove(receipt);
+                        if (project != null) country.DistrictProjects.Remove(project);
+                        if (newUnrest != null) country.NationalCrises.Remove(newUnrest);
                         if (crisis != null && original != null)
                             country.NationalCrises[country.NationalCrises.IndexOf(crisis)] = original;
                         accounts.OpeningGdp = opening;

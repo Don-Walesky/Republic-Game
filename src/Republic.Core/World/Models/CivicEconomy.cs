@@ -64,8 +64,13 @@ public sealed class CivicEconomy
         return Enumerable.Range(101,5).Select(seed => factory.CreateCountry(seed,time)).ToArray();
     }
 
-    private static int Profit(double capital, int market) =>
-        (int)Math.Round(capital * (0.015 + (market % 3) * 0.005));
+    // Quote market size at opening. Settled ventures retain their contracted profit.
+    public static double MarketRate(Country market) => market.Profile.Population switch
+    {
+        >= 50_000_000 => 0.025,
+        >= 10_000_000 => 0.020,
+        _ => 0.015
+    };
 
     public object Report(Country c, DateOnly day)
     {
@@ -106,7 +111,7 @@ public sealed class CivicEconomy
             var index = Array.FindIndex(markets,m => m.Id == destination);
             if (index < 0 || firm == null || firm.CapitalCapacity <= 0 || Ventures.Any(v => v.FirmId == id) || c.Treasury.Balance < 20000) return null;
             var investment = firm.CapitalCapacity * 0.1;
-            var profit = Profit(investment,index);
+            var profit = (int)Math.Round(investment * MarketRate(markets[index]), MidpointRounding.AwayFromZero);
             c.Treasury.Withdraw(20000);
             firm.CapitalCapacity -= investment;
             firm.GovernmentRelationship = Math.Min(100,firm.GovernmentRelationship+5);

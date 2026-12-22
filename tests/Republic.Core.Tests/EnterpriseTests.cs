@@ -53,7 +53,8 @@ public class EnterpriseTests
         c.Treasury.Deposit(100000);
         var book = c.History.Enterprise;
         book.Settle(c,Time,Date);
-        var host = CivicEconomy.Markets(c,null,Time)[0].Id;
+        var market = CivicEconomy.Markets(c,null,Time)[0];
+        var host = market.Id;
         Assert.Null(book.Act(c,Time,null,"expand","investor_solaria_energy",host,Date));
         Assert.Null(book.Act(c,Time,null,"expand","investor_vanguard_steel",c.Id,Date));
         Assert.NotNull(book.Act(c,Time,null,"expand","investor_vanguard_steel",host,Date));
@@ -61,12 +62,30 @@ public class EnterpriseTests
         var balance = c.Treasury.Balance;
         book.Settle(c,Time,Date.AddDays(2));
         book.Settle(c,Time,Date.AddDays(2));
-        Assert.Equal(2400,book.Ventures[0].TaxPaid);
-        Assert.Equal(balance + 12400,c.Treasury.Balance);
+        var tax = 160000 * CivicEconomy.MarketRate(market);
+        Assert.Equal(tax,book.Ventures[0].TaxPaid);
+        Assert.Equal(balance + 10000 + tax,c.Treasury.Balance);
         var gdp = c.GDP;
         Assert.NotNull(book.Act(c,Time,null,"reinvest","","",Date.AddDays(2)));
-        Assert.Equal(gdp+2880,c.GDP);
+        Assert.Equal(gdp + tax * 1.2,c.GDP);
         Assert.Null(book.Act(c,Time,null,"reinvest","","",Date.AddDays(2)));
+    }
+
+    [Fact]
+    public void ReorderingMarketsDoesNotChangeContractProfit()
+    {
+        var target = Country.Found("Target Republic", Time, "target", profile: new CountryProfile("Target Republic", population: 50_000_000, foundingTime: Time));
+        var other = new Country { Id = "other" };
+        int Open(Country[] markets)
+        {
+            var home = new Country { Id = "home" };
+            home.Treasury.Deposit(100000);
+            var book = home.History.Enterprise;
+            Assert.NotNull(book.Act(home, Time, markets, "expand", "investor_vanguard_steel", target.Id, Date));
+            return Assert.Single(book.Ventures).Profit;
+        }
+        Assert.Equal(0.025, CivicEconomy.MarketRate(target));
+        Assert.Equal(Open([target, other]), Open([other, target]));
     }
 
     [Fact]

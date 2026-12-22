@@ -1687,6 +1687,7 @@ public sealed record PresidentialDeskSnapshot
             diplomaticProfileSnapshots.Add(new DiplomaticCountryProfileSnapshot
             {
                 CountryId = p.CountryId,
+                VentureRate = CivicEconomy.MarketRate(foreignCountry),
                 CountryName = p.CountryName,
                 CapitalCity = p.CapitalCity,
                 GovernmentType = p.GovernmentType,

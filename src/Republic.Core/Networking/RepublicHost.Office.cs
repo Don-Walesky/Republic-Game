@@ -35,8 +35,23 @@ public sealed partial class RepublicHost
             var old = _currentClock;
             _currentClock = NetworkClockSnapshot.FromRepublicTime(time, tick);
             var changes = new List<(Country Country, CrisisRecord? Before)>();
+            var deliveries = new List<(Country Country, int Index, DistrictProject Before, double? Condition)>();
             foreach (var c in World.Countries)
             {
+                // Work can resume once public order returns. Only permanent repairs improve capacity.
+                if (c.ApprovalRating >= 35)
+                {
+                    for (var i = 0; i < c.DistrictProjects.Count; i++)
+                    {
+                        var project = c.DistrictProjects[i];
+                        if (project.Completed != null || project.Due > tick) continue;
+                        var condition = c.StateCapacity.InfrastructureCondition;
+                        deliveries.Add((c, i, project, condition));
+                        c.DistrictProjects[i] = project with { Completed = tick };
+                        if (!project.Temporary)
+                            c.StateCapacity.InfrastructureCondition = Math.Min(1, (condition ?? 0.3) + 0.02);
+                    }
+                }
                 var episode = c.NationalCrises.LastOrDefault(x => x.Category == CrisisCategory.Political && x.TargetEntityId == c.Id);
                 if (episode != null && tick <= episode.StageTick) continue;
                 var before = episode?.Copy();
@@ -45,8 +60,13 @@ public sealed partial class RepublicHost
                 if (created != null || episode?.Stage != before?.Stage)
                     changes.Add((c, created == null ? before : null));
             }
-            if (changes.Count == 0 || TrySaveWorld()) return true;
+            if ((changes.Count == 0 && deliveries.Count == 0) || TrySaveWorld()) return true;
             _currentClock = old;
+            foreach (var delivery in deliveries.AsEnumerable().Reverse())
+            {
+                delivery.Country.DistrictProjects[delivery.Index] = delivery.Before;
+                delivery.Country.StateCapacity.InfrastructureCondition = delivery.Condition;
+            }
             foreach (var (country, prior) in changes)
             {
                 var list = country.NationalCrises;
@@ -67,6 +87,9 @@ public sealed partial class RepublicHost
             return new
             {
                 c.Name, c.Treasury.Balance, c.ApprovalRating, _currentClock.Tick, _currentClock.TimeString,
+                projects = c.DistrictProjects.Where(p => p.Completed == null).Concat(
+                    c.DistrictProjects.Where(p => p.Completed != null).TakeLast(3)).ToArray(),
+                infrastructure = c.StateCapacity.InfrastructureCondition ?? 0.3,
                 strength.Lines, strength.Explanation, strength.Provisional,
                 crises = c.NationalCrises.Where(x => !x.IsResolved)
                     .Select(x => new { x.Title, stage = x.Stage.ToString(), x.TriggeredAtTick }).ToArray(),

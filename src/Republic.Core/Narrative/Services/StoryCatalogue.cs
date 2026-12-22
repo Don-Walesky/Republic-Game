@@ -24,7 +24,7 @@ internal static class StoryCatalogue
                     OutcomeDescription = "State revenues surge; private energy sector objects.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 500_000_000 },
+                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 30_000_000 },
                         new PolicyEffect { TargetMetric = "Approval", DeltaValue = 10.0 }
                     },
                     FollowUpEventId = "story-assembly-debate"
@@ -36,7 +36,7 @@ internal static class StoryCatalogue
                     OutcomeDescription = "Immediate capital influx; public uproar over foreign control.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 1_200_000_000 },
+                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 95_000_000 },
                         new PolicyEffect { TargetMetric = "Approval", DeltaValue = -5.0 }
                     }
                 }
@@ -69,7 +69,7 @@ internal static class StoryCatalogue
                     OutcomeDescription = "Accelerated production schedule.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 150_000_000 }
+                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = 25_000_000 }
                     }
                 }
             }
@@ -88,20 +88,21 @@ internal static class StoryCatalogue
                 {
                     Id = "disclose",
                     Text = "Order full public disclosure and independent commission inquiry.",
-                    OutcomeDescription = "Restores public trust; destabilizes intelligence cabinet relations.",
+                    OutcomeDescription = "Independent investigators cost public funds and restore trust.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = 15.0 }
+                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = 7.0 },
+                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = -8_000_000 }
                     }
                 },
                 new StoryChoice
                 {
                     Id = "seal",
                     Text = "Invoke executive privilege and seal national security records.",
-                    OutcomeDescription = "Protects intelligence operations; sparks parliamentary protest.",
+                    OutcomeDescription = "Avoids inquiry costs at the expense of public trust.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = -10.0 }
+                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = -3.0 }
                     }
                 }
             }
@@ -111,7 +112,7 @@ internal static class StoryCatalogue
         {
             Id = "story-border-skirmish",
             Title = "Northern Border Skirmish Escalation",
-            NarrativeText = "Unmarked foreign patrols exchanged fire with border border guards near Sector 4.",
+            NarrativeText = "Unmarked foreign patrols exchanged fire with border guards near Sector 4.",
             Category = "Military",
             PrerequisiteTick = 25,
             Choices = new List<StoryChoice>
@@ -119,21 +120,22 @@ internal static class StoryCatalogue
                 new StoryChoice
                 {
                     Id = "deploy",
-                    Text = "Deploy armored task force and elevate alert status to DEFCON 3.",
-                    OutcomeDescription = "Deters further incursions; raises regional tension.",
+                    Text = "Deploy a task force to reassure border communities.",
+                    OutcomeDescription = "The deployment is costly but reassures residents.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = -50_000_000 }
+                        new PolicyEffect { TargetMetric = "Treasury", DeltaValue = -50_000_000 },
+                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = 8.0 }
                     }
                 },
                 new StoryChoice
                 {
                     Id = "mediate",
                     Text = "Request immediate neutral diplomatic mediation via international summit.",
-                    OutcomeDescription = "De-escalates border friction peacefully.",
+                    OutcomeDescription = "Mediation avoids deployment costs but residents want a faster response.",
                     Effects = new List<PolicyEffect>
                     {
-                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = 5.0 }
+                        new PolicyEffect { TargetMetric = "Approval", DeltaValue = -1.0 }
                     }
                 }
             }

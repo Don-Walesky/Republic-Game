@@ -13,6 +13,9 @@ public sealed record DiplomaticCountryProfileSnapshot
     [JsonPropertyName("country_id")]
     public string CountryId { get; init; } = string.Empty;
 
+    [JsonPropertyName("venture_rate")]
+    public double VentureRate { get; init; }
+
     [JsonPropertyName("country_name")]
     public string CountryName { get; init; } = string.Empty;
 

@@ -176,6 +176,11 @@ func _render(state: Dictionary) -> void:
 	_text(content, "Treasury   R %.0f       /       Public approval   %.1f%%" % [state.balance, state.approvalRating], 27, GOLD)
 	for crisis in state.crises:
 		_text(content, "ALERT     %s    •    %s" % [crisis.title, crisis.stage], 25, Color("#ffb69a"))
+	if not state.get("projects", []).is_empty():
+		_text(content, "District works    /    Infrastructure %.0f%%" % (state.infrastructure * 100), 27, GOLD)
+		for project in state.projects:
+			var progress := "Delivered" if project.completed != null else ("Awaiting public order" if state.approvalRating < 35 else "%d seconds remaining" % maxi(0, int(project.due) - int(state.tick)))
+			_text(content, "%s    /    %s    /    %s" % [project.title, "Temporary" if project.temporary else "Permanent", progress], 22)
 	_text(content, "Presidential agenda", 32)
 	if state.decisions.is_empty():
 		_text(content, "No decisions pending. This briefing refreshes automatically.", 23)

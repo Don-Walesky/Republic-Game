@@ -117,7 +117,7 @@ public sealed class NarrativeEngineTests
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
             Task.Run(() => engine.MakeStoryChoiceAsync("story-oil-discovery", "auction"))));
         Assert.Single(results, accepted => accepted);
-        Assert.Equal(before + 1_200_000_000, _world.Economic.GetIndicators().TreasuryBalance);
+        Assert.Equal(before + 95_000_000, _world.Economic.GetIndicators().TreasuryBalance);
         Assert.Empty(engine.GetActiveStoryEvents());
     }
 }

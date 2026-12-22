@@ -39,13 +39,13 @@ internal static class ConstituencyAgenda
             var overdue = tick - start - delay >= 900;
             if (overdue)
                 pressure += " The local paper published the unanswered petition. The budget committee has offered a smaller emergency contract.";
-            var petition = Motion($"{id}-petition", $"Petition from {district}",
+            var petition = Motion($"{id}-petition", $"Petition from {district} on {issue}",
                 $"{pressure} {member?.Name ?? "The district clerk"} asks for help with {issue}. " +
-                $"{works?.Name ?? "The public works director"} proposes a contract. {finance} {advice}.",
-                Option("fund", "Fund the contract", -cost, urgent ? 4 : 2),
+                $"{works?.Name ?? "The public works director"} proposes a contract. Delivery pauses below 35% approval. {finance} {advice}.",
+                Option("fund", "Fund permanent work (10 min, +2 infrastructure points on delivery)", -cost, urgent ? 4 : 2),
                 Option("defer", "Defer spending", 0, urgent ? -3 : -1));
             if (overdue)
-                petition.Choices.Add(Option("temporary", "Authorize temporary repairs only", -3_000_000, 1));
+                petition.Choices.Add(Option("temporary", "Authorize temporary repairs only (3 min)", -3_000_000, 1));
             return petition;
         }
 
@@ -63,12 +63,14 @@ internal static class ConstituencyAgenda
                 Option("written", "Send a written response only", 0, chamber.HasWorkingMajority ? 0 : -2));
         }
 
-        var delivered = history[^2].ChoiceId == "fund";
+        var project = country.DistrictProjects.FirstOrDefault(p => p.PetitionId == history[^2].StoryId);
+        var delivered = project is { Temporary: false, Completed: not null };
         var open = last!.ChoiceId == "public";
-        var report = history[^2].ChoiceId switch
+        var report = project switch
         {
-            "fund" => "inspect the completed work",
-            "temporary" => "warn that the temporary repairs will not last",
+            { Completed: null } => "report unfinished work and request a new delivery date",
+            { Temporary: false } => "inspect the completed work",
+            { Temporary: true } => "warn that the temporary repairs will not last",
             _ => "document the outstanding repairs"
         };
         var source = open ? "testimony from the hearing" : "the written response";

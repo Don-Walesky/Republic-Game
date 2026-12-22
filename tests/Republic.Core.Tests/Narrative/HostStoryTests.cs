@@ -53,7 +53,7 @@ public sealed class HostStoryTests : IDisposable
         Assert.Contains(demand, Motion(restored));
         Assert.Contains("petition", Motion(restored, "south"));
         Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-hearing", hearing, "second"));
-        Advance(restored, 660);
+        Assert.True(restored.AdvanceOffices(RepublicClock.CreateControlled().CurrentTime, 660));
         Assert.Contains(report, Motion(restored));
         Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-report", "file", "third"));
         Advance(restored, 87059);
@@ -72,6 +72,63 @@ public sealed class HostStoryTests : IDisposable
         Assert.Contains("budget committee", petition.NarrativeText);
         Assert.NotNull(_host.SubmitStoryChoice("north", "north", petition.Id, "temporary", "late"));
     }
+    [Fact]
+    public void AuctionWithReliefTradesApprovalForCashAgainstExpeditedStateProduction()
+    {
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 25 });
+        var a = _host.World.Countries.First(c => c.Id == "north");
+        var b = _host.World.Countries.First(c => c.Id == "south");
+        a.ApprovalRating = b.ApprovalRating = 38;
+        Assert.NotNull(_host.SubmitStoryChoice(a.Id, a.Id, Gas, "auction", "a"));
+        Assert.NotNull(_host.SubmitStoryChoice(a.Id, a.Id, Assert.Single(a.NationalCrises).Id, "relief", "b"));
+        Assert.NotNull(_host.SubmitStoryChoice(b.Id, b.Id, Gas, "nationalize", "a"));
+        Assert.NotNull(_host.SubmitStoryChoice(b.Id, b.Id, Debate, "expedite", "b"));
+        Assert.Equal(10_000_000, a.Treasury.Balance - b.Treasury.Balance);
+        Assert.Equal(5, b.ApprovalRating - a.ApprovalRating);
+    }
+
+    [Fact]
+    public void UnrestAndReliefTrackApprovalBetweenClockUpdates()
+    {
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 25 });
+        var c = _host.World.Countries.First(x => x.Id == "north");
+        c.ApprovalRating = 38;
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", Gas, "auction", "auction"));
+        var episode = Assert.Single(c.NationalCrises);
+        Assert.Contains(_host.GetPendingStories("north", "north"), s => s.Id == episode.Id);
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", "story-whistleblower-leak", "disclose", "leak"));
+        Assert.Null(_host.SubmitStoryChoice("north", "north", episode.Id, "relief", "late"));
+        Assert.Equal(40, c.ApprovalRating);
+    }
+
+    [Fact]
+    public void PermanentWorksPauseDuringUnrestAndOnlyDeliverOnceAcrossRestart()
+    {
+        var time = RepublicClock.CreateControlled().CurrentTime;
+        var c = _host.World.Countries.First(x => x.Id == "north");
+        c.Treasury.Deposit(20_000_000);
+        c.StateCapacity.InfrastructureCondition = 0.4;
+        Assert.True(_host.AdvanceOffices(time, 60));
+        Assert.NotNull(_host.SubmitStoryChoice("north", "north", "district-0-petition", "fund", "contract"));
+        Assert.True(_host.AdvanceOffices(time, 659));
+        Assert.Null(Assert.Single(c.DistrictProjects).Completed);
+        c.ApprovalRating = 30;
+        Assert.True(_host.AdvanceOffices(time, 660));
+        Assert.Null(Assert.Single(c.DistrictProjects).Completed);
+        c.ApprovalRating = 40;
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.False(_host.AdvanceOffices(time, 661));
+        Assert.Null(Assert.Single(c.DistrictProjects).Completed);
+        Assert.Equal(0.4, c.StateCapacity.InfrastructureCondition);
+        _host.SaveFilePath = _path;
+        Assert.True(_host.AdvanceOffices(time, 661));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Assert.True(restored.AdvanceOffices(time, 700));
+        var saved = restored.World.Countries.First(x => x.Id == "north");
+        Assert.Equal(661UL, Assert.Single(saved.DistrictProjects).Completed);
+        Assert.Equal(0.42, saved.StateCapacity.InfrastructureCondition!.Value, 6);
+    }
+
     public void Dispose()
     {
         _host.Dispose();
@@ -112,9 +169,9 @@ public sealed class HostStoryTests : IDisposable
         Assert.Equal(Debate, Assert.Single(restored.GetPendingStories("north", "north")).Id);
         Assert.Equal(Gas, Assert.Single(restored.GetPendingStories("south", "south")).Id);
         var north = restored.World.Countries.First();
-        Assert.Equal(500_000_100, north.Treasury.Balance);
+        Assert.Equal(30_000_100, north.Treasury.Balance);
         Assert.Equal(100, north.ApprovalRating);
-        Assert.Equal(500_000_000, Assert.Single(north.Accounts.Recent).Cash);
+        Assert.Equal(30_000_000, Assert.Single(north.Accounts.Recent).Cash);
         Assert.Equal(100, restored.World.Countries.Last().Treasury.Balance);
         Assert.NotNull(restored.SubmitStoryChoice("south", "south", Gas, "auction", "1"));
         Assert.Equal(91, restored.World.Countries.Last().ApprovalRating);

@@ -1025,15 +1025,16 @@ func foreign_ventures() -> void:
 			continue
 		section(firm.name)
 		line("Private investment    R %.0f    •    Home tax rate    %.1f%%" % [firm.capital,state.corporate_tax_rate * 100])
-		var index := 0
 		for market in state.get("diplomatic_profiles",[]):
 			if market.country_id == state.country_id:
 				continue
-			var profit := roundi(firm.capital * (0.015 + (index % 3)*0.005))
+			if not market.has("venture_rate"):
+				line("Refresh the country briefing for a current investment quote.", MUTED)
+				continue
+			var profit := roundi(firm.capital * float(market.venture_rate))
 			var tax := profit * float(state.corporate_tax_rate)
 			var detail := "%s invests R %.0f in %s. Public promotion costs R 20,000. Expected daily taxable profit is R %d, generating R %.2f in home taxes at the current rate. Taxes settle on the next calendar day." % [firm.name,firm.capital,market.country_name,profit,tax]
 			button(body,"%s    /    R %.2f daily home tax" % [market.country_name,tax],confirm_order.bind("Open an overseas operation",detail,{"action":"enterprise","choice":"expand","id":firm.id,"market":market.country_id}))
-			index += 1
 
 func choose_company(id: String) -> void:
 	selected_firm = id
