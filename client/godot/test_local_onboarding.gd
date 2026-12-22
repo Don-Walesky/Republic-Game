@@ -110,8 +110,8 @@ func _run() -> void:
 		check(first.get("enterprise",{}).get("paid_date") == first.get("enterprise",{}).get("independence"),"Founding gift on Independence Day")
 		if current_scene.has_node("OfficeEnvironment"):
 			var clock = current_scene.playing
-			check(clock.enabled and clock.deadline == 18000000, "Play clock starts on first term")
-			clock.advance(18000000.0)
+			check(clock.enabled and clock.deadline == 43200, "Play clock starts on first term")
+			clock.advance(43200.0)
 			var until := Time.get_ticks_msec() + 20000
 			while not current_scene.office_directive_id.is_empty() and Time.get_ticks_msec() < until:
 				await create_timer(0.15).timeout
@@ -129,7 +129,7 @@ func _run() -> void:
 			if i == 0:
 				check(current_scene.get_node("PanelContainer/VBox/ScreenCampaignHq").visible and data.get("campaign_purse", 0) > 0, "Campaign ready")
 			else:
-				check(int(data.presidential_life.career.seconds_remaining) == 18000000, "Full playing-time election cycle")
+				check(int(data.presidential_life.career.seconds_remaining) == 43200, "Full playing-time election cycle")
 				check(data.shareable_projects.size() == [0, 0, 2, 5][i], "Completed projects")
 				check(data.cabinet.filter(func(seat): return seat.is_appointed).size() == [0, 0, 3, 9][i], "Minister appointments")
 				check(current_scene.latest_state.get("country_name") == "Republic of Neravia" and data.onboarding_step == "InOffice", "Office ready")

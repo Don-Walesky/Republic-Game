@@ -1,7 +1,7 @@
 extends Node
 
 # Keep fractional seconds locally between scenes. The save owns role and election results.
-const PERIOD := 5000 * 3600
+const PERIOD := 12 * 3600
 const SAVE_INTERVAL := 10.0
 var elapsed := 0.0
 var saved := 0

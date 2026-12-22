@@ -4,7 +4,11 @@ using Republic.Core.Time;
 
 public sealed class ElectoralCareer
 {
-    public const long Period = 5000L * 3600;
+    public const long Period = 12L * 3600;
+    private const long LegacyPeriod = 5000L * 3600;
+    public long? TermStartedAt { get; set; }
+    public bool RoadVerdictRecorded { get; set; }
+    public string LastAccountability { get; set; } = "";
     public long PlayedSeconds { get; set; }
     public long Elections { get; set; }
     public string PlayerParty { get; set; } = "";
@@ -13,7 +17,40 @@ public sealed class ElectoralCareer
     public long NextOutreach { get; set; }
     public string LastAction { get; set; } = "";
     public string LastResult { get; set; } = "";
-    public long Remaining => (Elections + 1) * Period - PlayedSeconds;
+    // Legacy saves only stored cumulative seconds and completed elections.
+    public long Remaining => Math.Max(0, Period - (PlayedSeconds - (TermStartedAt ??
+        Elections * (PlayedSeconds >= Elections * LegacyPeriod ? LegacyPeriod : Period))));
+
+    public (double Points, string Reason) Accountability(Country country)
+    {
+        var districts = country.History.Districts;
+        var trust = districts.Count == 0 ? 50 : districts.Average(d => d.Trust);
+        var districtVote = Math.Clamp((trust - 50) / 5, -4, 4);
+        var status = country.RuralRoadCommitment?.Status;
+        var roadVote = RoadVerdictRecorded || Opposition ? 0 : status switch
+        {
+            "Delivered" => 3,
+            "Missed" => -3,
+            _ => 0
+        };
+        var pledge = RoadVerdictRecorded ? "already counted" : status ?? "no pledge";
+        return (districtVote + roadVote,
+            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points).");
+    }
+
+    public void BeginNextTerm(Country country, string winner)
+    {
+        Elections++;
+        TermStartedAt = PlayedSeconds;
+        Opposition = winner != PlayerParty;
+        NextOutreach = PlayedSeconds;
+        LastAction = "";
+        LastResult = Opposition
+            ? $"{PlayerParty} is in opposition. Organize to regain office in the next election."
+            : $"{PlayerParty} holds the presidency.";
+        if (country.RulingParty != null) country.RulingParty = country.RulingParty with { Support = 55 };
+        if (country.OppositionParty != null) country.OppositionParty = country.OppositionParty with { Support = 45 };
+    }
 
     public void Identify(Country country, string? identity)
     {
@@ -27,6 +64,7 @@ public sealed class ElectoralCareer
 
     public object Report(Country c) => new
     {
+        accountability = Accountability(c).Reason, last_accountability = LastAccountability,
         played_seconds = PlayedSeconds, seconds_remaining = Remaining, cycle = Elections + 1,
         opposition = Opposition, player_party = PlayerParty.Length > 0 ? PlayerParty : c.RulingParty?.Name,
         player_name = PlayerName, player_support = (Opposition ? c.OppositionParty : c.RulingParty)?.Support,

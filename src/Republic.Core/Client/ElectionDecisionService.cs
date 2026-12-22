@@ -318,7 +318,9 @@ internal static class ElectionDecisionService
         }
 
         // Dynamically link public approval to voter sentiment
-        var approvalDelta = (country.HappinessRating - 50.0) * 0.2;
+        country.RuralRoadCommitment?.Advance(country, simTime);
+        var review = career.Accountability(country);
+        var approvalDelta = (country.HappinessRating - 50.0) * 0.2 + review.Points;
         var effectiveRulingSupport = Math.Clamp((country.RulingParty?.Support ?? 55.0) + approvalDelta, 5.0, 95.0);
         var effectiveOppSupport = Math.Clamp((country.OppositionParty?.Support ?? 45.0) - approvalDelta, 5.0, 95.0);
         if (country.RulingParty != null)
@@ -368,24 +370,17 @@ internal static class ElectionDecisionService
         else
         {
             country.BaselineStability = Math.Clamp(country.BaselineStability - 2.0, 0.0, 100.0);
-            country.VacatePortfolio(CabinetPortfolio.Finance);
-            country.VacatePortfolio(CabinetPortfolio.Interior);
-            country.VacatePortfolio(CabinetPortfolio.Infrastructure);
-            country.RecalculateCabinetStateCapacity();
+            foreach (var portfolio in country.Cabinet.Keys.ToArray())
+                country.VacatePortfolio(portfolio);
+            country.ActiveAppointment = null;
             outcomeMessage = $"Democratic Transition: {election.WinnerPartyName} won the national election with {election.WinnerSupport:0.#}% of the vote ({election.LoserPartyName}: {election.LoserSupport:0.#}%). Opposition assumes the ruling executive mandate. Ministerial portfolios vacated for incoming administration.";
         }
 
-        career.Elections++;
-        career.Opposition = election.WinnerPartyName != career.PlayerParty;
-        career.NextOutreach = career.PlayedSeconds;
-        career.LastAction = "";
-        career.LastResult = career.Opposition
-            ? $"{career.PlayerParty} is in opposition. Organize to regain office in the next election."
-            : $"{career.PlayerParty} holds the presidency for another 5,000 playing hours.";
-        outcomeMessage += " " + career.LastResult;
-        // Each new contest starts competitively. The certified totals remain in LastReturn.
-        country.RulingParty = country.RulingParty! with { Support = 55 };
-        country.OppositionParty = country.OppositionParty! with { Support = 45 };
+        career.LastAccountability = review.Reason;
+        if (!career.Opposition && country.RuralRoadCommitment?.Status is "Delivered" or "Missed")
+            career.RoadVerdictRecorded = true;
+        career.BeginNextTerm(country, election.WinnerPartyName);
+        outcomeMessage += $" {review.Reason} {career.LastResult} Next election in 12 playing hours.";
         envelope.State.SaveTimestamp = electionBoundary.UtcTimestamp;
         simTime = electionBoundary;
         envelope.State.CurrentTick = tick + 1;

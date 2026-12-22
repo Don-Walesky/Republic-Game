@@ -46,7 +46,7 @@ public class PresidentialLifeTests
     }
 
     [Fact]
-    public void FiveThousandHourCyclesPersistAcrossLossOppositionAndReturn()
+    public void TwelveHourCyclesPersistAcrossLossOppositionAndReturn()
     {
         var folder = Directory.CreateTempSubdirectory("republic-career-");
         try
@@ -67,7 +67,7 @@ public class PresidentialLifeTests
                 return PresidentialDeskBridge.ProcessPendingDecisionRequest(state, save, request)?.Success == true;
             }
             JsonElement Report() => JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(state)).GetProperty("presidential_life");
-            const long period = 18_000_000;
+            const long period = 43_200;
             Assert.True(Submit("hold_meeting",topic:"redirect:1"));
             Assert.False(Submit("hold_meeting",topic:"nominate:any"));
             Assert.False(Submit("contest_election"));
@@ -81,9 +81,9 @@ public class PresidentialLifeTests
             Assert.True(Submit("opposition_action",activity:"scrutiny"));
             Assert.False(Submit("opposition_action",activity:"listen"));
             Assert.False(Submit("play_clock",period-1));
-            Assert.True(Submit("play_clock",period+360000));
+            Assert.True(Submit("play_clock",period+600));
             Assert.True(Submit("opposition_action",activity:"coalition"));
-            Assert.True(Submit("play_clock",period+900000));
+            Assert.True(Submit("play_clock",period+1500));
             Assert.True(Submit("opposition_action",activity:"scrutiny"));
             Assert.True(Submit("play_clock",2*period));
             Assert.False(Report().GetProperty("career").GetProperty("opposition").GetBoolean());

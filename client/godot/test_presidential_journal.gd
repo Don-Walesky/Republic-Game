@@ -15,12 +15,12 @@ func run() -> void:
 	clock.send = func(value):
 		checkpoints.append(value)
 		return true
-	clock.elapsed = 17999998.0
-	clock.saved = 17999998
+	clock.elapsed = 43198.0
+	clock.saved = 43198
 	clock.advance(1.0)
 	clock.advance(1.0)
 	clock.advance(1.0)
-	if checkpoints != [18000000]:
+	if checkpoints != [43200]:
 		quit(1)
 		return
 	clock.free()
@@ -42,7 +42,7 @@ func run() -> void:
 	for district in ["North Ridge","Lake Ward","East Fields","Old Capital","Mill District","South Harbour"]:
 		regions.append({"id":regions.size(),"name":district,"trust":50,"development":0,"decision":"","ending":"","report":"","citizen":"Ada, a teacher","request":"My pupils cross the river in a canoe. When it rains, I teach half a class.","project":"Build a footbridge","alternative":"Move lessons to the riverbank"})
 	report.presidential_life = {"regions":regions,"mandate":true, "result":{"winner":"River Party","runner":"Mountain Party","support":56.0,"runner_support":44.0,"day":30,"incoming":"Nia","outgoing":"Ada"},"ministers":[{"id":report.cabinet[0].minister_id,"disposition":"Reformer","priority":"Expects open hearings and publication of the audit.","ambition":70,"memories":["Day 1 · backed the public hearing"]}]}
-	report.presidential_life.career = {"opposition":false,"cycle":1,"player_party":"River Party","player_name":"Ada","player_support":45.0,"opponent_support":55.0,"played_seconds":0,"seconds_remaining":18000000,"outreach_wait":0,"last_action":"","last_result":""}
+	report.presidential_life.career = {"opposition":false,"cycle":1,"player_party":"River Party","player_name":"Ada","player_support":45.0,"opponent_support":55.0,"played_seconds":0,"seconds_remaining":43200,"outreach_wait":0,"last_action":"","last_result":""}
 	report.enterprise = {"independence":"2026-12-15","receipt":"15 Dec 2026 · Independence Day gift · R 10,000 and 2 gems. Overseas tax received R 1,200.","reinvested":0,"available":1200,"output":14000,"ventures":[{"name":"Vanguard Heavy Industries & Steel","market":"Republic of Valerius","profit":6000,"tax":0.2,"paid":1200}],"firms":[{"name":"Meridian Technologies & Logistics","sector":"Technology","id":"meridian","capital":350000}],"offers":[{"id":"union","sponsor":"National Workers’ Union","aim":"Higher wages and bargaining rights","terms":"Fund safety inspections and paid training. Factories lose shifts during training.","approval":3,"stability":2,"cost":55000,"influence":-2,"output":-2500,"inbound":true,"decision":""}]}
 	journal.selected_firm = "meridian"
 	journal.sync(report)

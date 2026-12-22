@@ -2556,7 +2556,7 @@ func _on_contest_election_pressed() -> void:
 		else:
 			campaign_timer_active = false
 			if lbl_campaign_feedback:
-				lbl_campaign_feedback.text = "Your coalition fell short. Lead the opposition and contest the next election in 5,000 hours of play."
+				lbl_campaign_feedback.text = "Your coalition fell short. Lead the opposition and contest the next election in 12 hours of play."
 				lbl_campaign_feedback.modulate = Color(1.0, 0.4, 0.4)
 	else:
 		campaign_timer_active = road.actions_left == 0 and campaign_time_remaining > 0.0

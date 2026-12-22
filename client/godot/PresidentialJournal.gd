@@ -605,9 +605,13 @@ func election() -> void:
 		section("Founding election")
 		line(state.get("election_summary",""))
 	if not career().is_empty():
-		line("Every 5,000 hours of play, voters decide who governs. Losing moves you into opposition in this country. Winning restores executive authority.", MUTED)
+		line("Every 12 hours of play, voters decide who governs. Losing moves you into opposition in this country. Winning restores executive authority.", MUTED)
 	route(body, "Open campaign headquarters", office._on_nav_campaign_pressed)
 	if not career().is_empty():
+		section("Voter assessment")
+		line(career().get("accountability", "District trust and delivered commitments affect the ballot."))
+		if not str(career().get("last_accountability", "")).is_empty():
+			line("Previous ballot    /    " + str(career().last_accountability), MUTED)
 		section("Current support")
 		for key in ["player_support","opponent_support"]:
 			if career().get(key) != null:

@@ -607,7 +607,7 @@ func _setup_tooltips() -> void:
 	if hold_town_hall_button:
 		hold_town_hall_button.tooltip_text = "Hold Citizen Town Hall:\n• Cost: R 50,000\n• Effect: Public Approval +1.0%, Stability +1.5%, Polling +1.5%\n• Risk: Modest treasury expenditure"
 	if contest_election_button:
-		contest_election_button.tooltip_text = "Elections run automatically every 5,000 hours of play."
+		contest_election_button.tooltip_text = "Elections run automatically every 12 hours of play."
 	if proposed_rate_spinbox:
 		proposed_rate_spinbox.tooltip_text = "Income Tax Rate (%):\n• Baseline: 25.0%\n• Effect: Each 1% hike generates revenue but reduces Approval by 0.5% and Stability by 0.3%"
 	if start_road_project_button:
