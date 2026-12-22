@@ -8,6 +8,8 @@ const DETAIL := 6
 
 # Inherit Godot's metrics and colours, including focus and disabled states.
 static func apply(root: Control) -> void:
+	if not Engine.is_editor_hint():
+		preload("res://InterfacePreferences.gd").load_once()
 	var source := ThemeDB.get_default_theme()
 	var rounded := Theme.new()
 	rounded.default_font_size = preload("res://InterfaceReadability.gd").BODY

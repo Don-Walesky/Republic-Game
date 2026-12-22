@@ -43,6 +43,7 @@ func _ready() -> void:
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock.add_theme_font_size_override("font_size", 22)
 	header.add_child(clock)
+	header.add_child(preload("res://DisplayModeButton.gd").new())
 	page.add_child(HSeparator.new())
 	notice.add_theme_font_size_override("font_size", 22)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

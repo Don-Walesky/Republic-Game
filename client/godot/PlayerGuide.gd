@@ -112,6 +112,11 @@ func replay() -> void:
 	card.offset_left = -498
 	card.offset_right = -8
 	motion = create_tween()
+	if preload("res://InterfacePreferences.gd").reduced:
+		card.modulate.a = 1
+		motion.tween_interval(11)
+		motion.tween_callback(card.hide)
+		return
 	motion.tween_property(card, "position:x", card.position.x - 14, 0.38).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	motion.parallel().tween_property(card, "modulate:a", 1.0, 0.26)
 	motion.tween_interval(11)
@@ -140,6 +145,11 @@ func point() -> void:
 	marker.size = target.size + Vector2(10, 10)
 	marker.show()
 	pulse = create_tween()
+	if preload("res://InterfacePreferences.gd").reduced:
+		marker.modulate.a = 1
+		pulse.tween_interval(2)
+		pulse.tween_callback(marker.hide)
+		return
 	for i in 3:
 		pulse.tween_property(marker, "modulate:a", 1.0, 0.16).from(0.2)
 		pulse.tween_property(marker, "modulate:a", 0.2, 0.55)

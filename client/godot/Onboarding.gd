@@ -2210,7 +2210,10 @@ Latest Move: %s" % [drake_poll, drake_action]
 				bar.custom_minimum_size.y = 10
 				bar.show_percentage = false
 				result_column.add_child(bar)
-				bar.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(bar, "value", share, 0.85)
+				if preload("res://InterfacePreferences.gd").reduced:
+					bar.value = share
+				else:
+					bar.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(bar, "value", share, 0.85)
 
 	if election_resolved:
 		if lbl_election_result:

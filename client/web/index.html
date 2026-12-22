@@ -15,8 +15,28 @@ article button{width:100%;text-align:left;margin-top:10px}button:focus-visible,s
 details{padding:19px 0;border-bottom:1px solid #496057}summary{cursor:pointer}p{margin:12px 0}section p{max-width:46ch}
 .walnut section{border:12px ridge #6e402a}.maritime strong{border-left:15px solid #5cbcd4;padding-left:12px}.gold article:before{content:'✺';float:right;font-size:36px;color:#a77722}
 @media(max-width:960px){main{display:flex;flex-direction:column}section{min-height:235px;padding:18px}body{padding:16px}strong{font-size:22px}}
+
+#interface{width:min(92vw,38rem);padding:1.4rem;background:#102420;color:inherit;border:2px solid #ecc688;border-radius:14px}
+#interface::backdrop{background:#000a}
+#interface label{display:block;margin:1rem 0}
+#interface select,#interface input{font:inherit;accent-color:#ecc688;padding:.4rem}
+#interface input{width:1.25em;height:1.25em;vertical-align:middle}
+html.contrast :is(body,section,article,button,#interface){background:#000;color:white;border-color:white}
+html.contrast :is(small,summary){color:#ffeb80}
+html.contrast button:hover{background:white;color:black}
+html.reduced *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 </style>
-<header><strong>REPUBLIC</strong><small id="mode"></small></header>
+<header><strong>REPUBLIC</strong><small id="mode"></small><button id="openSettings">Settings</button></header>
+<dialog id="interface" aria-labelledby="settingsHeading">
+<h2 id="settingsHeading">Interface settings</h2>
+<label>Interface size <select id="scale"><option value="100">Standard 100%</option><option value="115">Large 115%</option><option value="130">Extra large 130%</option></select></label>
+<label><input type="checkbox" id="contrast"> High contrast</label>
+<label><input type="checkbox" id="reduced"> Reduce motion</label>
+<label><input type="checkbox" id="fullscreen"> Fullscreen</label>
+<p id="settingsStatus" role="status"></p>
+<div class="line"><button id="defaults">Restore defaults</button><button id="closeSettings">Done</button></div>
+</dialog>
+<script type="module" src="interface.mjs"></script>
 <p role="alert" id="warning"></p>
 <nav id="stats"></nav>
 <main><section><small>RGNN　 /　 Republic Global News Network</small><p id="wire" aria-live="polite"></p></section>

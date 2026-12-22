@@ -2359,13 +2359,13 @@ func _add_official_illustration(anchor: Control, source: Texture2D, tile: Vector
 
 func _process(delta: float) -> void:
 	_poll_office_directive(delta)
-	# 1. Subtle flag flutter / sway reacting to national stability
+	var still := preload("res://InterfacePreferences.gd").reduced
 	if flag_banner:
 		flag_sway_time += delta * flag_sway_frequency
-		flag_banner.rotation_degrees = sin(flag_sway_time) * flag_sway_amplitude
+		flag_banner.rotation_degrees = 0.0 if still else sin(flag_sway_time) * flag_sway_amplitude
 
 	# 2. Subtle pulse on active desk notification badges
-	var pulse := 0.70 + 0.30 * sin(Time.get_ticks_msec() * 0.006)
+	var pulse := 1.0 if still else 0.70 + 0.30 * sin(Time.get_ticks_msec() * 0.006)
 	if hotline_badge and hotline_badge.visible:
 		hotline_badge.modulate.a = pulse
 	if inbox_badge and inbox_badge.visible:

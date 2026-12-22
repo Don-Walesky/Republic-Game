@@ -44,7 +44,10 @@ func _ready() -> void:
 		add_child(preload("res://OnlineOffice.gd").new())
 		return
 	$CampaignOffice.modulate.a = 0
-	create_tween().tween_property($CampaignOffice, "modulate:a", 0.62, 0.85)
+	if preload("res://InterfacePreferences.gd").reduced:
+		$CampaignOffice.modulate.a = 0.62
+	else:
+		create_tween().tween_property($CampaignOffice, "modulate:a", 0.62, 0.85)
 	add_child(guide)
 	Profiles.select_slot("")
 	Profiles.add_picker($MainPanel/VBox, lbl_feedback)

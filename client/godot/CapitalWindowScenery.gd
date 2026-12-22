@@ -360,7 +360,7 @@ func _draw() -> void:
 
 		# Celebration highlight halo on project completion
 		if is_highlighting_completion:
-			var pulse: float = 0.5 + 0.5 * sin(completion_highlight_time * 8.0)
+			var pulse: float = 1.0 if preload("res://InterfacePreferences.gd").reduced else 0.5 + 0.5 * sin(completion_highlight_time * 8.0)
 			var glow_col := Color(1.0, 0.85, 0.35, 0.5 + 0.4 * pulse)
 			draw_arc(Vector2(mon_x, mon_top_y), 10.0 + 4.0 * pulse, 0, TAU, 16, glow_col, 2.0)
 			draw_line(Vector2(mon_x - 16, mon_top_y), Vector2(mon_x + 16, mon_top_y), glow_col, 1.5)

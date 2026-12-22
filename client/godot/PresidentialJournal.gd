@@ -64,6 +64,10 @@ func _process(_delta: float) -> void:
 
 var compact := true
 var motion := true
+
+func animate() -> bool:
+	return motion and not preload("res://InterfacePreferences.gd").reduced
+
 var sound := true
 var large := false
 var chime := AudioStreamPlayer.new()
@@ -297,7 +301,7 @@ func open(title: String) -> void:
 	if not shade.visible:
 		if sound:
 			chime.play()
-		if motion:
+		if animate():
 			paper.modulate.a = 0
 			slide = create_tween()
 			slide.tween_property(paper, "modulate:a", 1.0, 0.18)
@@ -555,7 +559,7 @@ func nation() -> void:
 		city.custom_minimum_size.y = 300
 		body.add_child(city)
 		city.set_state_metrics(state.approval_rating, state.stability_rating, str(state.get("active_project","None")), str(state.get("active_crisis","None")), str(state.get("completed_projects_summary","None")), state.treasury_balance)
-		city.set_process(motion)
+		city.set_process(animate())
 		city.project_marker_clicked.connect(func(_title, _active, _id):
 			if in_opposition():
 				return
@@ -590,7 +594,7 @@ func vote(label: String, value: float, color: String) -> void:
 	meter.show_percentage = false
 	meter.add_theme_stylebox_override("fill", style(color, color, 0))
 	body.add_child(meter)
-	if motion and page == "Election":
+	if animate() and page == "Election":
 		meter.create_tween().tween_property(meter, "value", value, 0.45)
 	else:
 		meter.value = value
@@ -654,6 +658,7 @@ func departments() -> void:
 			actions = row()
 		route(actions, title, links[title])
 		count += 1
+	button(body, "Interface settings    F10", office.find_child("DisplayModeButton", true, false).open_settings)
 	section("Journal preferences")
 	for key in ["motion","sound","music","large"]:
 		var title: String = {"music":"Adaptive music","motion":"Animation","sound":"Opening chime","large":"Large text"}[key]
@@ -705,7 +710,7 @@ func room_art(id: int) -> TextureRect:
 	expand.offset_left = -180
 	expand.offset_top = 10
 	expand.offset_bottom = 65
-	if motion:
+	if animate():
 		art.modulate.a = 0.35
 		art.create_tween().tween_property(art, "modulate:a", 1.0, 0.32)
 	return art
@@ -803,7 +808,7 @@ func broadcast_results(studio: TextureRect) -> void:
 		results_bar.add_theme_stylebox_override("background",style("6590ac","6590ac",0))
 		final_support = result.support
 	var buttons := row()
-	button(buttons,"Replay broadcast",play_frames.bind(frames)).disabled = not motion
+	button(buttons,"Replay broadcast",play_frames.bind(frames)).disabled = not animate()
 	button(buttons,"Final frame",finish_frames.bind(frames.back()))
 	play_frames(frames)
 	if result is Dictionary:
@@ -819,8 +824,8 @@ func finish_frames(text: String) -> void:
 	election_banner.modulate.a = 1.0
 
 func play_frames(frames: Array[String]) -> void:
-	finish_frames(frames[0] if motion else frames.back())
-	if not motion:
+	finish_frames(frames[0] if animate() else frames.back())
+	if not animate():
 		return
 	broadcast = create_tween()
 	if is_instance_valid(results_bar):
@@ -891,7 +896,7 @@ func enter_room(atlas: AtlasTexture) -> void:
 			route(controls,"Bilateral talks",office._on_nav_diplomacy_pressed)
 			route(controls,"Correspondence",office._on_btn_nav_messages_pressed)
 	room_view.show()
-	if motion:
+	if animate():
 		room.modulate.a = 0
 		room.create_tween().tween_property(room,"modulate:a",1.0,0.26)
 
