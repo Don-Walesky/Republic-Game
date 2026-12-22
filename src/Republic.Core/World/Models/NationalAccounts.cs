@@ -114,15 +114,15 @@ public sealed class NationalAccounts
 
     public object Report(Country c)
     {
-        long population = Math.Max(1, c.Profile?.Population ?? 10_000_000);
-        double Income(double gdp) => Math.Clamp(Math.Log(Math.Max(100, gdp / population) / 100) / Math.Log(750), 0, 1);
+        long population = c.Profile.Population;
+        double Income(double gdp) => population <= 0 ? 0 : Math.Clamp(Math.Log(Math.Max(100, gdp / population) / 100) / Math.Log(750), 0, 1);
         double Index(double output, double health, double education) => Math.Cbrt(
             Math.Clamp(Health + health, 0, 1) * Math.Clamp(Education + education, 0, 1) * Income(c.GDP + output));
         var hdi = Index(0, 0, 0);
         var baseline = OpeningGdp ?? c.GDP;
         return new
         {
-            quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = c.GDP / population,
+            quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP),
             works_output = ProjectOutput, policy_output = PolicyOutput,
             other_output = c.GDP - baseline - ProjectOutput - PolicyOutput,

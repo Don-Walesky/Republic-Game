@@ -72,7 +72,7 @@ internal static class DebtDecisionService
                 RequestId = requestId ?? string.Empty,
                 Success = false,
                 Result = "LoanNotRecommended",
-                Message = $"Finance Minister advises against new borrowing: Sovereign debt ratio ({debtRatio:0.1}% of GDP) is too high. Prioritize debt repayment.",
+                Message = $"Finance Minister advises against new borrowing: Sovereign debt ratio ({debtRatio:0.0}% of GDP) is too high. Prioritize debt repayment.",
                 CountryName = country.Name
             };
             TryWriteResultFile(targetStatePath, noRec);
@@ -382,7 +382,7 @@ internal static class DebtDecisionService
                 RequestId = requestId ?? string.Empty,
                 Success = false,
                 Result = "AwaitingConfirmation",
-                Message = $"Propose sovereign {loanType} loan {op} of {RepuTreasury.Format(amount)} at {rate:0.1}% interest.",
+                Message = $"Propose sovereign {loanType} loan {op} of {RepuTreasury.Format(amount)} at {rate:0.0}% interest.",
                 CountryName = country.Name,
                 IncomeTaxRate = country.TaxPolicy.IncomeTaxRate,
                 ApprovalRating = country.HappinessRating,

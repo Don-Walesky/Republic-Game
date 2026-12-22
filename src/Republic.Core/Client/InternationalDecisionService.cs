@@ -390,14 +390,14 @@ internal static class InternationalDecisionService
             country.AdjustCorruption(7.0, $"Appointed political loyalist as {postName}");
             country.HappinessRating = Math.Clamp(country.HappinessRating - 1.5, 0.0, 100.0);
 
-            outcomeMessage = $"Diplomatic Post Commissioned: Political loyalist appointed as {postName}. Party patron rewarded, but diplomatic credibility strained: Corruption Index increased (+7.0% to {country.CorruptionIndex:0.1}%).";
+            outcomeMessage = $"Diplomatic Post Commissioned: Political loyalist appointed as {postName}. Party patron rewarded, but diplomatic credibility strained: Corruption Index increased (+7.0% to {country.CorruptionIndex:0.0}%).";
         }
         else
         {
             country.AdjustCorruption(-2.5, $"Appointed seasoned career envoy as {postName}");
             country.HappinessRating = Math.Clamp(country.HappinessRating + 1.0, 0.0, 100.0);
 
-            outcomeMessage = $"Diplomatic Post Commissioned: Seasoned career diplomat appointed as {postName}. Diplomatic prestige elevated, Corruption Index decreased (-2.5% to {country.CorruptionIndex:0.1}%).";
+            outcomeMessage = $"Diplomatic Post Commissioned: Seasoned career diplomat appointed as {postName}. Diplomatic prestige elevated, Corruption Index decreased (-2.5% to {country.CorruptionIndex:0.0}%).";
         }
 
         try
@@ -493,7 +493,7 @@ internal static class InternationalDecisionService
             country.HappinessRating = Math.Clamp(country.HappinessRating - 4.0, 0.0, 100.0);
             country.BaselineStability = Math.Clamp(country.BaselineStability - 4.0, 0.0, 100.0);
 
-            outcomeMessage = $"International Aid Funds Diverted: R {amount:N0} from {aidSource} redirected to presidential discretionary accounts. Severe Corruption spike (+20.0% to {country.CorruptionIndex:0.1}%), international donors alarmed, Stability -4.0%.";
+            outcomeMessage = $"International Aid Funds Diverted: R {amount:N0} from {aidSource} redirected to presidential discretionary accounts. Severe Corruption spike (+20.0% to {country.CorruptionIndex:0.0}%), international donors alarmed, Stability -4.0%.";
         }
         else
         {
@@ -501,7 +501,7 @@ internal static class InternationalDecisionService
             country.AdjustCorruption(-4.0, $"Transparently deployed and audited {aidSource} for public infrastructure");
             country.HappinessRating = Math.Clamp(country.HappinessRating + 3.0, 0.0, 100.0);
 
-            outcomeMessage = $"International Aid Deployed Transparently: R {amount:N0} from {aidSource} committed to audited public development. Integrity affirmed: Corruption Index reduced to {country.CorruptionIndex:0.1}%, Public Approval +3.0%.";
+            outcomeMessage = $"International Aid Deployed Transparently: R {amount:N0} from {aidSource} committed to audited public development. Integrity affirmed: Corruption Index reduced to {country.CorruptionIndex:0.0}%, Public Approval +3.0%.";
         }
 
         try
@@ -597,7 +597,7 @@ internal static class InternationalDecisionService
             country.HappinessRating = Math.Clamp(country.HappinessRating - 5.0, 0.0, 100.0);
             country.BaselineStability = Math.Clamp(country.BaselineStability - 3.0, 0.0, 100.0);
 
-            outcomeMessage = $"Exclusive {concessionType} Concession Awarded: R {fee:N0} upfront concession fee credited to Treasury without public tender. High Corruption penalty (+18.0% to {country.CorruptionIndex:0.1}%), Public Approval -5.0%, Stability -3.0%.";
+            outcomeMessage = $"Exclusive {concessionType} Concession Awarded: R {fee:N0} upfront concession fee credited to Treasury without public tender. High Corruption penalty (+18.0% to {country.CorruptionIndex:0.0}%), Public Approval -5.0%, Stability -3.0%.";
         }
         else
         {
@@ -606,7 +606,7 @@ internal static class InternationalDecisionService
             country.AdjustCorruption(-2.5, $"Open competitive auction of {concessionType} rights");
             country.HappinessRating = Math.Clamp(country.HappinessRating + 2.0, 0.0, 100.0);
 
-            outcomeMessage = $"Open Competitive {concessionType} Concession Auction Ratified: R {auctionRev:N0} legitimate revenue deposited. Transparent auction decreased Corruption Index to {country.CorruptionIndex:0.1}%, Public Approval +2.0%.";
+            outcomeMessage = $"Open Competitive {concessionType} Concession Auction Ratified: R {auctionRev:N0} legitimate revenue deposited. Transparent auction decreased Corruption Index to {country.CorruptionIndex:0.0}%, Public Approval +2.0%.";
         }
 
         try
@@ -896,12 +896,12 @@ internal static class InternationalDecisionService
             if (opaque)
             {
                 country!.AdjustCorruption(6.0, "Exclusive bilateral trade agreement with undisclosed terms");
-                outcomeMessage += $" [Opaque deal terms: Corruption Index increased to {country.CorruptionIndex:0.1}%].";
+                outcomeMessage += $" [Opaque deal terms: Corruption Index increased to {country.CorruptionIndex:0.0}%].";
             }
             else
             {
                 country!.AdjustCorruption(-2.0, "Transparent published bilateral trade treaty");
-                outcomeMessage += $" [Transparent published treaty: Corruption Index reduced to {country.CorruptionIndex:0.1}%].";
+                outcomeMessage += $" [Transparent published treaty: Corruption Index reduced to {country.CorruptionIndex:0.0}%].";
             }
 
             if (envelope?.State != null)

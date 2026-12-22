@@ -1128,7 +1128,7 @@ text = "📈"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.56, 0.64, 0.72, 1)
 theme_override_font_sizes/font_size = 9
-text = "National Yield"
+text = "National output"
 
 [node name="YieldDelta" type="PanelContainer" parent="InterfaceLayer/TopBar/TopBarHBox/CardYield/YieldVBox/YieldHeaderHBox"]
 visible = false
@@ -1172,7 +1172,7 @@ text = "🏛️"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.56, 0.64, 0.72, 1)
 theme_override_font_sizes/font_size = 9
-text = "Tax Revenue"
+text = "Tax receipts"
 
 [node name="TaxDelta" type="PanelContainer" parent="InterfaceLayer/TopBar/TopBarHBox/CardTax/TaxVBox/TaxHeaderHBox"]
 visible = false

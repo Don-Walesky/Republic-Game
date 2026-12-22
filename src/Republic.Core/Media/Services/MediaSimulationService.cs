@@ -431,7 +431,7 @@ public sealed class MediaSimulationService : IMediaSimulationService
                 country.BaselineStability = Math.Clamp(country.BaselineStability + stabDelta, 0.0, 100.0);
                 country.AdjustCorruption(-1.5, "Allowed critical media story to run transparently");
 
-                outcomeMessage = $"Story approved for publication: '{report.Headline}'. Published to national press with public impact ({appDelta:+0.1;-0.1}% approval, {stabDelta:+0.1;-0.1}% stability, Corruption Index reduced to {country.CorruptionIndex:0.1}%).";
+                outcomeMessage = $"Story approved for publication: '{report.Headline}'. Published to national press with public impact ({appDelta:+0.1;-0.1}% approval, {stabDelta:+0.1;-0.1}% stability, Corruption Index reduced to {country.CorruptionIndex:0.0}%).";
                 return true;
             }
 
@@ -454,7 +454,7 @@ public sealed class MediaSimulationService : IMediaSimulationService
                 country.StateCapacity.CorruptionControl = newControl;
                 country.AdjustCorruption(8.0, "Covert payment to suppress investigative story");
 
-                outcomeMessage = $"Story suppressed from press: '{report.Headline}'. Story killed, but executive Corruption increased to {country.CorruptionIndex:0.1}% (Corruption Control fell from {prevControl * 100:0.0}% to {newControl * 100:0.0}%).";
+                outcomeMessage = $"Story suppressed from press: '{report.Headline}'. Story killed, but executive Corruption increased to {country.CorruptionIndex:0.0}% (Corruption Control fell from {prevControl * 100:0.0}% to {newControl * 100:0.0}%).";
                 return true;
             }
 
@@ -495,7 +495,7 @@ public sealed class MediaSimulationService : IMediaSimulationService
                     outlet.GovernmentAttitude = Math.Clamp(outlet.GovernmentAttitude + 5.0, -100.0, 100.0);
                 }
 
-                outcomeMessage = $"Executive press statement delivered regarding '{report.Headline}'. Address recovered public confidence (+{recovery:0.1}% approval).";
+                outcomeMessage = $"Executive press statement delivered regarding '{report.Headline}'. Address recovered public confidence (+{recovery:0.0}% approval).";
                 return true;
             }
 

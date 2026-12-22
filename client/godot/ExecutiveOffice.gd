@@ -3051,7 +3051,7 @@ func apply_state(state: Dictionary) -> void:
 
 	if business_confidence_label:
 		var bci_score: float = float(state.get("business_confidence_score", 65.0))
-		var bci_status: String = str(state.get("business_confidence_status", "Moderate Growth 🟡"))
+		var bci_status: String = str(state.get("business_confidence_status", "[Unavailable]"))
 		business_confidence_label.text = "BCI: %0.1f (%s)" % [bci_score, bci_status]
 		if bci_score >= 70.0:
 			business_confidence_label.set("theme_override_colors/font_color", Color(0.2, 0.85, 0.45))
@@ -3097,12 +3097,12 @@ func apply_state(state: Dictionary) -> void:
 
 	# 3. Right Dock: Geopolitics & Foreign Affairs
 	if military_readiness_label:
-		military_readiness_label.text = "Military Readiness: " + str(state.get("military_readiness", "85% Operational"))
+		military_readiness_label.text = "Military Readiness: " + str(state.get("military_readiness", "[Unavailable]"))
 	if active_crisis_label:
 		var crisis := str(state.get("active_crisis", "None"))
 		active_crisis_label.text = "Active Crisis: " + crisis
 	if gdp_label:
-		gdp_label.text = "GDP: " + str(state.get("gdp_formatted", "R 450B"))
+		gdp_label.text = "GDP: " + str(state.get("gdp_formatted", "[Unavailable]"))
 	if offline_briefing_label:
 		offline_briefing_label.text = str(state.get("offline_briefing_summary", "Simulation aligned."))
 
@@ -3144,13 +3144,13 @@ func apply_state(state: Dictionary) -> void:
 		var cr_details := str(state.get("active_crisis_details", "State institutions stable. Sovereign order maintained."))
 		briefing_crisis_label.text = "Crisis Status: %s — %s" % [cr, cr_details]
 	if briefing_capacity_label:
-		briefing_capacity_label.text = "State Capacity: " + str(state.get("state_capacity_summary", "Civil Service: 80% | Corruption: 30% | Infrastructure: 30%"))
+		briefing_capacity_label.text = "State Capacity: " + str(state.get("state_capacity_summary", "[Unavailable]"))
 	if briefing_fiscal_label:
 		var fisc := str(state.get("fiscal_report_summary", "No quarterly fiscal reports recorded"))
 		var treas := str(state.get("treasury", "[No State Loaded]"))
 		briefing_fiscal_label.text = "Fiscal Report: %s | Liquid Reserves: %s" % [fisc, treas]
 	if briefing_defense_label:
-		briefing_defense_label.text = "Defense Posture: %s | %s" % [str(state.get("defcon_level", "DEFCON 5 (Peacetime Watch)")), str(state.get("military_readiness", "Armed Forces Operational"))]
+		briefing_defense_label.text = "Defense Posture: %s | %s" % [str(state.get("defcon_level", "[Unavailable]")), str(state.get("military_readiness", "[Unavailable]"))]
 	if briefing_offline_label:
 		briefing_offline_label.text = str(state.get("offline_briefing_summary", "Offline Status: Real-time simulation aligned. Zero pending offline cycles."))
 	if briefing_unsupported_label:
@@ -3178,8 +3178,8 @@ func apply_state(state: Dictionary) -> void:
 	_update_security_leadership_dossier_ui(state)
 
 	if dossier_defense_label:
-		var defcon_dossier := str(state.get("defcon_level", "DEFCON 5 (Peacetime Watch)"))
-		var readiness_dossier := str(state.get("military_readiness", "85.0% Operational"))
+		var defcon_dossier := str(state.get("defcon_level", "[Unavailable]"))
+		var readiness_dossier := str(state.get("military_readiness", "[Unavailable]"))
 		var sec_summary := str(state.get("security_assessment_summary", ""))
 		if not sec_summary.is_empty():
 			dossier_defense_label.text = "Defense Readiness: %s | %s\nAssessment: %s" % [defcon_dossier, readiness_dossier, sec_summary]
@@ -3274,7 +3274,7 @@ func apply_state(state: Dictionary) -> void:
 	update_flag_state_feedback(stab_num, has_crisis)
 
 	# 10. Desk Notification Badges & Diplomatic Dossiers
-	var defcon := str(state.get("defcon_level", "DEFCON 5"))
+	var defcon := str(state.get("defcon_level", "[Unavailable]"))
 	var mil_threat := (not defcon.begins_with("DEFCON 5") and not defcon.is_empty() and defcon != "[No State Loaded]")
 
 	var sec_threats_arr = state.get("security_threats", [])
@@ -3353,6 +3353,17 @@ func apply_state(state: Dictionary) -> void:
 	state_loaded.emit(state)
 
 func _update_modern_office_visuals(state: Dictionary) -> void:
+	var receipts := str(state.tax_revenue_formatted) if state.get("tax_revenue_formatted") != null else "[No settled quarter]"
+	var capacity := "%.1f%%" % (float(state.state_capacity_score) * 100.0) if state.get("state_capacity_score") != null else "[Unavailable]"
+	if yield_label:
+		yield_label.text = str(state.get("gdp_formatted", "[Unavailable]"))
+		yield_label.tooltip_text = "Annual GDP. Latest National Yield: " + ("R " + _format_number_commas(float(state.national_yield_revenue)) if state.get("national_yield_revenue") != null else "[Unavailable]")
+	if tax_label:
+		tax_label.text = receipts
+		tax_label.tooltip_text = str(state.get("fiscal_report_summary", receipts))
+	if capacity_label:
+		capacity_label.text = capacity
+
 	# 1. TopBar President Card
 	if top_president_name:
 		var p_name := str(state.get("current_president", "")).strip_edges()
@@ -3396,23 +3407,11 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 		deck_yield_val.text = y_val if not y_val.is_empty() else "[Unavailable]"
 
 	if deck_tax_val:
-		var tax_rate := str(state.get("income_tax_rate_formatted", "")).strip_edges()
-		var tax_rev := str(state.get("tax_revenue_formatted", "")).strip_edges()
-		if not tax_rate.is_empty() and not tax_rev.is_empty():
-			deck_tax_val.text = "%s (%s)" % [tax_rate, tax_rev]
-		elif not tax_rate.is_empty():
-			deck_tax_val.text = tax_rate
-		else:
-			deck_tax_val.text = "[Unavailable]"
+		deck_tax_val.text = receipts
 
 	if deck_cap_val and deck_cap_bar:
-		if state.has("civil_service_quality"):
-			var cs_val: float = float(state.get("civil_service_quality", 0.0)) * 100.0
-			deck_cap_val.text = "%0.0f%%" % cs_val
-			deck_cap_bar.value = cs_val
-		else:
-			deck_cap_val.text = "[Unavailable]"
-			deck_cap_bar.value = 0.0
+		deck_cap_val.text = capacity
+		deck_cap_bar.value = float(state.get("state_capacity_score", 0.0)) * 100.0
 
 	if deck_welfare_val and deck_welfare_bar:
 		if state.has("approval_rating"):
@@ -3453,7 +3452,7 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 
 	if obj_val2 and obj_bar2:
 		var p_name := str(state.get("active_project", "")).strip_edges()
-		if not p_name.is_empty() and p_name != "None":
+		if not p_name.is_empty() and p_name != "None" and state.get("active_project_progress") != null:
 			var p_prog: float = float(state.get("active_project_progress", 0.0))
 			obj_val2.text = "%0.0f%%" % p_prog
 			obj_bar2.value = p_prog
@@ -3504,7 +3503,7 @@ func _update_modern_office_visuals(state: Dictionary) -> void:
 	_update_messages_modal(state)
 
 func _update_topbar_delta_pills(state: Dictionary) -> void:
-	if previous_state.is_empty():
+	if previous_state.is_empty() or previous_state.get("country_id") != state.get("country_id"):
 		if top_treasury_delta: top_treasury_delta.visible = false
 		if top_approval_delta: top_approval_delta.visible = false
 		if top_stability_delta: top_stability_delta.visible = false
@@ -3539,8 +3538,8 @@ func _update_topbar_delta_pills(state: Dictionary) -> void:
 
 	# Stability Delta
 	if top_stability_delta and top_stability_delta_label:
-		if previous_state.has("stability_score") and state.has("stability_score"):
-			var diff_s: float = float(state["stability_score"]) - float(previous_state["stability_score"])
+		if previous_state.has("stability_rating") and state.has("stability_rating"):
+			var diff_s: float = float(state["stability_rating"]) - float(previous_state["stability_rating"])
 			if abs(diff_s) >= 0.1:
 				top_stability_delta_label.text = ("+%.1f%%" % diff_s) if diff_s > 0 else ("%.1f%%" % diff_s)
 				top_stability_delta.visible = true
@@ -3563,8 +3562,8 @@ func _update_topbar_delta_pills(state: Dictionary) -> void:
 
 	# Capacity Delta
 	if top_capacity_delta and top_capacity_delta_label:
-		if previous_state.has("civil_service_quality") and state.has("civil_service_quality"):
-			var diff_c: float = (float(state["civil_service_quality"]) - float(previous_state["civil_service_quality"])) * 100.0
+		if previous_state.has("state_capacity_score") and state.has("state_capacity_score"):
+			var diff_c: float = (float(state["state_capacity_score"]) - float(previous_state["state_capacity_score"])) * 100.0
 			if abs(diff_c) >= 0.1:
 				top_capacity_delta_label.text = ("+%.0f%%" % diff_c) if diff_c > 0 else ("%.0f%%" % diff_c)
 				top_capacity_delta.visible = true
@@ -3600,7 +3599,7 @@ func _populate_dynamic_events(state: Dictionary) -> void:
 
 	# 3. Active Project Progress
 	var active_p := str(state.get("active_project", "")).strip_edges()
-	if not active_p.is_empty() and active_p != "None":
+	if not active_p.is_empty() and active_p != "None" and state.get("active_project_progress") != null:
 		var p_prog: float = float(state.get("active_project_progress", 0.0))
 		var card := _create_event_card("🏗️", "Construction Update", "%s: %0.0f%% complete" % [active_p, p_prog], "Active")
 		dynamic_events_vbox.add_child(card)
@@ -3835,7 +3834,7 @@ func _update_command_centre_modal(state: Dictionary) -> void:
 	if weapons_inventory_stat_label:
 		weapons_inventory_stat_label.text = "Hardware: %s Units" % _format_number_commas(total_equipment)
 	if defcon_posture_stat_label:
-		defcon_posture_stat_label.text = "DEFCON Posture: %s" % str(state.get("defcon_level", "DEFCON 5 (Peacetime)"))
+		defcon_posture_stat_label.text = "DEFCON Posture: %s" % str(state.get("defcon_level", "[Unavailable]"))
 
 	if target_country_option and target_country_option.item_count == 0:
 		var targets = state.get("target_countries", ["Republic of Azuria", "Kingdom of Westoria", "Federation of Southland", "Ostmark"])
@@ -4000,18 +3999,23 @@ func _update_policy_and_bills_modal(state: Dictionary) -> void:
 			else:
 				bill_votes_tally_label.text = "Roll-Call Status: Awaiting legislative vote."
 
+func _allocation(state: Dictionary, key: String, pattern: String) -> String:
+	if state.get(key) == null:
+		return pattern.get_slice(":", 0) + ": [Unavailable]"
+	return pattern % (float(state[key]) / 1000000.0)
+
 func _update_economy_central_bank_modal(state: Dictionary) -> void:
 	# 1. Central Bank & Inflation
 	if governor_name_label:
-		var gov := str(state.get("central_bank_governor_name", "Dr. Marcus Thorne"))
+		var gov := str(state.get("central_bank_governor_name", "[Unavailable]"))
 		governor_name_label.text = "Central Bank Governor: %s" % gov
 	if interest_rate_label:
-		var rate_val: Variant = state.get("central_bank_interest_rate", 4.5)
+		var rate_val: Variant = state.get("central_bank_interest_rate", "[Unavailable]")
 		var rate_str: String = "%.1f%%" % float(rate_val) if (rate_val is float or rate_val is int) else str(rate_val)
 		interest_rate_label.text = "Benchmark Interest Rate: %s" % rate_str
 	if inflation_rate_label:
-		var inf_val: Variant = state.get("inflation_rate", 3.5)
-		var inf_fmt: String = str(state.get("inflation_rate_formatted", "%.1f%%" % float(inf_val)))
+		var inf_val: Variant = state.get("inflation_rate")
+		var inf_fmt: String = str(state.get("inflation_rate_formatted", ("%.1f%%" % float(inf_val)) if inf_val != null else "[Unavailable]"))
 		inflation_rate_label.text = "Inflation Rate: %s" % inf_fmt
 	if inflation_cost_multiplier_label:
 		var impact_str: String = str(state.get("inflation_impact_on_costs", "+0.0% Project Cost Index"))
@@ -4022,10 +4026,9 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 	if stock_market_name_label:
 		stock_market_name_label.text = str(state.get("stock_market_name", "Republic Composite Index (RCI)"))
 	if stock_market_points_label:
-		var pts: float = float(state.get("stock_market_points", 2500.0))
-		stock_market_points_label.text = "Current Index: %.1f pts" % pts
+		stock_market_points_label.text = "Current Index: %.1f pts" % float(state.stock_market_points) if state.has("stock_market_points") else "Current Index: [Unavailable]"
 	if stock_market_direction_label:
-		var dir_str: String = str(state.get("stock_market_direction", "Bullish ↗️"))
+		var dir_str: String = str(state.get("stock_market_direction", "[Unavailable]"))
 		var chg_pct: float = float(state.get("stock_market_change_pct", 0.0))
 		stock_market_direction_label.text = "%s (%+.1f%%)" % [dir_str, chg_pct]
 		if "Bullish" in dir_str:
@@ -4035,20 +4038,20 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 		else:
 			stock_market_direction_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 1.0))
 	if stock_market_sentiment_label:
-		stock_market_sentiment_label.text = "Sentiment: %s" % str(state.get("stock_market_sentiment", "Moderate Expansion"))
+		stock_market_sentiment_label.text = "Sentiment: %s" % str(state.get("stock_market_sentiment", "[Unavailable]"))
 	if stock_sectors_container:
 		for c in stock_sectors_container.get_children():
 			stock_sectors_container.remove_child(c)
 			c.queue_free()
-		var sectors: Array = state.get("stock_sectors", [])
+		var sectors: Array = state.get("stock_market_sectors", state.get("stock_sectors", []))
 		if sectors is Array and not sectors.is_empty():
 			for sec in sectors:
 				if sec is Dictionary:
 					var s_label := Label.new()
 					var sec_name: String = str(sec.get("sector_name", "Sector"))
-					var sec_pts: float = float(sec.get("sector_points", 1000.0))
-					var sec_chg: float = float(sec.get("sector_change_pct", 0.0))
-					var sec_sent: String = str(sec.get("sector_sentiment", "Neutral"))
+					var sec_pts: float = float(sec.get("current_points", sec.get("sector_points", 0.0)))
+					var sec_chg: float = float(sec.get("change_percent", sec.get("sector_change_pct", 0.0)))
+					var sec_sent: String = str(sec.get("direction", sec.get("sector_sentiment", "")))
 					s_label.text = "• %s: %.1f pts (%+.1f%%) | %s" % [sec_name, sec_pts, sec_chg, sec_sent]
 					s_label.add_theme_font_size_override("font_size", 9)
 					if sec_chg > 0:
@@ -4059,19 +4062,14 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 						s_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95, 1.0))
 					stock_sectors_container.add_child(s_label)
 	if stock_drivers_label:
-		var drivers: Array = state.get("stock_market_drivers", [])
-		if drivers is Array and not drivers.is_empty():
-			var driver_strs: Array[String] = []
-			for d in drivers:
-				driver_strs.append(str(d))
-			stock_drivers_label.text = "Key Drivers: %s" % ", ".join(driver_strs)
-		else:
-			stock_drivers_label.text = "Key Drivers: Price stability, capital liquidity, private corporate confidence"
+		var drivers: Variant = state.get("stock_market_primary_drivers", state.get("stock_market_drivers", ""))
+		var details := ", ".join(drivers) if drivers is Array else str(drivers)
+		stock_drivers_label.text = "Key Drivers: " + (details if not details.is_empty() else "[Unavailable]")
 
 	# 3. Foreign Exchange & Reserves
 	var f_reserves_fmt: String = str(state.get("foreign_reserves_formatted", ""))
 	if f_reserves_fmt.is_empty():
-		f_reserves_fmt = str(state.get("central_bank_foreign_reserves", "R 45.0M"))
+		f_reserves_fmt = str(state.get("central_bank_foreign_reserves", "[Unavailable]"))
 	if foreign_reserves_label:
 		foreign_reserves_label.text = "🌐 Sovereign Foreign Reserves: %s" % f_reserves_fmt
 
@@ -4116,52 +4114,50 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 
 	# 4. National Budget
 	if budget_revenue_label:
-		budget_revenue_label.text = "Quarterly Rev: %s" % str(state.get("budget_revenue_formatted", "R 2,250.0M / Qtr"))
+		budget_revenue_label.text = "Projected quarterly revenue: %s" % str(state.get("budget_revenue_formatted", "[Unavailable]"))
 	if budget_expenditure_label:
-		budget_expenditure_label.text = "Quarterly Outlays: %s" % str(state.get("budget_expenditure_formatted", "R 2,103.6M / Qtr"))
+		budget_expenditure_label.text = "Projected quarterly outlays: %s" % str(state.get("budget_expenditure_formatted", "[Unavailable]"))
 	if budget_balance_label:
-		var bal_str: String = str(state.get("budget_balance_formatted", "+R 146.4M Surplus"))
-		budget_balance_label.text = "Fiscal Balance: %s" % bal_str
-		if "Surplus" in bal_str:
+		var bal_str: String = str(state.get("budget_balance_formatted", "[Unavailable]"))
+		budget_balance_label.text = "Projected fiscal balance: %s" % bal_str
+		if "Surplus" not in bal_str and "Deficit" not in bal_str:
+			budget_balance_label.remove_theme_color_override("font_color")
+		elif "Surplus" in bal_str:
 			budget_balance_label.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5, 1.0))
 		else:
 			budget_balance_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4, 1.0))
 
 	if budget_defense_label:
-		budget_defense_label.text = "Defense: R %.0fM" % (float(state.get("budget_defense_allocation", 500000000.0)) / 1000000.0)
+		budget_defense_label.text = _allocation(state, "budget_defense_allocation", "Defense: R %.0fM")
 	if budget_health_label:
-		budget_health_label.text = "Health: R %.0fM" % (float(state.get("budget_healthcare_allocation", 400000000.0)) / 1000000.0)
+		budget_health_label.text = _allocation(state, "budget_healthcare_allocation", "Health: R %.0fM")
 	if budget_education_label:
-		budget_education_label.text = "Education: R %.0fM" % (float(state.get("budget_education_allocation", 350000000.0)) / 1000000.0)
+		budget_education_label.text = _allocation(state, "budget_education_allocation", "Education: R %.0fM")
 	if budget_infra_label:
-		budget_infra_label.text = "Infra: R %.0fM" % (float(state.get("budget_infrastructure_allocation", 600000000.0)) / 1000000.0)
+		budget_infra_label.text = _allocation(state, "budget_infrastructure_allocation", "Infra: R %.0fM")
 	if budget_science_label:
-		budget_science_label.text = "Science: R %.0fM" % (float(state.get("budget_science_allocation", 250000000.0)) / 1000000.0)
+		budget_science_label.text = _allocation(state, "budget_science_allocation", "Science: R %.0fM")
 	if trade_balance_details_label:
-		var exp_str: String = str(state.get("quarterly_exports_formatted", "R 3,500M / Qtr"))
-		var imp_str: String = str(state.get("quarterly_imports_formatted", "R 2,800M / Qtr"))
-		var net_str: String = str(state.get("net_trade_balance_formatted", "+R 700M Surplus"))
+		var exp_str: String = str(state.get("quarterly_exports_formatted", "[Unavailable]"))
+		var imp_str: String = str(state.get("quarterly_imports_formatted", "[Unavailable]"))
+		var net_str: String = str(state.get("net_trade_balance_formatted", "[Unavailable]"))
 		trade_balance_details_label.text = "Trade: Exp %s | Imp %s | Net: %s" % [exp_str, imp_str, net_str]
 	if tariff_rate_label:
-		tariff_rate_label.text = "Tariff: %s" % str(state.get("import_tariff_rate_formatted", "5.0%"))
+		tariff_rate_label.text = "Tariff: %s" % str(state.get("import_tariff_rate_formatted", "[Unavailable]"))
 
 	# 4b. Ongoing Governance Expenses (Salaries, Ops, Maintenance)
-	var sal_val: float = float(state.get("budget_salaries_allocation", 85000000.0)) / 1000000.0
-	var gov_val: float = float(state.get("budget_governance_allocation", 140000000.0)) / 1000000.0
-	var maint_val: float = float(state.get("budget_maintenance_allocation", 180000000.0)) / 1000000.0
-	var tot_ong: float = float(state.get("budget_ongoing_governance_total", 405000000.0)) / 1000000.0
 
 	if ongoing_expenses_total_label:
-		ongoing_expenses_total_label.text = "Total Ongoing: R %.1fM / Qtr" % tot_ong
+		ongoing_expenses_total_label.text = _allocation(state, "budget_ongoing_governance_total", "Total Ongoing: R %.1fM / Qtr")
 	if salaries_expense_label:
-		salaries_expense_label.text = "👥 Civil Service Salaries: R %.1fM" % sal_val
+		salaries_expense_label.text = _allocation(state, "budget_salaries_allocation", "👥 Civil Service Salaries: R %.1fM")
 	if governance_expense_label:
-		governance_expense_label.text = "🏛️ Cost of Governance: R %.1fM" % gov_val
+		governance_expense_label.text = _allocation(state, "budget_governance_allocation", "🏛️ Cost of Governance: R %.1fM")
 	if maintenance_expense_label:
-		maintenance_expense_label.text = "🛠️ Public Maintenance: R %.1fM" % maint_val
+		maintenance_expense_label.text = _allocation(state, "budget_maintenance_allocation", "🛠️ Public Maintenance: R %.1fM")
 
 	# 4c. In-Country Revenue Enhancement Initiatives
-	var add_rev_fmt: String = str(state.get("additional_quarterly_revenue_formatted", "+R 0 / Qtr"))
+	var add_rev_fmt: String = str(state.get("additional_quarterly_revenue_formatted", "[Unavailable]"))
 	if revenue_activities_boost_badge:
 		revenue_activities_boost_badge.text = "Active Revenue Boost: %s" % add_rev_fmt
 
@@ -4171,53 +4167,15 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			c.queue_free()
 
 		var raw_acts: Variant = state.get("available_revenue_activities", [])
-		var acts: Array = []
-		if raw_acts is Array and not raw_acts.is_empty():
-			acts = raw_acts as Array
-		else:
-			acts = [
-				{
-					"id": "rev_digital_tax_audit",
-					"title": "E-Invoicing & Automated Tax Audits",
-					"description": "Deploy automated digital VAT and corporate audit reconciliation. Boosts quarterly tax collection.",
-					"revenue_boost_formatted": "+R 65M / Qtr",
-					"implementation_cost_formatted": "R 30M",
-					"is_enacted": false
-				},
-				{
-					"id": "rev_commercial_concessions",
-					"title": "Port & Logistics Commercial Concessions",
-					"description": "Lease sovereign deepwater terminal and freight warehouse slots under concession fees.",
-					"revenue_boost_formatted": "+R 90M / Qtr",
-					"implementation_cost_formatted": "R 45M",
-					"is_enacted": false
-				},
-				{
-					"id": "rev_export_corridor",
-					"title": "National Export Corridor Processing Fee",
-					"description": "Monetize heavy mineral and bulk trade transit corridors with automated processing tariffs.",
-					"revenue_boost_formatted": "+R 75M / Qtr",
-					"implementation_cost_formatted": "R 35M",
-					"is_enacted": false
-				},
-				{
-					"id": "rev_procurement_reform",
-					"title": "Centralized Procurement Anti-Waste Protocol",
-					"description": "Consolidate ministerial bulk purchasing into unified tenders, recovering unspent budget funds.",
-					"revenue_boost_formatted": "+R 50M / Qtr",
-					"implementation_cost_formatted": "R 20M",
-					"is_enacted": false
-				}
-			]
-
+		var acts: Array = raw_acts if raw_acts is Array else []
 		for a in acts:
 			if not (a is Dictionary):
 				continue
 			var act_id: String = str(a.get("id", ""))
-			var act_title: String = str(a.get("title", "Revenue Initiative"))
+			var act_title: String = str(a.get("name", a.get("title", "Revenue Initiative")))
 			var act_desc: String = str(a.get("description", ""))
-			var act_boost: String = str(a.get("revenue_boost_formatted", "+R 0 / Qtr"))
-			var act_cost: String = str(a.get("implementation_cost_formatted", "R 0"))
+			var act_boost: String = str(a.get("quarterly_revenue_boost_formatted", a.get("revenue_boost_formatted", "[Unavailable]")))
+			var act_cost: String = str(a.get("setup_cost_formatted", a.get("implementation_cost_formatted", "[Unavailable]")))
 			var is_en: bool = bool(a.get("is_enacted", false))
 
 			var card := PanelContainer.new()
@@ -4273,16 +4231,18 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 
 	# 5. Sovereign Debt & Loans
 	if debt_total_label:
-		var tot_fmt: String = str(state.get("national_debt_total_formatted", "R 250,000,000"))
+		var tot_fmt: String = str(state.get("national_debt_total_formatted", "[Unavailable]"))
 		var dom_val: float = float(state.get("national_debt_domestic", 150000000.0)) / 1000000.0
 		var ext_val: float = float(state.get("national_debt_external", 100000000.0)) / 1000000.0
 		debt_total_label.text = "Total Debt: %s (Dom: R %.0fM | Ext: R %.0fM)" % [tot_fmt, dom_val, ext_val]
+		if not state.has_all(["national_debt_domestic", "national_debt_external"]):
+			debt_total_label.text = "Total Debt: " + tot_fmt
 	if debt_service_label:
-		debt_service_label.text = "Debt Service: %s" % str(state.get("debt_service_quarterly_formatted", "R 3.63M / Qtr"))
+		debt_service_label.text = "Debt Service: %s" % str(state.get("debt_service_quarterly_formatted", "[Unavailable]"))
 	if debt_sustainability_label:
-		var s_status: String = str(state.get("debt_sustainability_status", "Sustainable 🟢"))
-		var gdp_ratio: String = str(state.get("debt_to_gdp_ratio_formatted", "2.5%"))
-		var svc_ratio: String = str(state.get("debt_service_to_revenue_ratio_formatted", "0.2%"))
+		var s_status: String = str(state.get("debt_sustainability_status", "[Unavailable]"))
+		var gdp_ratio: String = str(state.get("debt_to_gdp_ratio_formatted", "[Unavailable]"))
+		var svc_ratio: String = str(state.get("debt_service_to_revenue_ratio_formatted", "[Unavailable]"))
 		debt_sustainability_label.text = "Sustainability: %s (Debt/GDP: %s | Svc/Rev: %s)" % [s_status, gdp_ratio, svc_ratio]
 		if "Sustainable" in s_status:
 			debt_sustainability_label.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5, 1.0))
@@ -4294,9 +4254,9 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 	# 5b. Finance Minister Strategic Advisory & Debt Repayment Plan
 	var is_fm_appointed: bool = bool(state.get("is_finance_minister_appointed", false))
 	var fm_name: String = str(state.get("finance_minister_name", ""))
-	if not is_fm_appointed:
+	if not state.has("is_finance_minister_appointed"):
 		var top_fm = str(state.get("finance_minister", ""))
-		if top_fm != "" and top_fm.to_lower() != "vacant" and top_fm != "[No State Loaded]":
+		if top_fm != "" and not top_fm.to_lower().begins_with("vacant") and top_fm != "[No State Loaded]":
 			is_fm_appointed = true
 			fm_name = top_fm
 
@@ -4499,11 +4459,11 @@ func _update_economy_central_bank_modal(state: Dictionary) -> void:
 			var b_ind: String = str(b.get("industry", "Manufacturing"))
 			var b_jobs: int = int(b.get("projected_jobs", 0))
 			var b_tax: String = str(b.get("quarterly_tax_contribution_formatted", "R 0"))
-			var day_dec: int = int(b.get("decided_on_day", 1))
+			var since := " since Day %d" % int(b.decided_on_day) if b.get("decided_on_day") != null else ""
 
 			var row_lbl := Label.new()
-			row_lbl.text = "• %s (%s) — Operating since Day %d | Yielding: %s / Qtr | %s Jobs" % [
-				b_name, b_ind, day_dec, b_tax, _format_number_commas(b_jobs)
+			row_lbl.text = "• %s (%s) — Operating%s | Yielding: %s / Qtr | %s Jobs" % [
+				b_name, b_ind, since, b_tax, _format_number_commas(b_jobs)
 			]
 			row_lbl.add_theme_font_size_override("font_size", 9)
 			row_lbl.add_theme_color_override("font_color", Color(0.5, 0.85, 1.0, 1.0))
@@ -4834,6 +4794,11 @@ func _get_minister_name(portfolio_name: String, state: Dictionary) -> String:
 	return "Vacant"
 
 func _reset_modern_office_visuals_to_missing() -> void:
+	for indicator in [yield_label, tax_label, capacity_label]:
+		if indicator:
+			indicator.text = "[Unavailable]"
+			indicator.tooltip_text = ""
+
 	if top_president_name:
 		top_president_name.text = "[No State Loaded]"
 	if top_president_term:
@@ -8563,8 +8528,8 @@ func _update_security_leadership_dossier_ui(state: Dictionary) -> void:
 	var dom_idx := float(state.get("domestic_threat_index", 20.0))
 	var ext_idx := float(state.get("external_threat_index", 15.0))
 	if not sec_summary.is_empty() and dossier_defense_label:
-		var defcon := str(state.get("defcon_level", "DEFCON 5 (Peacetime Watch)"))
-		var readiness := str(state.get("military_readiness", "85.0% Operational"))
+		var defcon := str(state.get("defcon_level", "[Unavailable]"))
+		var readiness := str(state.get("military_readiness", "[Unavailable]"))
 		dossier_defense_label.text = "Defense Readiness: %s | %s\nThreat Index: Domestic %0.1f | External %0.1f\nAssessment: %s" % [defcon, readiness, dom_idx, ext_idx, sec_summary]
 
 	var threats_section := dossier_vbox.get_node_or_null("SecurityThreatsSection") as VBoxContainer

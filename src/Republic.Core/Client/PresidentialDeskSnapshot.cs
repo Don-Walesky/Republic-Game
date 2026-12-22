@@ -313,6 +313,9 @@ public sealed record PresidentialDeskSnapshot
     [JsonPropertyName("active_project")]
     public string ActiveProject { get; init; } = "None";
 
+    [JsonPropertyName("active_project_progress")]
+    public double? ActiveProjectProgress { get; init; }
+
     /// <summary>
     /// Gets the simulation engine tick at which this state snapshot was exported.
     /// </summary>
@@ -332,8 +335,20 @@ public sealed record PresidentialDeskSnapshot
     public string LastAiDecision { get; init; } = "[No AI decisions recorded]";
 
     /// <summary>
-    /// Gets the formatted Gross Domestic Product (GDP) string in standard REPU notation.
+    /// Annual GDP in REPU before display rounding.
     /// </summary>
+    [JsonPropertyName("gdp_value")]
+    public double GdpValue { get; init; }
+
+    [JsonPropertyName("state_capacity_score")]
+    public double StateCapacityScore { get; init; }
+
+    [JsonPropertyName("tax_revenue_formatted")]
+    public string? TaxRevenueFormatted { get; init; }
+
+    [JsonPropertyName("national_yield_revenue")]
+    public double? NationalYieldRevenue { get; init; }
+
     [JsonPropertyName("gdp_formatted")]
     public string GdpFormatted { get; init; } = "R 10,000,000";
 
@@ -1331,9 +1346,20 @@ public sealed record PresidentialDeskSnapshot
             ? lastAiDecision
             : (country.LastAIDecision ?? "[No AI decisions recorded]");
 
-        var activeProj = country.Projects?.FirstOrDefault(p => p.IsActive);
+        var activeProj = country.Projects?.FirstOrDefault(p => p.IsActive && p.CountryId == country.Id);
+        var usesPlayTime = activeProj?.StartedPlayingSecond != null;
+        double? progress = null;
+        if (activeProj != null)
+        {
+            var duration = (activeProj.FinishBoundary - activeProj.StartedBoundary).TotalSeconds;
+            progress = usesPlayTime && duration > 0
+                ? 100 * Math.Clamp(1 - NationalAccounts.Remaining(country, activeProj) / duration, 0, 1)
+                : 100 * activeProj.GetProgress(simulationTime);
+        }
         string activeProjectText = activeProj != null
-            ? $"{activeProj.Name} (Finishes: {activeProj.FinishBoundary})"
+            ? usesPlayTime
+                ? $"{activeProj.Name} ({NationalAccounts.Remaining(country, activeProj) / 3600d:0.##} hours of play left)"
+                : $"{activeProj.Name} (Finishes: {activeProj.FinishBoundary})"
             : "None";
 
         var financeMinister = country.GetMinister(CabinetPortfolio.Finance);
@@ -1409,9 +1435,9 @@ public sealed record PresidentialDeskSnapshot
 
         string fiscalSummary;
         string deficitFormatted;
-        if (country.LatestFiscalReport != null)
+        if (dashboard.LatestFiscalReport != null)
         {
-            var r = country.LatestFiscalReport;
+            var r = dashboard.LatestFiscalReport;
             var netPrefix = r.NetSurplusOrDeficit >= 0 ? "+" : "";
             fiscalSummary = $"Q{r.QuarterIndex}: Rev R {r.TotalTaxRevenue:N0} | Exp R {r.TotalExpenditures:N0} | Net {netPrefix}R {r.NetSurplusOrDeficit:N0}";
             deficitFormatted = r.NetSurplusOrDeficit >= 0
@@ -1421,7 +1447,7 @@ public sealed record PresidentialDeskSnapshot
         else
         {
             fiscalSummary = "No quarterly fiscal reports yet recorded";
-            deficitFormatted = "Balanced";
+            deficitFormatted = "No settled quarter";
         }
 
         string activeCrisis;
@@ -2048,14 +2074,11 @@ public sealed record PresidentialDeskSnapshot
             }
         };
 
-        double bizTaxTotal = country.GlobalBusinesses?.Where(b => b.Status == GlobalBusinessDecisionStatus.Accepted).Sum(b => b.QuarterlyTaxContribution) ?? 0.0;
-        double calculatedQtrRev = (country.GrossDomesticProduct * 0.15 * taxPolicy.IncomeTaxRate) +
-                                  (country.GrossDomesticProduct * 0.10 * taxPolicy.CorporateTaxRate) +
-                                  (Math.Max(0.0, country.TradeBalance) * taxPolicy.ImportTariffRate) +
-                                  bizTaxTotal +
-                                  country.AdditionalQuarterlyRevenue;
-        double calculatedQtrExp = (country.MinistryBudget?.TotalQuarterlyExpenditures ?? 2_505_000_000.0) + (country.Debt?.QuarterlyDebtService ?? 0.0);
-        double calculatedFiscalBal = calculatedQtrRev - calculatedQtrExp;
+        var forecast = QuarterlyForecast.For(country);
+        double calculatedQtrRev = forecast.Revenue;
+        double calculatedQtrExp = forecast.Outlays;
+        double calculatedFiscalBal = forecast.Balance;
+        var debtAssessment = debtRec.AssessForReport(country.GDP, forecast.Revenue);
 
         bool isFinMinAppointed = country.Cabinet.TryGetValue(CabinetPortfolio.Finance, out var finMin) && finMin != null;
         string finMinName = isFinMinAppointed ? finMin!.Name : "[Vacant]";
@@ -2095,7 +2118,7 @@ public sealed record PresidentialDeskSnapshot
             int enactedCount = country.EnactedRevenueActivities.Count;
             if (enactedCount == 0)
             {
-                finMinRevenueAdvice = $"Quarterly revenues stand at {RepuTreasury.Format(calculatedQtrRev)}. We have not yet enacted any dedicated revenue drives. I recommend launching the E-Invoicing Compliance Drive and Port Logistics Concession to capture +R 215M in non-tax yield.";
+                finMinRevenueAdvice = $"Projected quarterly revenues are {RepuTreasury.Format(calculatedQtrRev)}. We have not yet enacted any dedicated revenue drives. I recommend launching the E-Invoicing Compliance Drive and Port Logistics Concession to capture +R 215M in non-tax yield.";
             }
             else if (enactedCount < 4)
             {
@@ -2106,11 +2129,11 @@ public sealed record PresidentialDeskSnapshot
                 finMinRevenueAdvice = $"All four strategic revenue programs are operating at peak efficiency, contributing +{RepuTreasury.Format(country.AdditionalQuarterlyRevenue)} / Qtr to the sovereign treasury.";
             }
 
-            double debtRatio = country.Debt?.DebtToGdpRatio ?? 2.5;
+            double debtRatio = debtAssessment.DebtToGdpRatio;
             double forRes = country.CentralBank?.ForeignReserves ?? 45_000_000.0;
             if (debtRatio > 45.0)
             {
-                finMinLoanRec = $"Sovereign debt represents {debtRatio:0.1}% of GDP. New borrowing will downgrade our sovereign rating. I strongly recommend against contracting new debt; focus on Accelerated Paydown.";
+                finMinLoanRec = $"Sovereign debt represents {debtRatio:0.0}% of GDP. New borrowing will downgrade our sovereign rating. I strongly recommend against contracting new debt; focus on Accelerated Paydown.";
                 recommendedLoanType = "none";
                 recommendedLoanAmount = 0.0;
             }
@@ -2168,6 +2191,7 @@ public sealed record PresidentialDeskSnapshot
             ImportTariffRate = taxPolicy.ImportTariffRate,
             LatestDecisionResult = decisionResult,
             ActiveProject = activeProjectText,
+            ActiveProjectProgress = progress,
             SimulationDay = simulationTime.DayNumber,
             SimulationTime = conciseTime,
             SimulationTimeDetailed = detailedTime,
@@ -2196,6 +2220,10 @@ public sealed record PresidentialDeskSnapshot
             IsAppointmentInProgress = isApptInProgress,
             AppointmentStatusText = apptStatus,
             AppointmentTimerFormatted = apptTimerFmt,
+            GdpValue = country.GDP,
+            StateCapacityScore = country.StateCapacityScore,
+            TaxRevenueFormatted = dashboard.LatestFiscalReport?.FormattedTotalTaxRevenue,
+            NationalYieldRevenue = country.LatestYieldSnapshot?.CountryId == country.Id ? dashboard.YieldRevenue : null,
             GdpFormatted = gdpFormatted,
             NationalAccountsReport = country.Accounts.Report(country),
             FiscalReportSummary = fiscalSummary,
@@ -2203,7 +2231,7 @@ public sealed record PresidentialDeskSnapshot
             ActiveCrisis = activeCrisis,
             ActiveCrisisDetails = activeCrisisDetails,
             CompletedProjectsSummary = completedSummary,
-            StateCapacitySummary = stateCapacitySummary,
+            StateCapacitySummary = $"Overall: {country.StateCapacityScore * 100:0.#}% | {stateCapacitySummary}",
             NationalRecord = (country.Projects ?? []).Where(project => project.Completed)
                 .OrderByDescending(project => project.FinishBoundary.UtcTimestamp)
                 .Take(8)
@@ -2278,17 +2306,17 @@ public sealed record PresidentialDeskSnapshot
             PressBriefingDate = conciseTime,
             CentralBankGovernorName = country.CentralBank?.GovernorName ?? "Dr. Marcus Thorne",
             CentralBankInterestRate = country.CentralBank?.BenchmarkInterestRate ?? 4.5,
-            CentralBankForeignReserves = country.CentralBank?.ForeignReserves ?? (country.Treasury.Balance * 0.45),
+            CentralBankForeignReserves = cbRec.ForeignReserves,
             InflationRate = country.InflationRate,
-            InflationRateFormatted = $"{country.InflationRate:0.1}%",
+            InflationRateFormatted = $"{country.InflationRate:0.0}%",
             InflationCostMultiplier = country.GetInflationCostMultiplier(),
-            InflationImpactOnCosts = $"+{Math.Max(0.0, country.InflationRate - 3.0):0.1}% Project Cost Index",
+            InflationImpactOnCosts = $"+{Math.Max(0.0, country.InflationRate - 3.0):0.0}% Project Cost Index",
             BudgetRevenue = Math.Round(calculatedQtrRev, 2),
-            BudgetRevenueFormatted = $"{RepuTreasury.Format((country.GrossDomesticProduct * 0.15 * taxPolicy.IncomeTaxRate) + (country.GrossDomesticProduct * 0.10 * taxPolicy.CorporateTaxRate) + (Math.Max(0.0, country.TradeBalance) * taxPolicy.ImportTariffRate))} / Qtr",
+            BudgetRevenueFormatted = $"{RepuTreasury.Format(calculatedQtrRev)} / Qtr",
             BudgetExpenditure = Math.Round(calculatedQtrExp, 2),
-            BudgetExpenditureFormatted = $"{RepuTreasury.Format((country.MinistryBudget?.TotalQuarterlyExpenditures ?? 2_100_000_000.0) + (country.Debt?.QuarterlyDebtService ?? 0.0))} / Qtr",
+            BudgetExpenditureFormatted = $"{RepuTreasury.Format(calculatedQtrExp)} / Qtr",
             BudgetBalance = Math.Round(calculatedFiscalBal, 2),
-            BudgetBalanceFormatted = (((country.GrossDomesticProduct * 0.15 * taxPolicy.IncomeTaxRate) + (country.GrossDomesticProduct * 0.10 * taxPolicy.CorporateTaxRate) + (Math.Max(0.0, country.TradeBalance) * taxPolicy.ImportTariffRate)) - ((country.MinistryBudget?.TotalQuarterlyExpenditures ?? 2_100_000_000.0) + (country.Debt?.QuarterlyDebtService ?? 0.0)) >= 0 ? "+" : "") + $"{RepuTreasury.Format(((country.GrossDomesticProduct * 0.15 * taxPolicy.IncomeTaxRate) + (country.GrossDomesticProduct * 0.10 * taxPolicy.CorporateTaxRate) + (Math.Max(0.0, country.TradeBalance) * taxPolicy.ImportTariffRate)) - ((country.MinistryBudget?.TotalQuarterlyExpenditures ?? 2_100_000_000.0) + (country.Debt?.QuarterlyDebtService ?? 0.0)))} {(((country.GrossDomesticProduct * 0.15 * taxPolicy.IncomeTaxRate) + (country.GrossDomesticProduct * 0.10 * taxPolicy.CorporateTaxRate) + (Math.Max(0.0, country.TradeBalance) * taxPolicy.ImportTariffRate)) - ((country.MinistryBudget?.TotalQuarterlyExpenditures ?? 2_100_000_000.0) + (country.Debt?.QuarterlyDebtService ?? 0.0)) >= 0 ? "Surplus" : "Deficit")}",
+            BudgetBalanceFormatted = forecast.BalanceLabel,
             BudgetDefenseAllocation = country.MinistryBudget?.DefenseAllocation ?? 500_000_000.0,
             BudgetHealthcareAllocation = country.MinistryBudget?.HealthcareAllocation ?? 400_000_000.0,
             BudgetEducationAllocation = country.MinistryBudget?.EducationAllocation ?? 350_000_000.0,
@@ -2349,10 +2377,10 @@ public sealed record PresidentialDeskSnapshot
             NetTradeBalance = country.NetTradeBalance,
             NetTradeBalanceFormatted = (country.NetTradeBalance >= 0 ? "+" : "") + $"{RepuTreasury.Format(country.NetTradeBalance)} {(country.NetTradeBalance >= 0 ? "Surplus" : "Deficit")}",
             ImportTariffRateFormatted = $"{taxPolicy.ImportTariffRate * 100.0:0.0}%",
-            DebtToGdpRatioFormatted = $"{debtRec.DebtToGdpRatio:0.0}%",
-            DebtServiceToRevenueRatioFormatted = $"{debtRec.DebtServiceToRevenueRatio:0.0}%",
-            DebtSustainabilityStatus = debtRec.SustainabilityStatus,
-            DebtSustainabilitySummary = debtRec.SustainabilitySummary,
+            DebtToGdpRatioFormatted = country.GDP > 0 ? $"{debtAssessment.DebtToGdpRatio:0.0}%" : "Unavailable",
+            DebtServiceToRevenueRatioFormatted = forecast.Revenue > 0 ? $"{debtAssessment.DebtServiceToRevenueRatio:0.0}%" : "Unavailable",
+            DebtSustainabilityStatus = forecast.Revenue > 0 && country.GDP > 0 ? debtAssessment.SustainabilityStatus : "Unavailable",
+            DebtSustainabilitySummary = forecast.Revenue > 0 && country.GDP > 0 ? debtAssessment.SustainabilitySummary : "Positive GDP and revenue required.",
             BusinessConfidenceScore = bci.Score,
             BusinessConfidenceStatus = bci.Status,
             BusinessConfidenceSummary = bci.Summary,

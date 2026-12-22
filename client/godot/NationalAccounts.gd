@@ -33,7 +33,7 @@ static func report(book) -> void:
 	if data.has("quarterly_budget"):
 		book.line("Quarterly ministry spending including governance    " + money(data.quarterly_budget), MUTED, 20)
 	book.line("GDP    %s" % money(data.gdp), GOLD, 32)
-	book.line("%s since the opening report    •    %s per resident" % [change(delta), money(data.per_person)], GREEN if delta >= 0 else RED)
+	book.line("%s since the opening report    •    %s per resident" % [change(delta), (money(data.per_person) if data.get("per_person") != null else "Unavailable")], GREEN if delta >= 0 else RED)
 	book.line("Annual domestic output is separate from the treasury. Construction costs are paid once. Benefits enter output on completion.", MUTED, 20)
 	for pair in [["Completed projects", data.works_output], ["Laws and economic policy", data.policy_output], ["Enterprise and other changes", data.other_output]]:
 		book.line("%s     %s" % [pair[0], change(pair[1])], MUTED, 21)

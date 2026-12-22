@@ -375,18 +375,18 @@ internal static class MonetaryPolicyService
             case "rate_hike" or "hike":
                 double hikeDelta = value > 0 ? value : 0.50;
                 country.CentralBank.AdjustInterestRate(hikeDelta);
-                opMessage = $"Central Bank raised benchmark interest rate by +{hikeDelta:0.1}% to {country.CentralBank.BenchmarkInterestRate:0.1}%. Monetary policy tightened to curb inflation.";
+                opMessage = $"Central Bank raised benchmark interest rate by +{hikeDelta:0.0}% to {country.CentralBank.BenchmarkInterestRate:0.0}%. Monetary policy tightened to curb inflation.";
                 break;
 
             case "rate_cut" or "cut":
                 double cutDelta = value > 0 ? value : 0.50;
                 country.CentralBank.AdjustInterestRate(-cutDelta);
-                opMessage = $"Central Bank lowered benchmark interest rate by -{cutDelta:0.1}% to {country.CentralBank.BenchmarkInterestRate:0.1}%. Credit conditions eased to support business growth.";
+                opMessage = $"Central Bank lowered benchmark interest rate by -{cutDelta:0.0}% to {country.CentralBank.BenchmarkInterestRate:0.0}%. Credit conditions eased to support business growth.";
                 break;
 
             case "set_rate" or "set_interest_rate":
                 country.CentralBank.SetInterestRate(value);
-                opMessage = $"Central Bank benchmark interest rate set to {country.CentralBank.BenchmarkInterestRate:0.1}%.";
+                opMessage = $"Central Bank benchmark interest rate set to {country.CentralBank.BenchmarkInterestRate:0.0}%.";
                 break;
 
             case "inject_reserves" or "reserve_injection":
@@ -450,7 +450,7 @@ internal static class MonetaryPolicyService
             country.ForexMilestonePendingNotification = false;
         }
 
-        string outcomeMessage = $"{opMessage} Inflation: {country.InflationRate:0.1}%, RCI: {country.StockMarket.CurrentPoints:0.0} ({country.StockMarket.Direction}). Foreign Reserves: {RepuTreasury.Format(country.CentralBank.ForeignReserves)}.";
+        string outcomeMessage = $"{opMessage} Inflation: {country.InflationRate:0.0}%, RCI: {country.StockMarket.CurrentPoints:0.0} ({country.StockMarket.Direction}). Foreign Reserves: {RepuTreasury.Format(country.CentralBank.ForeignReserves)}.";
 
         var world = envelope?.State?.World;
         try

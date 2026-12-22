@@ -290,20 +290,9 @@ public sealed class Country
         double netQuarterlyTrade = QuarterlyExports - QuarterlyImports;
 
         // 3. Calculate Quarterly Fiscal Estimates
-        double businessTaxContribution = GlobalBusinesses?
-            .Where(b => b.Status == GlobalBusinessDecisionStatus.Accepted)
-            .Sum(b => b.QuarterlyTaxContribution) ?? 0.0;
-
-        double tariffRevenue = QuarterlyImports * TaxPolicy.ImportTariffRate;
-
-        double estQuarterlyTaxRev = (gdp * 0.15 * TaxPolicy.IncomeTaxRate) +
-                                    (gdp * 0.10 * TaxPolicy.CorporateTaxRate) +
-                                    tariffRevenue +
-                                    businessTaxContribution +
-                                    AdditionalQuarterlyRevenue;
-
-        double estQuarterlyExp = MinistryBudget.TotalQuarterlyExpenditures + Debt.QuarterlyDebtService;
-        double fiscalBalance = estQuarterlyTaxRev - estQuarterlyExp;
+        var forecast = QuarterlyForecast.For(this, gdp);
+        double estQuarterlyTaxRev = forecast.Revenue;
+        double fiscalBalance = forecast.Balance;
 
         // 4. Synthesize Inflation Pressure
         double baseInflation = 3.5;
@@ -3356,7 +3345,7 @@ public sealed class Country
             {
                 text += $" Societal friction from extreme tax (>50%) reduced national stability by {Math.Abs(stabilityDelta):0.#}%.";
             }
-            text += $" Macroeconomic demand cooled: Inflation pressure reduced to {InflationRate:0.1}%.";
+            text += $" Macroeconomic demand cooled: Inflation pressure reduced to {InflationRate:0.0}%.";
             return text;
         }
         else if (newIncome < prevIncome)
@@ -3366,7 +3355,7 @@ public sealed class Country
             {
                 text += $" Easing extreme taxation restored national stability by {stabilityDelta:0.#}%.";
             }
-            text += $" Household purchasing liquidity stimulated: Inflation pressure adjusted to {InflationRate:0.1}%.";
+            text += $" Household purchasing liquidity stimulated: Inflation pressure adjusted to {InflationRate:0.0}%.";
             return text;
         }
 

@@ -127,7 +127,7 @@ public sealed record NationalStrength
             ? Math.Clamp(institutionBuff, 0.0, 1.0)
             : Math.Clamp(country.StateCapacity?.CivilServiceQuality ?? 0.0, 0.0, 1.0);
 
-        Provisional = country.LatestFiscalReport == null && country.LatestYieldSnapshot == null
+        Provisional = country.LatestFiscalReport?.CountryId != country.Id && country.LatestYieldSnapshot?.CountryId != country.Id
             && country.Accounts.OpeningGdp == null && country.StoryReceipts.Count == 0
             && country.LatestSecurityAssessment == null && !country.Relations.Any(r => r.IsRecognized)
             && !country.ActiveAgreements.Any();

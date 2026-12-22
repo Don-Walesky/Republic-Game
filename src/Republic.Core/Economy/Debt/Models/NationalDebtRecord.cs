@@ -48,6 +48,13 @@ public sealed class NationalDebtRecord
     [JsonPropertyName("repayment_plan")]
     public string RepaymentPlan { get; set; } = "Standard Amortization";
 
+    internal NationalDebtRecord AssessForReport(double gdp, double revenue)
+    {
+        var copy = (NationalDebtRecord)MemberwiseClone();
+        copy.EvaluateSustainability(gdp, revenue);
+        return copy;
+    }
+
     /// <summary>
     /// Evaluates sovereign debt sustainability based on national GDP and quarterly revenue.
     /// Returns the updated sustainability status string.
@@ -63,17 +70,17 @@ public sealed class NationalDebtRecord
         if (DebtToGdpRatio > 70.0 || DebtServiceToRevenueRatio > 30.0)
         {
             SustainabilityStatus = "Critical Debt Distress (High Risk) 🔴";
-            SustainabilitySummary = $"High risk of sovereign default! Debt is {DebtToGdpRatio:0.1}% of GDP and service consumes {DebtServiceToRevenueRatio:0.1}% of revenue. Austerity or restructuring required.";
+            SustainabilitySummary = $"High risk of sovereign default! Debt is {DebtToGdpRatio:0.0}% of GDP and service consumes {DebtServiceToRevenueRatio:0.0}% of revenue. Austerity or restructuring required.";
         }
         else if (DebtToGdpRatio > 40.0 || DebtServiceToRevenueRatio > 15.0)
         {
             SustainabilityStatus = "Moderate Pressure (Medium Risk) 🟡";
-            SustainabilitySummary = $"Moderate fiscal pressure. Sovereign debt is {DebtToGdpRatio:0.1}% of GDP with service absorbing {DebtServiceToRevenueRatio:0.1}% of quarterly revenue.";
+            SustainabilitySummary = $"Moderate fiscal pressure. Sovereign debt is {DebtToGdpRatio:0.0}% of GDP with service absorbing {DebtServiceToRevenueRatio:0.0}% of quarterly revenue.";
         }
         else
         {
             SustainabilityStatus = "Sustainable (Low Risk) 🟢";
-            SustainabilitySummary = $"Sovereign borrowing is fully sustainable at {DebtToGdpRatio:0.1}% of GDP. Debt service requires only {DebtServiceToRevenueRatio:0.1}% of revenue.";
+            SustainabilitySummary = $"Sovereign borrowing is fully sustainable at {DebtToGdpRatio:0.0}% of GDP. Debt service requires only {DebtServiceToRevenueRatio:0.0}% of revenue.";
         }
 
         return SustainabilityStatus;

@@ -179,11 +179,11 @@ public sealed class StockMarketIndex
         // Build primary composite drivers
         var driversList = new List<string>();
         if (baselineStability > 75.0) driversList.Add("Political stability premium");
-        if (inflationRate > 5.0) driversList.Add($"Inflation drag ({inflationRate:0.1}%)");
+        if (inflationRate > 5.0) driversList.Add($"Inflation drag ({inflationRate:0.0}%)");
         else if (inflationRate <= 3.5) driversList.Add("Price stability support");
         if (corporateTaxRate <= 0.20) driversList.Add("Competitive corporate tax");
         else driversList.Add("Corporate tax headwind");
-        if (benchmarkInterestRate > 6.0) driversList.Add($"Tight monetary policy ({benchmarkInterestRate:0.1}%)");
+        if (benchmarkInterestRate > 6.0) driversList.Add($"Tight monetary policy ({benchmarkInterestRate:0.0}%)");
         else if (benchmarkInterestRate < 4.5) driversList.Add("Accommodative benchmark rate");
 
         PrimaryDrivers = driversList.Count > 0 ? string.Join(" | ", driversList) : "Market trading in macroeconomic equilibrium.";

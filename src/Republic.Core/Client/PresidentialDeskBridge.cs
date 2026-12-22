@@ -3840,14 +3840,8 @@ public static class PresidentialDeskBridge
             (budget.EducationAllocation - previousEducation) / 100_000_000_000d);
         country.UpdateEconomicCycle(simTime);
 
-        double estTaxRev = (country.GrossDomesticProduct * 0.15 * country.TaxPolicy.IncomeTaxRate) +
-                           (country.GrossDomesticProduct * 0.10 * country.TaxPolicy.CorporateTaxRate) +
-                           (Math.Max(0.0, country.TradeBalance) * country.TaxPolicy.ImportTariffRate);
-        double estExp = country.MinistryBudget.TotalQuarterlyExpenditures + (country.Debt?.QuarterlyDebtService ?? 0.0);
-        double netBal = estTaxRev - estExp;
-        string balTag = netBal >= 0 ? $"+{RepuTreasury.Format(netBal)} Surplus" : $"-{RepuTreasury.Format(Math.Abs(netBal))} Deficit";
-
-        string outcomeMessage = $"National ministry budget rebalanced. Quarterly expenditure: {RepuTreasury.Format(country.MinistryBudget.TotalQuarterlyExpenditures)}. Fiscal balance: {balTag}. Projected inflation: {country.InflationRate:0.1}%.";
+        var forecast = QuarterlyForecast.For(country);
+        string outcomeMessage = $"National ministry budget rebalanced. Projected quarterly outlays: {RepuTreasury.Format(forecast.Outlays)}. Projected fiscal balance: {forecast.BalanceLabel}. Projected inflation: {country.InflationRate:0.0}%.";
 
         var world = envelope?.State?.World;
         try
@@ -4679,7 +4673,7 @@ public static class PresidentialDeskBridge
                 RequestId = requestId ?? string.Empty,
                 Success = false,
                 Result = "AwaitingConfirmation",
-                Message = $"Propose adjusting import tariff rate to {clampedRate * 100.0:0.1}%.",
+                Message = $"Propose adjusting import tariff rate to {clampedRate * 100.0:0.0}%.",
                 CountryName = country.Name,
                 IncomeTaxRate = country.TaxPolicy.IncomeTaxRate,
                 ApprovalRating = country.HappinessRating,
@@ -4693,7 +4687,7 @@ public static class PresidentialDeskBridge
         double oldTariff = country.TaxPolicy.ImportTariffRate;
         country.ApplyTradeTariff(clampedRate, simTime);
 
-        string outcomeMessage = $"Decreed import tariff adjustment from {oldTariff * 100.0:0.1}% to {clampedRate * 100.0:0.1}%. Net trade balance recalculated to {RepuTreasury.Format(country.NetTradeBalance)}/Qtr. Inflation adjusted to {country.InflationRate:0.1}%.";
+        string outcomeMessage = $"Decreed import tariff adjustment from {oldTariff * 100.0:0.0}% to {clampedRate * 100.0:0.0}%. Net trade balance recalculated to {RepuTreasury.Format(country.NetTradeBalance)}/Qtr. Inflation adjusted to {country.InflationRate:0.0}%.";
 
         var world = envelope?.State?.World;
         try

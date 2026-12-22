@@ -440,7 +440,7 @@ internal static class DomesticDecisionService
 
                 country.HappinessRating = Math.Clamp(country.HappinessRating + 1.5, 0.0, 100.0);
                 country.AdjustCorruption(-6.0, "Appointed merit-based technocrat minister");
-                outcomeMessage = $"Technocrat Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Administrative competence elevated to 90%, Corruption reduced to {country.CorruptionIndex:0.1}%, but party loyalists are discontented (-3.0% polling support).";
+                outcomeMessage = $"Technocrat Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Administrative competence elevated to 90%, Corruption reduced to {country.CorruptionIndex:0.0}%, but party loyalists are discontented (-3.0% polling support).";
             }
             else if (normalizedType is "loyalist" or "party_loyalist")
             {
@@ -454,7 +454,7 @@ internal static class DomesticDecisionService
 
                 country.HappinessRating = Math.Clamp(country.HappinessRating - 1.5, 0.0, 100.0);
                 country.AdjustCorruption(8.0, "Appointed political loyalist minister");
-                outcomeMessage = $"Party Loyalist Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Party base rallied (+3.0% polling support), but administrative competence is compromised (45%) and Corruption increased to {country.CorruptionIndex:0.1}%.";
+                outcomeMessage = $"Party Loyalist Appointed: {appointed.Name} commissioned as Minister of {portfolio}. Party base rallied (+3.0% polling support), but administrative competence is compromised (45%) and Corruption increased to {country.CorruptionIndex:0.0}%.";
             }
             else if (normalizedType is "dismiss" or "vacate")
             {
@@ -1617,12 +1617,12 @@ internal static class DomesticDecisionService
         {
             country.AdjustCorruption(10.0, "Awarded project contract via non-competitive tender to connected firm");
             country.HappinessRating = Math.Clamp(country.HappinessRating - 2.5, 0.0, 100.0);
-            procNote = $" Non-competitive procurement: Corruption Index increased by +10.0% to {country.CorruptionIndex:0.1}%, public approval -2.5%.";
+            procNote = $" Non-competitive procurement: Corruption Index increased by +10.0% to {country.CorruptionIndex:0.0}%, public approval -2.5%.";
         }
         else
         {
             country.AdjustCorruption(-3.0, "Open competitive procurement bidding process");
-            procNote = $" Transparent competitive tender: Corruption Index decreased by -3.0% to {country.CorruptionIndex:0.1}%.";
+            procNote = $" Transparent competitive tender: Corruption Index decreased by -3.0% to {country.CorruptionIndex:0.0}%.";
         }
 
         // Persist authoritative save file

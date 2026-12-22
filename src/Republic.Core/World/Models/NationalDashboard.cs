@@ -180,7 +180,7 @@ public sealed record NationalDashboard
 
         // 4. Yield: latest snapshot's RepuTreasuryRevenue, or R0 if none exists
         var snapshot = yieldSnapshot ?? country.LatestYieldSnapshot;
-        if (snapshot != null)
+        if (snapshot != null && snapshot.CountryId == country.Id)
         {
             YieldRevenue = snapshot.Yield.RepuTreasuryRevenue;
             Yield = RepuTreasury.Format(YieldRevenue);
@@ -219,7 +219,7 @@ public sealed record NationalDashboard
         CitizenSentiment = country.LatestCitizenFeedback?.Description ?? "Neutral (Standard baseline taxation in effect)";
 
         // 8. Quarterly Fiscal Report
-        LatestFiscalReport = country.LatestFiscalReport;
+        LatestFiscalReport = country.LatestFiscalReport?.CountryId == country.Id ? country.LatestFiscalReport : null;
         Fiscal = LatestFiscalReport != null
             ? $"Q{LatestFiscalReport.QuarterIndex} | Rev: {LatestFiscalReport.FormattedTotalTaxRevenue} | Exp: {LatestFiscalReport.FormattedTotalExpenditures} | Net: {LatestFiscalReport.FormattedNetSurplusOrDeficit}"
             : NotEstablishedText;
@@ -257,9 +257,9 @@ public sealed record NationalDashboard
             : $"{percent:0.#}%";
     }
 
-    private static string FormatPercentage(double value)
+    private static string FormatPercentage(double scaled)
     {
-        var scaled = (value > 0.0 && value <= 1.0) ? value * 100.0 : value;
+        // Approval and stability are percentage points even below 1%.
         return (scaled % 1 == 0)
             ? $"{scaled:0}%"
             : $"{scaled:0.#}%";
