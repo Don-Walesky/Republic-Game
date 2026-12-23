@@ -62,10 +62,11 @@ public sealed partial class CommodityEconomy
         return taken;
     }
 
-    internal void Produce(Country c, long hour, IEnumerable<Country>? peers)
+    internal void Produce(Country c, long hour, IEnumerable<Country>? peers, int blockedPartners)
     {
         if (hour <= 0 || hour % 6 != 0 || hour / 6 <= Cycle) return;
         Cycle = hour / 6;
+        BlockedPartners = blockedPartners;
         Traded.Clear();
         PreviousImports = MarketPurchases;
         PreviousExports = MarketSales;
@@ -124,9 +125,12 @@ public sealed partial class CommodityEconomy
         Refined = Use(c, Oil, Math.Floor((scale * .5 + 35 * refinery) * work));
         if (Refined > 0) c.Inventory.Add(Fuel, Refined);
         var transport = Math.Max(1, Math.Ceiling(demand * .18));
+        var thermal = Math.Floor(scale * .21 + 14 * plant);
+        var renewables = scale * 58 / 100 + green * 40;
+        SecureSupply(c, demand, transport, thermal, renewables);
         var householdFuel = IndustryFirst ? 0 : Use(c, Fuel, transport);
-        var burned = Use(c, Fuel, Math.Floor(scale * .21 + 14 * plant));
-        Generation = Math.Floor(scale * .58 + green * 40 + burned * 3);
+        var burned = Use(c, Fuel, Math.Max(0, thermal - ContractPower / 3));
+        Generation = Math.Floor(renewables + ContractPower + burned * 3);
         var householdPower = IndustryFirst ? 0 : Math.Min(demand, Generation);
         var capacity = Math.Floor((scale * .25 + 20 * zone) * work);
         FactoryOutput = Math.Floor(Math.Min(Math.Min(capacity, Generation - householdPower),
@@ -149,6 +153,7 @@ public sealed partial class CommodityEconomy
         var need = Math.Ceiling(demand * .2);
         GoodsCoverage = Use(c, Goods, need) / need;
         HourlyRoyalties = Math.Round((CrudeOutput * Reference[Oil] + MineOutput * Reference[Ore]) * .08 / 6, 2);
+        AssessShortages(c);
         UpdatePrices(c, peers);
     }
 }

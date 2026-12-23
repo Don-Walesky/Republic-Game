@@ -42,11 +42,13 @@ public sealed partial class CommodityEconomy
         _ => (1 - PowerCoverage) * .002
     };
 
+    private double ImportPremium => Math.Min(.5, BlockedPartners * .1);
+
     private double Quote(Country c, string key, bool buying)
     {
         var freight = Math.Max(.025, .10 - .025 * Asset(c, DevelopmentProjectType.DeepwaterPort,
             DevelopmentProjectType.PortUpgrade, DevelopmentProjectType.Airport, DevelopmentProjectType.AirportUpgrade));
-        var multiplier = buying ? (1 + freight) * c.CentralBank.ImportCostMultiplier :
+        var multiplier = buying ? (1 + freight) * (1 + ImportPremium) * c.CentralBank.ImportCostMultiplier :
             (1 - freight) * c.CentralBank.ExportCompetitivenessMultiplier;
         return Math.Round(Price(key) * 25 * multiplier, 2);
     }
@@ -59,6 +61,7 @@ public sealed partial class CommodityEconomy
             "Serve factories first / Household fuel and electricity may run short", 0);
         yield return new($"commodity/conserve/{!Conserve}", Conserve ?
             "Resume crude and metal extraction next cycle" : "Pause crude and metal extraction / Use existing stocks and imports", 0);
+        foreach (var policy in SecurityOptions(c)) yield return policy;
         foreach (var key in Reference.Keys.Where(k => !Traded.Contains(k)))
         {
             var buy = Quote(c, key, true);
@@ -82,6 +85,19 @@ public sealed partial class CommodityEconomy
         {
             case "priority": IndustryFirst = !IndustryFirst; break;
             case "conserve": Conserve = !Conserve; break;
+            case "relief": EmergencyImports = !EmergencyImports; break;
+            case "clean": CleanPower = !CleanPower; break;
+            case "store":
+                if (!c.Inventory.TryRemove(item, 25)) return null;
+                if (item == Grain) GrainStock += 25;
+                else FuelStock += 25;
+                break;
+            case "release":
+                var quantity = Math.Min(25, item == Grain ? GrainStock : FuelStock);
+                if (item == Grain) GrainStock -= quantity;
+                else FuelStock -= quantity;
+                c.Inventory.Add(item, quantity);
+                break;
             case "buy":
                 if (!c.Treasury.TryWithdraw(option.Cost)) return null;
                 c.Inventory.Add(item, 25);
@@ -113,6 +129,13 @@ public sealed partial class CommodityEconomy
             $"Grain {FoodCoverage:P1} / Transport fuel {FuelCoverage:P1} / Power {PowerCoverage:P1} / Goods {GoodsCoverage:P1}",
             "One crude yields one fuel. Each fuel burned generates three power units. Each finished good uses one iron, half a fuel and one power unit.",
             "Irrigation, mines, refineries, power plants and economic zones expand capacity. Renewables supply power without fuel. Ports and airports cut freight.");
+        Group("Food and energy security",
+            $"Strategic grain {GrainStock:N1} / Refined petroleum {FuelStock:N1} fuel / Reserve stock in lots of 25 from available inventory",
+            "Reserves cover grain, transport and home power gaps before emergency imports. Factory priority can divert fuel and electricity.",
+            $"Emergency imports {(EmergencyImports ? "on" : "off")} / Last settlement R{ReliefCost:N2} / Renewable contract {(CleanPower ? "on" : "off")} / Last delivery {ContractPower:N0} power",
+            $"Embargoed partners at settlement {BlockedPartners} / Import surcharge {ImportPremium:P0}",
+            $"Consecutive cycles below 90% essential coverage {ShortageCycles} / Approval lost this cycle {ApprovalLoss:N2}",
+            SupplyLog.Length == 0 ? "No reserve or emergency import activity last cycle." : SupplyLog);
         Group("Commodity exchange", Reference.Keys.Select(k =>
             $"{k} / Stock {c.Inventory.GetQuantity(k):N1} / Reference R{Price(k):N2} per unit / {(Traded.Contains(k) ? "Order filled" : "Order available")}").ToArray());
         Group("Treasury",

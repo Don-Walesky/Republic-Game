@@ -63,3 +63,11 @@ Production settles every six active hours. Associated deposits supply grain, cru
 One crude yields one fuel. Each fuel burned generates three power units. One manufactured good requires one iron, half a fuel and one power. Electricity expires each cycle. Other surplus carries over. Household priority reserves transport fuel and home electricity first. Factory priority reverses that allocation. Shortages affect living costs, business survival and taxable activity. Extraction pays 8% of reference value over the following six hourly settlements.
 
 Each commodity allows one immediate 25-unit import or export per cycle. Orders include the cycle and quoted cost. Domestic shortages and stock levels change prices, and hosted prices also reflect other countries' inventories. Exchange rates and port and airport capacity affect settlement. External orders settle directly with the treasury against a simulated market. Bilateral contracts remain separate. These quantities and rates are gameplay assumptions.
+
+## Food and energy security
+
+Players move grain and refined fuel out of saleable inventory in lots of 25. Manual releases return up to 25 at a time. Each six-hour settlement automatically draws only the shortfall against household grain, transport fuel and feasible home generation needs. Factory priority still applies to the resulting fuel and power pool.
+
+An optional renewable contract buys 30 power for R15,000 before emergency procurement and displaces up to 10 fuel per cycle. Unpaid deliveries are skipped. If enabled, emergency procurement then attempts one additional 25-unit shipment per unmet essential commodity, grain first, at a 25% premium over the current import quote. Normal market orders remain independent. Each embargoed trading partner raises external import costs by 10% at settlement, capped at 50%. Bilateral sanctions still block direct trade.
+
+If the lowest household coverage among food, transport fuel and power stays below 90% for two or more cycles, approval drops by 0.25 times the uncovered fraction times the number of consecutive cycles after the first, capped at two points per cycle. Recovery resets the streak. These are simulation parameters.

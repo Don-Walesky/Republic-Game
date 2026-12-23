@@ -202,7 +202,13 @@ try {
     await call("decision",buyer,{storyId:"office",choiceId:grain.id,requestId:"grain"});
     const filled = await call("office",buyer);
     assert.ok(filled.balance < exchange.balance);
-    assert.ok(!filled.economy.commodities.options.some(o=>o.key.includes("/Grain/")));
+    assert.ok(!filled.economy.commodities.options.some(o=>/^commodity\/(buy|sell)\/Grain\//.test(o.key)));
+    const store = filled.actions.find(a=>a.target?.startsWith("commodity/store/Grain/"));
+    assert.ok(store);
+    await call("decision",buyer,{storyId:"office",choiceId:store.id,requestId:"reserve"});
+    const secured = await call("office",buyer);
+    assert.equal(secured.balance, filled.balance);
+    assert.ok(secured.actions.some(a=>a.target?.startsWith("commodity/release/Grain/")));
     console.log(JSON.stringify({seed,commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();

@@ -709,6 +709,70 @@ public sealed class HostedGovernanceTests : IDisposable
             .GetProperty("id").GetString()!;
 
     [Fact]
+    public void StrategicStocksSurviveRestartAndCoverOnlyDeficitsBeforeImports()
+    {
+        var c = Populated("north");
+        c.AddResource("Grain", 25);
+        c.AddResource("Fuel", 25);
+        foreach (var prefix in new[] { "store/Grain/", "store/Fuel/", "relief/", "clean/" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", CommodityOrder("north", prefix), prefix));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var saved = restored.World.Countries.Single(n => n.Id == "north");
+        var s = saved.Accounts.Economy.Commodities;
+        Assert.Equal(25, s.GrainStock);
+        Assert.Equal(0, saved.GetResourceQuantity("Fuel"));
+        s.Conserve = true;
+        OfficeEconomy.Advance(saved, 21600);
+        Assert.Equal(21, s.GrainStock);
+        Assert.Equal(3, s.FuelStock);
+        Assert.Equal(30, s.ContractPower);
+        Assert.Equal(1, s.FoodCoverage);
+        Assert.Equal(1, s.PowerCoverage);
+        Assert.Equal(1, s.FuelCoverage);
+        Assert.Equal(0, s.ReliefCost);
+        Assert.DoesNotContain("Imported 25 Grain", s.SupplyLog);
+        var paid = saved.Treasury.Balance;
+        OfficeEconomy.Advance(saved, 21600);
+        Assert.Equal(paid, saved.Treasury.Balance);
+    }
+
+    [Fact]
+    public void ShortagesCompoundAndReliefClearsTheStreak()
+    {
+        var c = Populated("north");
+        var s = c.Accounts.Economy.Commodities;
+        s.Conserve = true;
+        OfficeEconomy.Advance(c, 43200);
+        Assert.Equal(2, s.ShortageCycles);
+        Assert.True(s.ApprovalLoss > 0);
+        s.Conserve = false;
+        OfficeEconomy.Advance(c, 64800);
+        Assert.Equal(0, s.ShortageCycles);
+        Assert.Equal(0, s.ApprovalLoss);
+    }
+
+    [Fact]
+    public void EmergencyOrdersReflectEmbargoCostsAndRequireFunds()
+    {
+        var c = Populated("north");
+        var other = Populated("south");
+        foreach (var nation in new[] { c, other })
+            nation.Accounts.Economy.Commodities.EmergencyImports = true;
+        OfficeEconomy.Advance(c, 21600, blockedPartners: 1);
+        OfficeEconomy.Advance(other, 21600);
+        var s = c.Accounts.Economy.Commodities;
+        Assert.True(s.ReliefCost > 0);
+        Assert.Equal(other.Accounts.Economy.Commodities.ReliefCost * 1.1, s.ReliefCost, 1);
+        Assert.True(c.Treasury.TryWithdraw(c.Treasury.Balance));
+        s.Conserve = s.CleanPower = true;
+        c.Accounts.Economy.Arrears = 1000000000;
+        OfficeEconomy.Advance(c, 43200);
+        Assert.Equal(0, s.ContractPower);
+        Assert.Equal(0, s.ReliefCost);
+        Assert.Contains("Insufficient funds", s.SupplyLog);
+    }
+
+    [Fact]
     public void ProductionUsesFiniteInputsAndOnlySettlesOncePerBoundary()
     {
         var c = Populated("north");

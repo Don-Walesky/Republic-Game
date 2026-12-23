@@ -2,6 +2,7 @@ namespace Republic.Core.Networking;
 
 using Republic.Core.Economy.Treasury;
 using Republic.Core.World;
+using Republic.Core.World.Models;
 
 public sealed record WorldBulletin(int Sequence, ulong Tick, string Category, string From, string To, string Summary);
 
@@ -33,6 +34,9 @@ public sealed partial class RepublicHost
     public bool AreAllied(string a, string b) =>
         _diplomacy.TryGetValue($"{a}:{b}", out var first) && first.Status == "AllianceOffered" &&
         _diplomacy.TryGetValue($"{b}:{a}", out var second) && second.Status == "AllianceOffered";
+
+    private int BlockedPartners(Country c) => World.Countries.Count(other =>
+        other.Id != c.Id && Embargoed(c.Id, other.Id));
 
     private bool Embargoed(string a, string b) =>
         (_diplomacy.TryGetValue($"{a}:{b}", out var first) && first.Status == "Sanctioned") ||

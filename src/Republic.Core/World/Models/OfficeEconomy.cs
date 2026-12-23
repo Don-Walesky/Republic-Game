@@ -41,7 +41,7 @@ public sealed partial class OfficeEconomy
         buyer.Accounts.Economy.ImportPurchases += price;
     }
 
-    public static void Advance(Country c, long checkpoint, IEnumerable<Country>? peers = null)
+    public static void Advance(Country c, long checkpoint, IEnumerable<Country>? peers = null, int blockedPartners = 0)
     {
         var played = c.History.Career.PlayedSeconds;
         if (checkpoint <= played) return;
@@ -53,7 +53,7 @@ public sealed partial class OfficeEconomy
             NationalAccounts.Advance(c, at - 1);
             if (c.Profile.Population > 0) economy.CloseHour(c, hour, peers);
             NationalAccounts.Advance(c, at);
-            if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers);
+            if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers, blockedPartners);
         }
         NationalAccounts.Advance(c, checkpoint);
     }
