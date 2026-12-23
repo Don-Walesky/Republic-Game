@@ -190,7 +190,13 @@ try {
     assert.equal(afterPair.domestic.filter(d=>d.text.includes("active minutes")).length,2);
     await call("decision",buyer,await order(buyer,"home-market"));
     assert.ok((await call("office",buyer)).economy.market.groups[0].lines[0].includes("Amina"));
-    console.log(JSON.stringify({seed,business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const wage = (await call("office",buyer)).actions.find(a=>a.target==="labour/wage/1250/0");
+    assert.ok(wage);
+    await call("decision",buyer,{storyId:"office",choiceId:wage.id,requestId:"wage"});
+    const labour = (await call("office",buyer)).economy.labour;
+    assert.ok(labour.groups[0].lines[0].includes("1,250"));
+    assert.ok(!labour.options.some(o=>o.key.startsWith("labour/wage/")));
+    console.log(JSON.stringify({seed,labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

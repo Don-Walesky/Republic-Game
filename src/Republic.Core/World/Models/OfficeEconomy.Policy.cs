@@ -6,7 +6,7 @@ public sealed partial class OfficeEconomy
 {
     private static long Meeting(Country c) => c.History.Career.PlayedSeconds / (6 * Hour);
     private static int Advice(Country c) => c.InflationRate > 5 ? 1 :
-        c.InflationRate < 4 && (c.Accounts.Unemployment >= 15 || c.BusinessConfidence.Score < 55) ? -1 : 0;
+        c.InflationRate < 4 && (c.Accounts.Economy.Labour.Measure(c).Unemployment >= 15 || c.BusinessConfidence.Score < 55) ? -1 : 0;
     private static string Motion(int step) => step < 0 ? "Cut" : step > 0 ? "Raise" : "Hold";
     private static string Adviser(Country c) =>
         c.GetMinister(CabinetPortfolio.Finance) is { IsAppointed: true } minister ? minister.Name : "Central bank staff";
@@ -100,7 +100,7 @@ public sealed partial class OfficeEconomy
             $"Registered payroll collected {Market.PayrollCoverage(c):P1} / Effective profit tax {Market.EffectiveTax(c):P2} / Audit recoveries R{Market.AuditReceipts:N2} settled separately",
             $"Customs {c.TaxPolicy.ImportTariffRate:P1} / R{next.Duties:N2}    Global firms R{next.Firms:N2}    Revenue programs R{next.Programs:N2}",
             $"Works contribute R{next.InfrastructureTax:N2} of the taxes above through annual output. Enterprise and policy output also enter GDP.",
-            $"Ministries R{next.Ministries:N2} / Debt service R{next.Debt:N2}. Asset maintenance is billed separately on its own schedule.");
+            $"Ministries and programs R{next.Ministries:N2} / Debt service R{next.Debt:N2}. Asset maintenance is billed separately on its own schedule.");
         Group("Cash already settled",
             $"Bilateral sales R{ExportSales:N2} / Purchases R{ImportPurchases:N2} since last close. Trade settles on delivery.",
             $"Overseas venture taxes received to date R{c.History.Enterprise.Ventures.Sum(v => v.TaxPaid):N2}",
@@ -110,7 +110,7 @@ public sealed partial class OfficeEconomy
         var rate = c.CentralBank.BenchmarkInterestRate;
         var step = Advice(c);
         var target = Math.Clamp(rate + step * .5, .5, 25);
-        Group("Monetary policy rate", $"MPR {rate:0.##}% / Inflation {c.InflationRate:0.#}% / Unemployment {c.Accounts.Unemployment:0.##}% / Business confidence {c.BusinessConfidence.Score:0.#}",
+        Group("Monetary policy rate", $"MPR {rate:0.##}% / Inflation {c.InflationRate:0.#}% / Unemployment {Labour.Measure(c).Unemployment:0.##}% / Business confidence {c.BusinessConfidence.Score:0.#}",
             Meeting(c) > LastMeeting ? $"{Adviser(c)} recommends {target:0.##}% / " + (step > 0 ? "Contain inflation" : step < 0 ? "Ease borrowing costs and support hiring" : "Keep credit conditions stable") :
                 $"Next meeting in {6 * Hour - played % (6 * Hour)} active seconds.",
             $"Business activity {next.Credit:P2} of baseline. Cheaper credit supports firms and taxable profits but can raise inflation.",
@@ -123,7 +123,7 @@ public sealed partial class OfficeEconomy
             $"{s.Name} / Demand {s.Demand:N0} / Capacity {s.Capacity:N0} / Shortage {Math.Max(0, s.Demand - s.Capacity):N0}").ToArray());
         Group("Operating history", Statements.Select(s =>
             $"Hour {s.Hour} / Operating balance R{s.Net:N2} / Separate trade cash R{s.Sales - s.Purchases:N2}").ToArray());
-        return new { groups, market = Market.Report(c), next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
+        return new { groups, labour = Labour.Report(c), market = Market.Report(c), next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
             options = Options(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray() };
     }
 }

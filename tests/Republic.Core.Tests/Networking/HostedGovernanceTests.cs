@@ -597,6 +597,111 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(12000, a.Ministries - b.Ministries, 2);
     }
 
+    [Fact]
+    public void SettlingWageDemandPreventsStrikeAndRaisesPayrollAcrossRestart()
+    {
+        var north = Populated("north");
+        var south = Populated("south");
+        OfficeEconomy.Advance(north, 21600);
+        OfficeEconomy.Advance(south, 21600);
+        var stale = Move("north", "home-labour", "labour/compromise/32400");
+        Act("north", "home-labour", "labour/accept/32400");
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "again"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        north = restored.World.Countries.Single(c => c.Id == "north");
+        var labour = north.Accounts.Economy.Labour;
+        Assert.Equal(1320, labour.MinimumWage);
+        Assert.Equal(.05, labour.PublicRaise);
+        Assert.True(labour.Measure(north).SalaryBudget > 0);
+        OfficeEconomy.Advance(north, 36000);
+        OfficeEconomy.Advance(south, 36000);
+        Assert.Equal(0, labour.Strikes);
+        Assert.Equal(1, south.Accounts.Economy.Labour.Strikes);
+        Assert.True(north.HappinessRating > south.HappinessRating);
+        Assert.True(north.Accounts.Economy.Statements[0].Ministries > south.Accounts.Economy.Statements[0].Ministries);
+        var hours = south.Accounts.Economy.Statements;
+        Assert.Equal(hours[1].Income * .75, hours[0].Income, 1);
+        OfficeEconomy.Advance(south, 43200);
+        Assert.Equal(0, south.Accounts.Economy.Labour.StrikeUntil);
+        Assert.Equal(hours[0].Income, hours[3].Income);
+    }
+
+    [Fact]
+    public void AgreementAllowsLongerNegotiationsAndCompromiseEndsStoppage()
+    {
+        Populated("north");
+        Act("north", "home-sign", "union");
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 21600);
+        Assert.Equal(36000, c.Accounts.Economy.Labour.Deadline);
+        OfficeEconomy.Advance(c, 36000);
+        Assert.Equal(43200, c.Accounts.Economy.Labour.StrikeUntil);
+        Act("north", "home-labour", "labour/compromise/43200");
+        var labour = CountryOf("north").Accounts.Economy.Labour;
+        Assert.Equal(1260, labour.MinimumWage);
+        Assert.Equal(0, labour.StrikeUntil);
+        Assert.Equal(.025, labour.PublicRaise);
+    }
+
+    [Fact]
+    public void ReliefLowersPovertyAndCostsTheTreasuryOnlyAtSettlement()
+    {
+        var c = Populated("north");
+        var reference = Populated("south");
+        var baseline = c.Accounts.Economy.Labour.Measure(c);
+        var cash = c.Treasury.Balance;
+        foreach (var choice in new[] { "food", "power", "welfare", "training" })
+            Act("north", "home-labour", $"labour/{choice}/on");
+        c = CountryOf("north");
+        var h = c.Accounts.Economy.Labour.Measure(c);
+        Assert.Equal(cash, c.Treasury.Balance);
+        Assert.True(h.Poverty < baseline.Poverty);
+        Assert.True(h.Basket < baseline.Basket);
+        OfficeEconomy.Advance(c, 3600);
+        OfficeEconomy.Advance(reference, 3600);
+        Assert.Equal(h.HourlyCost, reference.Treasury.Balance - c.Treasury.Balance, 2);
+        OfficeEconomy.Advance(c, 86400);
+        OfficeEconomy.Advance(reference, 86400);
+        Assert.True(c.Accounts.Economy.Labour.Graduates > 0);
+        Assert.True(c.Accounts.Economy.Labour.LastMigration > reference.Accounts.Economy.Labour.LastMigration);
+        Assert.True(c.HappinessRating > reference.HappinessRating);
+    }
+
+    [Fact]
+    public void ParallelJobsEndIndependentlyAndOnlyCompletedSitesCreatePermanentJobs()
+    {
+        Populated("north");
+        Act("north", "home-pair", "School");
+        var c = CountryOf("north");
+        var during = c.Accounts.Economy.Labour.Measure(c);
+        Assert.True(during.TemporaryJobs > 0);
+        Assert.True(during.Unemployment < c.Accounts.Unemployment);
+        Act("north", "home-manage", "abandon/" + c.Projects.First().Id);
+        c = CountryOf("north");
+        var labour = c.Accounts.Economy.Labour;
+        Assert.True(labour.Measure(c).TemporaryJobs < during.TemporaryJobs);
+        OfficeEconomy.Advance(c, 43200);
+        Assert.Equal(0, labour.Measure(c).TemporaryJobs);
+        Assert.Equal(2400, labour.PermanentJobs);
+        Assert.Equal(27.96, c.Accounts.Unemployment, 4);
+        OfficeEconomy.Advance(c, 43201);
+        Assert.Equal(2400, labour.PermanentJobs);
+    }
+
+    [Fact]
+    public void WageReviewHasACooldownAndFailedSavePreservesPriorPolicy()
+    {
+        Populated("north");
+        var choice = Move("north", "home-labour", "labour/wage/1250/0");
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.Null(_host.SubmitOfficeAction("north", choice, "wage"));
+        Assert.Equal(1200, CountryOf("north").Accounts.Economy.Labour.MinimumWage);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitOfficeAction("north", choice, "wage"));
+        Assert.Equal(1250, CountryOf("north").Accounts.Economy.Labour.MinimumWage);
+        Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

@@ -238,7 +238,10 @@ func _governance(state: Dictionary) -> void:
 		_text(content, alert, 22, GOLD)
 	for order in state.get("orders", []):
 		_text(content, order, 22, GOLD)
-	var sections := ["Agenda", "Standings", "Districts", "Works", "Infrastructure", "Revenue", "Business"]
+	var labour_alert: String = state.get("economy", {}).get("labour", {}).get("alert", "")
+	if not labour_alert.is_empty():
+		_text(content, labour_alert, 22, GOLD)
+	var sections := ["Agenda", "Standings", "Districts", "Works", "Infrastructure", "Revenue", "Business", "Labour"]
 	for action in state.actions:
 		if not sections.has(action.section):
 			sections.append(action.section)
@@ -250,8 +253,10 @@ func _governance(state: Dictionary) -> void:
 		_button(tabs, str(section), _select_section.bind(section, state))
 	if selected_section != "Agenda":
 		_text(content, selected_section, 28, GOLD)
-	if selected_section in ["Revenue", "Business"]:
+	if selected_section in ["Revenue", "Business", "Labour"]:
 		var report: Dictionary = state.get("economy", {})
+		if selected_section == "Labour":
+			report = report.get("labour", {})
 		if selected_section == "Business":
 			report = report.get("market", {})
 		for group in report.get("groups", []):

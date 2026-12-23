@@ -27,6 +27,21 @@ static func links(book) -> void:
 		book.button(row, "Development", book.open.bind("Public works"), 20)
 		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
 
+static func labour(book) -> void:
+	var report: Dictionary = book.state.national_accounts.get("economy", {}).get("labour", {})
+	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
+	for group in report.get("groups", []):
+		book.section(group.title)
+		for line in group.lines:
+			book.line(line, MUTED, 21)
+		if group.title == "Collective bargaining":
+			for option in report.get("options", []):
+				if option.key.split("/")[1] in ["accept", "compromise", "wage"]:
+					book.button(book.body, option.text, review_policy.bind(book, option), 20)
+	for option in report.get("options", []):
+		if option.key.split("/")[1] not in ["accept", "compromise", "wage"]:
+			book.button(book.body, option.text, review_policy.bind(book, option), 20)
+
 static func business(book) -> void:
 	var market: Dictionary = book.state.national_accounts.get("economy", {}).get("market", {})
 	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
@@ -44,6 +59,7 @@ static func revenue(book) -> void:
 		book.button(book.body, "Update revenue report", book.submit.bind({"action":"refresh_governance"}))
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
+	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
 	book.button(book.body, "Business and tax administration", book.open.bind("Business"), 20)
 	for group in data.groups:
 		book.section(group.title)

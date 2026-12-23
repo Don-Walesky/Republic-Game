@@ -43,3 +43,15 @@ Open Revenue and monetary policy and choose Business and tax administration. In 
 * Only unpaid tax on registered company profits accrues to the audit ledger. An audit costs R25,000, reduces approval by half a point and starts a six-hour cooldown. It recovers 65% with Bello or 45% with Obi. Recovery reduces that sector's outstanding balance immediately. The confirmation shows gross recovery before the audit fee. No hourly settlement can pay that recovery a second time.
 
 All economic coefficients are game balance assumptions. Compare long campaigns under different rates, enforcement levels and credit conditions before tuning.
+
+## Labour and living costs
+
+Open Labour and living costs from Today or Revenue. Hosted presidents use the Labour tab. The starting monthly minimum wage is R1,200. A routine review changes it by R50, with six active hours between reviews. Wage agreements increase taxable pay and the public payroll. Wage growth above the price index reduces taxable company profits and increases business stress.
+
+Food, housing, power and transport use a monthly basket indexed to inflation. Tariffs and shortfalls in water, housing, electricity and road access affect prices. The screen compares essentials with take-home pay after income tax. Poverty is an estimate across employed and jobless income bands. Every six active hours affordability and poverty affect approval and therefore incumbent support at elections.
+
+The National Workers' Union demands a pay review when take-home pay falls below the basket or estimated poverty reaches 40%. The normal deadline is three active hours. A signed union compact allows four. The player may approve the full award or negotiate half the increase. The public premium adds 5% or 2.5% of base civil service salaries respectively. Ignoring the deadline costs two approval points and begins a two-hour stoppage. While it lasts taxable production falls by 25%. A settlement can end the strike early.
+
+Food and power subsidies reduce covered prices by 15% and 25%. Welfare pays R180 per jobless household per month. Budget estimates assume four residents per household and 720 active hours per month. Government arrears suspend relief and training. Apprenticeships cost R18,000 per active hour. Training and skilled migration update daily. Skilled migration is included once in total migration.
+
+Active national construction requests one temporary worker per R200 of contract value, limited by unemployment and skill availability. Jobs disappear when the site closes. Permanent jobs use the unemployment reduction already awarded at delivery. The permanent figure is cumulative jobs created, not a second credit. These rules are simulation assumptions.

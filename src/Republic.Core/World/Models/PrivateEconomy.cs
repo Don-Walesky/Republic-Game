@@ -103,7 +103,7 @@ public sealed partial class PrivateEconomy
             s.ForeignCapital += s.Inflow - s.Flight;
             netInvestment += s.Inflow - s.Flight;
 
-            var stress = Math.Max(0, rate - 9) * .0004 + Math.Max(0, tax - .22) * .035 +
+            var stress = c.Accounts.Economy.Labour.WagePressure * .004 + Math.Max(0, rate - 9) * .0004 + Math.Max(0, tax - .22) * .035 +
                 Math.Max(0, .94 - statement.Capacity) * .02 + (c.Accounts.Economy.Arrears > 0 ? .002 : 0);
             s.Interest = Math.Round(s.Loans * rate / 36000, 2);
             s.PrincipalPaid = Math.Round(s.Loans / 180, 2);

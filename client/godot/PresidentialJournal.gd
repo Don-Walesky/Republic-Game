@@ -360,6 +360,7 @@ func open(title: String) -> void:
 		"Cabinet": cabinet()
 		"Appointments": formation.show_page(self)
 		"Nation": nation()
+		"Labour": Accounts.labour(self)
 		"Business": Accounts.business(self)
 		"Revenue": Accounts.revenue(self)
 		"National accounts": Accounts.report(self)
@@ -432,6 +433,10 @@ func confirm_order(title: String, summary: String, payload: Dictionary) -> void:
 
 func today() -> void:
 	Accounts.links(self)
+	var accounts = state.get("national_accounts")
+	if accounts is Dictionary and accounts.get("economy", {}).has("labour"):
+		var alert: String = accounts.economy.labour.alert
+		button(body, alert if not alert.is_empty() else "Labour and living costs", open.bind("Labour"))
 	var incoming := 0
 	for entry in economy().get("offers",[]):
 		if entry.inbound and entry.decision == "":

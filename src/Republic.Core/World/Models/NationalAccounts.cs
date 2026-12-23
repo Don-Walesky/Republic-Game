@@ -161,6 +161,8 @@ public sealed partial class NationalAccounts
         p.ServiceDue = c.History.Career.PlayedSeconds + ServiceInterval;
         var output = Math.Round(works.Return * p.Cost);
         ProjectOutput += output;
+        Economy.Labour.PermanentJobs += (long)Math.Round(c.Profile.Population * .6 *
+            Math.Min(Unemployment, works.Employment) / 100);
         Unemployment = Math.Max(0, Unemployment - works.Employment);
         LifeExpectancy = Math.Clamp(LifeExpectancy + works.Years, 30, 95);
         Book(c, p.Name + " completed", 0, output, works.Health, works.Education);
@@ -211,7 +213,7 @@ public sealed partial class NationalAccounts
         var baseline = OpeningGdp ?? c.GDP;
         return new
         {
-            unemployment = Unemployment, life_expectancy = LifeExpectancy,
+            unemployment = Economy.Labour.Measure(c).Unemployment, life_expectancy = LifeExpectancy,
             quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
             economy = Economy.Report(c),
