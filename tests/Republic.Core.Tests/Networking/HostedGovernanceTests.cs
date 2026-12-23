@@ -702,6 +702,110 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string CommodityOrder(string who, string prefix) =>
+        Read(who).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-commodity" &&
+            a.GetProperty("target").GetString()!.StartsWith("commodity/" + prefix, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void ProductionUsesFiniteInputsAndOnlySettlesOncePerBoundary()
+    {
+        var c = Populated("north");
+        c.AddResource("Industrial supplies", 100);
+        OfficeEconomy.Advance(c, 21599);
+        var supply = c.Accounts.Economy.Commodities;
+        Assert.Equal(0, supply.Cycle);
+        OfficeEconomy.Advance(c, 21600);
+        Assert.Equal(1, supply.Cycle);
+        Assert.Equal(55, supply.CrudeOutput);
+        Assert.Equal(50, supply.Refined);
+        Assert.Equal(5, c.GetResourceQuantity("Petroleum"));
+        Assert.Equal(21, supply.FactoryOutput);
+        Assert.Equal(1, c.GetResourceQuantity("Manufactured goods"));
+        Assert.Equal(4, c.GetResourceQuantity("Iron"));
+        Assert.Equal(.5, c.GetResourceQuantity("Fuel"));
+        Assert.Equal(100, c.GetResourceQuantity("Industrial supplies"));
+        var reserve = supply.OilReserve;
+        OfficeEconomy.Advance(c, 21600);
+        Assert.Equal(reserve, supply.OilReserve);
+        OfficeEconomy.Advance(c, 25200);
+        Assert.Equal(supply.HourlyRoyalties, c.Accounts.Economy.Statements[0].Programs, 2);
+    }
+
+    [Fact]
+    public void ImportedFuelRestartsFactoriesAfterDomesticDepositsRunOut()
+    {
+        var c = Populated("north");
+        c.AssociateResourceNode(new() { Id = "small", ResourceType = "Petroleum", CountryId = c.Id,
+            Abundance = 5, ExtractionRate = 50 });
+        OfficeEconomy.Advance(c, 21600);
+        var supply = c.Accounts.Economy.Commodities;
+        Assert.Equal(5, supply.CrudeOutput);
+        Assert.Equal(0, c.ResourceNodes.Single().Abundance);
+        Assert.Equal(0, supply.FactoryOutput);
+        var before = c.Accounts.Economy.Labour.Measure(c);
+        var import = CommodityOrder("north", "buy/Fuel/");
+        Assert.NotNull(_host.SubmitOfficeAction("north", import, "fuel"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", CommodityOrder("north", "buy/Petroleum/"), "oil"));
+        c = CountryOf("north");
+        OfficeEconomy.Advance(c, 43200);
+        Assert.Equal(0, c.Accounts.Economy.Commodities.CrudeOutput);
+        Assert.True(c.Accounts.Economy.Commodities.FactoryOutput > 0);
+        Assert.True(c.Accounts.Economy.Labour.Measure(c).Transport < before.Transport);
+    }
+
+    [Fact]
+    public void OrdersAreAtomicAndExpireOnRepricingAcrossRestart()
+    {
+        Populated("north");
+        var buy = CommodityOrder("north", "buy/Grain/");
+        var stale = CommodityOrder("north", "buy/Fuel/");
+        _host.SaveFilePath = Path.Combine(_path, "bad.sav");
+        Assert.Null(_host.SubmitOfficeAction("north", buy, "grain"));
+        Assert.Equal(0, CountryOf("north").GetResourceQuantity("Grain"));
+        Assert.Equal(100000000, CountryOf("north").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitOfficeAction("north", buy, "grain"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", buy, "grain"));
+        Assert.Null(_host.SubmitOfficeAction("north", buy, "repeat"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var saved = restored.World.Countries.Single(c => c.Id == "north");
+        Assert.Equal(25, saved.GetResourceQuantity("Grain"));
+        Assert.Equal(100000000 - saved.Accounts.Economy.Commodities.MarketPurchases, saved.Treasury.Balance, 2);
+        Assert.Contains("Grain", saved.Accounts.Economy.Commodities.Traded);
+        var c = CountryOf("north");
+        c.AddResource("Grain", 25);
+        OfficeEconomy.Advance(c, 21600);
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "stale"));
+        var cash = c.Treasury.Balance;
+        var stock = c.GetResourceQuantity("Grain");
+        Assert.NotNull(_host.SubmitOfficeAction("north", CommodityOrder("north", "sell/Grain/"), "sell"));
+        c = CountryOf("north");
+        Assert.Equal(stock - 25, c.GetResourceQuantity("Grain"));
+        Assert.Equal(cash + c.Accounts.Economy.Commodities.MarketSales, c.Treasury.Balance, 2);
+    }
+
+    [Fact]
+    public void ConservationAndProductionPrioritiesAffectCostsAndEmployment()
+    {
+        Populated("north");
+        Populated("south");
+        var west = Populated("west");
+        Act("north", "home-commodity", "commodity/conserve/True");
+        Act("south", "home-commodity", "commodity/priority/True");
+        var n = CountryOf("north");
+        var s = CountryOf("south");
+        foreach (var c in new[] { n, s, west }) OfficeEconomy.Advance(c, 21600);
+        Assert.Equal(18000, n.Accounts.Economy.Commodities.OilReserve);
+        Assert.True(s.Accounts.Economy.Commodities.FactoryOutput > west.Accounts.Economy.Commodities.FactoryOutput);
+        Assert.True(s.Accounts.Economy.Labour.Measure(s).Electricity > west.Accounts.Economy.Labour.Measure(west).Electricity);
+        Assert.True(n.Accounts.Economy.Labour.Measure(n).Transport > west.Accounts.Economy.Labour.Measure(west).Transport);
+        foreach (var c in new[] { n, west }) OfficeEconomy.Advance(c, 86400);
+        Assert.True(n.Accounts.Unemployment > west.Accounts.Unemployment);
+        Assert.True(n.Accounts.Economy.Receipts < west.Accounts.Economy.Receipts);
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

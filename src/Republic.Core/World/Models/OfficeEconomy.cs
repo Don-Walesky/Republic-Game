@@ -17,6 +17,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public CommodityEconomy Commodities { get; init; } = new();
     public LabourMarket Labour { get; init; } = new();
     public PrivateEconomy Market { get; init; } = new();
     public double Arrears { get; set; }
@@ -52,6 +53,7 @@ public sealed partial class OfficeEconomy
             NationalAccounts.Advance(c, at - 1);
             if (c.Profile.Population > 0) economy.CloseHour(c, hour, peers);
             NationalAccounts.Advance(c, at);
+            if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers);
         }
         NationalAccounts.Advance(c, checkpoint);
     }
@@ -99,7 +101,7 @@ public sealed partial class OfficeEconomy
         var credit = Math.Clamp(1 + (8 - Market.AverageLoanRate(c)) * .025 +
             (c.BusinessConfidence.Score - 65) / 500 - Math.Max(0, c.InflationRate - 4) * .01, .4, 1.25);
         var household = Labour.Measure(c);
-        var productivity = (.7 + .3 * capacity) * Labour.Productivity(c, household);
+        var productivity = (.7 + .3 * capacity) * Commodities.SupplyFactor * Labour.Productivity(c, household);
         var employment = Math.Clamp((100 - household.Unemployment) / 72, 0, 1.25);
         var population = c.Profile.Population / (double)Math.Max(1, BasePopulation ?? c.Profile.Population);
         var wage = .15 * (1 + .35 * (Labour.MinimumWage / 1200 - 1)) * tax.IncomeTaxRate * Market.PayrollCoverage(c) * employment * Math.Clamp(population, .75, 1.25);
@@ -109,7 +111,7 @@ public sealed partial class OfficeEconomy
         var output = c.GDP / 4 * productivity;
         return new(hour, PerHour(output * wage), PerHour(output * profits),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue), PerHour(c.MinistryBudget.TotalQuarterlyExpenditures) + Market.HourlyBudget + household.HourlyCost,
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures) + Market.HourlyBudget + household.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases);
     }
@@ -119,7 +121,7 @@ public sealed partial class OfficeEconomy
         BasePopulation ??= c.Profile.Population;
         var statement = Quote(c, hour);
         var hourlyProfit = c.GDP / 4 * (.7 + .3 * statement.Capacity) * .10 * statement.Credit *
-            Labour.Productivity(c, Labour.Measure(c)) * (1 - Labour.WagePressure * .25) / QuarterHours;
+            Commodities.SupplyFactor * Labour.Productivity(c, Labour.Measure(c)) * (1 - Labour.WagePressure * .25) / QuarterHours;
         Market.Assess(c, hourlyProfit);
         var gross = Math.Round(statement.Gross, 2);
         var due = Math.Round(statement.Spending + Arrears, 2);

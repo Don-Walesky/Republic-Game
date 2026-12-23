@@ -27,6 +27,17 @@ static func links(book) -> void:
 		book.button(row, "Development", book.open.bind("Public works"), 20)
 		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
 
+static func commodities(book) -> void:
+	var report: Dictionary = book.state.national_accounts.get("economy", {}).get("commodities", {})
+	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
+	for group in report.get("groups", []):
+		book.section(group.title)
+		for line in group.lines:
+			book.line(line, MUTED, 21)
+	book.section("Production and exchange orders")
+	for option in report.get("options", []):
+		book.button(book.body, option.text, review_policy.bind(book, option), 20)
+
 static func labour(book) -> void:
 	var report: Dictionary = book.state.national_accounts.get("economy", {}).get("labour", {})
 	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
@@ -60,6 +71,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Commodities and production", book.open.bind("Commodities"), 20)
 	book.button(book.body, "Business and tax administration", book.open.bind("Business"), 20)
 	for group in data.groups:
 		book.section(group.title)

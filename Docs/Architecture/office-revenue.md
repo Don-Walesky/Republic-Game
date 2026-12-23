@@ -55,3 +55,11 @@ The National Workers' Union demands a pay review when take-home pay falls below 
 Food and power subsidies reduce covered prices by 15% and 25%. Welfare pays R180 per jobless household per month. Budget estimates assume four residents per household and 720 active hours per month. Government arrears suspend relief and training. Apprenticeships cost R18,000 per active hour. Training and skilled migration update daily. Skilled migration is included once in total migration.
 
 Active national construction requests one temporary worker per R200 of contract value, limited by unemployment and skill availability. Jobs disappear when the site closes. Permanent jobs use the unemployment reduction already awarded at delivery. The permanent figure is cumulative jobs created, not a second credit. These rules are simulation assumptions.
+
+## Commodities and domestic supply
+
+Production settles every six active hours. Associated deposits supply grain, crude and iron where available. Otherwise farms renew each cycle and countries start with finite reserves of 18,000 crude and 15,000 iron. Pausing extraction leaves stored inputs available to industry. Irrigation, mines, refineries, power plants, renewables and industrial zones contribute according to condition.
+
+One crude yields one fuel. Each fuel burned generates three power units. One manufactured good requires one iron, half a fuel and one power. Electricity expires each cycle. Other surplus carries over. Household priority reserves transport fuel and home electricity first. Factory priority reverses that allocation. Shortages affect living costs, business survival and taxable activity. Extraction pays 8% of reference value over the following six hourly settlements.
+
+Each commodity allows one immediate 25-unit import or export per cycle. Orders include the cycle and quoted cost. Domestic shortages and stock levels change prices, and hosted prices also reflect other countries' inventories. Exchange rates and port and airport capacity affect settlement. External orders settle directly with the treasury against a simulated market. Bilateral contracts remain separate. These quantities and rates are gameplay assumptions.

@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -186,5 +186,15 @@ func run() -> void:
 	click("Authorize")
 	await settle()
 	check(book.state.national_accounts.projects[0].parallel.size() == 3, "Another road can start before delivery")
+	book.open("Revenue")
+	click("Commodities and production")
+	check(book.page == "Commodities" and book.state.national_accounts.economy.commodities.cycle == 4, "Four production cycles")
+	var before_import: float = book.state.treasury_balance
+	click("Import 25 Grain")
+	click("Authorize")
+	await settle()
+	book.open("Commodities")
+	check(book.state.treasury_balance < before_import, "Commodity purchase settled")
+	check(not book.state.national_accounts.economy.commodities.options.any(func(o): return "/Grain/" in o.key), "Grain order closed for cycle")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

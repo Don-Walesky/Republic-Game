@@ -38,14 +38,7 @@ public sealed class TradeMarketService : ITradeMarketService
     {
         foreach (CommodityType type in Enum.GetValues(typeof(CommodityType)))
         {
-            var basePrice = type switch
-            {
-                CommodityType.Oil => 85.0,
-                CommodityType.Grain => 45.0,
-                CommodityType.RareEarths => 250.0,
-                CommodityType.Arms => 500.0,
-                _ => 120.0
-            };
+            var basePrice = CommodityPrice.Reference(type);
 
             _marketPrices.Add(new CommodityPrice
             {
