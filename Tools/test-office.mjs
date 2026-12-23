@@ -162,7 +162,13 @@ try {
     for (const verb of ["home-appoint","home-build","home-meet","home-safeguard"])
         await call("decision",buyer,await order(buyer,verb));
     assert.ok((await call("office",buyer)).domestic.some(line=>line.text.includes("active minutes")));
-    console.log(JSON.stringify({seed,domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const abandon = await order(buyer, "home-manage");
+    assert.match(abandon.choiceId, /abandon/);
+    await call("decision",buyer,abandon);
+    const closed = await call("office",buyer);
+    assert.ok(closed.domestic.some(line=>line.text.includes("Abandoned")));
+    assert.ok(!closed.domestic.some(line=>line.text.includes("active minutes")));
+    console.log(JSON.stringify({seed,abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

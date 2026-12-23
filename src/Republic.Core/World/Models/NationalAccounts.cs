@@ -5,7 +5,7 @@ using Republic.Core.Politics;
 
 // Estimates in game currency. Output is annual value added, never a treasury deposit.
 // Health and education are simulated access indices, not observed UN statistics.
-public sealed class NationalAccounts
+public sealed partial class NationalAccounts
 {
     public sealed record Entry(string Title, double Cash, double Output, double Health, double Education);
     public sealed record Policy(string Title, string Effect, double Cash, double Output, double Health, double Education);
@@ -134,6 +134,7 @@ public sealed class NationalAccounts
     {
         var works = Catalogue.FirstOrDefault(w => w.Model.ProjectType == p.ProjectType);
         if (works == null) return;
+        p.ServiceDue = c.History.Career.PlayedSeconds + ServiceInterval;
         var output = Math.Round(works.Return * p.Cost);
         ProjectOutput += output;
         Unemployment = Math.Max(0, Unemployment - works.Employment);
@@ -158,9 +159,16 @@ public sealed class NationalAccounts
     {
         foreach (var p in c.Projects.Where(p => p.IsActive && p.ProjectType != DevelopmentProjectType.PrivateInvestment))
             p.StartedPlayingSecond ??= c.History.Career.PlayedSeconds;
+        if (checkpoint < c.History.Career.PlayedSeconds) return;
+        foreach (var p in c.Projects.Where(p => p.Completed && p.ServiceDue == null && PublicAsset(p)))
+            p.ServiceDue = c.History.Career.PlayedSeconds + ServiceInterval;
         c.History.Career.PlayedSeconds = checkpoint;
         foreach (var p in c.Projects.Where(p => p.IsActive && p.StartedPlayingSecond.HasValue && Remaining(c, p) == 0).ToArray())
-            p.Complete(c, p.FinishBoundary);
+        {
+            if (p.Complete(c, p.FinishBoundary) && p.ServiceDue.HasValue)
+                p.ServiceDue = p.StartedPlayingSecond + (long)(p.FinishBoundary - p.StartedBoundary).TotalSeconds + ServiceInterval;
+        }
+        ServiceAssets(c, checkpoint);
     }
 
     private static double Income(double gdp, long population) => population <= 0 ? 0 :
@@ -182,6 +190,7 @@ public sealed class NationalAccounts
             unemployment = Unemployment, life_expectancy = LifeExpectancy,
             quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
+            assets = AssetReports(c).ToArray(), management = Management(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray(),
             works_output = ProjectOutput, policy_output = PolicyOutput,
             other_output = c.GDP - baseline - ProjectOutput - PolicyOutput,
             history = Recent.Select(x => new { title = x.Title, cash = x.Cash, output = x.Output }),
@@ -190,7 +199,9 @@ public sealed class NationalAccounts
                 var active = c.Projects.FirstOrDefault(p => p.ProjectType == w.Model.ProjectType && p.IsActive);
                 double cost = active?.Cost ?? w.Model.Cost;
                 double output = Math.Round(w.Return * cost);
-                return new { key = w.Key, title = w.Model.Name, cost, hours = w.Duration.TotalHours, minister = w.Minister,
+                var delay = Delay(c, w.Duration);
+                return new { key = w.Key, title = w.Model.Name, cost, hours = w.Duration.TotalHours,
+                    delay_hours = delay / 3600d, upkeep = Fee(cost), minister = w.Minister,
                     effect = w.Effect, output, hdi = Index(c, output, w.Health, w.Education), active = active != null,
                     remaining = active == null ? 0 : Remaining(c, active),
                     unemployment = Math.Max(0, Unemployment - w.Employment),

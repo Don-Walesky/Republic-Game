@@ -121,9 +121,16 @@ func run() -> void:
 	var after: Dictionary = book.state.national_accounts
 	check(after.works_output == prior.works_output + 1500, "Repair delivers after two hours")
 	check(after.unemployment < prior.unemployment and after.life_expectancy > prior.life_expectancy, "Repair outcomes persisted")
+	book.open("Public works")
+	click("Maintain Local road repairs")
+	click("Authorize")
+	await settle()
+	book.open("Public works")
+	check(book.state.national_accounts.assets.any(func(line): return "Maintenance on" in line), "Recurring maintenance enabled")
 	await play_until(office, 43200)
 	await play_until(office, 86400)
 	book.open("Public works")
+	check(book.state.national_accounts.works_output == 91500, "Service protects repair output")
 	check(book.state.national_accounts.works_output >= 90000 and not book.state.national_accounts.projects[0].active, "Road delivers after 24 hours")
 	for operation in ["rate_hike", "rate_cut", "regime_managed", "regime_pegged", "regime_floating", "rebalance_budget"]:
 		office.call("_on_" + operation + "_pressed")

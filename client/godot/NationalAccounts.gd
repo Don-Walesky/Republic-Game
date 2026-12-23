@@ -64,6 +64,11 @@ static func works(book) -> void:
 	book.line("Treasury   %s    •    Full cost paid on authorization" % money(book.state.treasury_balance), GOLD)
 	book.line("GDP and HDI figures are estimates at completion. Each project has its own construction schedule.", MUTED, 20)
 	links(book)
+	book.line("Maintenance is optional. Every 12 active hours, missed service reduces condition and annual output by 10% of capacity. Restoration costs twice the missed fees.", MUTED, 20)
+	for line in data.get("assets", []):
+		book.line(line, MUTED, 20)
+	for option in data.get("management", []):
+		book.button(book.body, option.text, review_management.bind(book, option), 20)
 	for item in data.projects:
 		book.section(item.title + "    /    " + money(item.cost))
 		book.line(item.effect, MUTED, 21)
@@ -88,6 +93,12 @@ static func works(book) -> void:
 		else:
 			book.button(book.body, "Review investment    •    " + money(item.cost), review_project.bind(book, item.key), 21)
 
+static func review_management(book, option: Dictionary) -> void:
+	if option.cost > book.state.treasury_balance:
+		book.notice.text = "Insufficient treasury funds."
+		return
+	book.confirm_order("Manage public works", option.text, {"action":"start_project", "project_type":"manage/" + option.key, "confirmed":true})
+
 static func outlook(data: Dictionary, item: Dictionary) -> String:
 	return "Unemployment %.2f%% to %.2f%%    /    Life expectancy %.2f to %.2f years" % [data.get("unemployment", 28), item.get("unemployment", 28), data.get("life_expectancy", 64), item.get("life_expectancy", 64)]
 
@@ -101,6 +112,9 @@ static func review_project(book, key: String) -> void:
 			return
 		var terms := "Pay %s in full now. No further construction balance.\nTreasury    %s → %s\n\nAfter %d hours of play    •    %s\nEstimated annual GDP    %s → %s\nSimulated HDI    %.6f → %.6f" % [money(item.cost), money(cash), money(cash-item.cost), int(item.hours), item.effect, money(data.gdp), money(data.gdp+item.output), data.hdi, item.hdi]
 		terms += "\n" + outlook(data, item)
+		terms += "\nOptional maintenance %s every 12 active hours." % money(item.get("upkeep", 0))
+		if item.get("delay_hours", 0) > 0:
+			terms += "\nContractor delay adds %.2f hours. Replace the contractor after funding to restore the schedule." % item.delay_hours
 		var payload := {"action":"start_project", "project_type":key, "confirmed":true}
 		if key == "InvestigativeBureau": payload.action = "commission_investigative_bureau"
 		else: terms += "\nOpen tender    •    Corruption index −3 points, subject to the zero floor."

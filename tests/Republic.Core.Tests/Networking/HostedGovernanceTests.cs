@@ -199,6 +199,93 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(2, CountryOf("north").Projects.Count(p => p.Completed));
     }
 
+    [Fact]
+    public void UncoveredAssetLosesOutputOnceAndRestorationSurvivesRestart()
+    {
+        Act("north", "home-build", "RoadRepair");
+        var c = CountryOf("north");
+        NationalAccounts.Advance(c, 14 * 3600 - 1);
+        Assert.Equal(1500, c.Accounts.ProjectOutput);
+        NationalAccounts.Advance(c, 14 * 3600);
+        NationalAccounts.Advance(c, 14 * 3600);
+        Assert.Equal(1350, c.Accounts.ProjectOutput);
+        var id = c.Projects.Single().Id;
+        var balance = c.Treasury.Balance;
+        Act("north", "home-manage", $"repair/{id}/90");
+        Act("north", "home-manage", $"maintain/{id}");
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        Assert.Equal(1500, c.Accounts.ProjectOutput);
+        Assert.Equal(balance - 500, c.Treasury.Balance);
+        NationalAccounts.Advance(c, 38 * 3600);
+        Assert.Equal(100, c.Projects.Single().Condition);
+        Assert.Equal(balance - 1000, c.Treasury.Balance);
+        Assert.True(c.Treasury.TryWithdraw(c.Treasury.Balance));
+        NationalAccounts.Advance(c, 50 * 3600);
+        Assert.Equal(90, c.Projects.Single().Condition);
+        Assert.Equal(0, c.Treasury.Balance);
+    }
+
+    [Fact]
+    public void CorruptionDelaysConstructionUntilContractorIsReplaced()
+    {
+        CountryOf("north").CorruptionIndex = 60;
+        Act("north", "home-build", "RoadRepair");
+        var c = CountryOf("north");
+        var id = c.Projects.Single().Id;
+        Assert.Equal(9000, NationalAccounts.Remaining(c, c.Projects.Single()));
+        Act("north", "home-manage", $"replace/{id}");
+        c = CountryOf("north");
+        Assert.Equal(7200, NationalAccounts.Remaining(c, c.Projects.Single()));
+        Assert.Equal(58, c.CorruptionIndex);
+        Assert.Equal(99_974_750, c.Treasury.Balance);
+        NationalAccounts.Advance(c, 7200);
+        Assert.True(c.Projects.Single().Completed);
+    }
+
+    [Fact]
+    public void AbandonmentForfeitsFundsAndBlocksAnyLaterDelivery()
+    {
+        Act("north", "home-build", "School");
+        var c = CountryOf("north");
+        var approval = c.HappinessRating;
+        var balance = c.Treasury.Balance;
+        Act("north", "home-manage", "abandon/" + c.Projects.Single().Id);
+        c = CountryOf("north");
+        var abandoned = c.Projects.Single();
+        Assert.False(abandoned.IsActive);
+        Assert.False(abandoned.Complete(c, abandoned.FinishBoundary));
+        NationalAccounts.Advance(c, 48 * 3600);
+        Assert.Equal(0, c.Accounts.ProjectOutput);
+        Assert.Equal(balance, c.Treasury.Balance);
+        Assert.Equal(approval - 2, c.HappinessRating);
+        Act("north", "home-build", "School");
+        Assert.Single(CountryOf("north").Projects, p => p.IsActive);
+    }
+
+    [Fact]
+    public void FailedMaintenanceCheckpointRollsBackFeeAndRetriesOnce()
+    {
+        Act("north", "home-build", "RoadRepair");
+        var c = CountryOf("north");
+        NationalAccounts.Advance(c, 7200);
+        Act("north", "home-manage", "maintain/" + c.Projects.Single().Id);
+        c = CountryOf("north");
+        var balance = c.Treasury.Balance;
+        c.History.Career.PlayedSeconds = 50400 - 5;
+        c.History.Career.TermStartedAt = 43200;
+        Tick(1);
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 6 });
+        Assert.Null(_host.ActiveOffice("north"));
+        Assert.Equal(balance, CountryOf("north").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Tick(6);
+        Tick(6);
+        Assert.Equal(balance - 250, CountryOf("north").Treasury.Balance);
+        Assert.Equal(93600L, CountryOf("north").Projects.Single().ServiceDue);
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

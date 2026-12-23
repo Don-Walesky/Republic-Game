@@ -97,7 +97,12 @@ public abstract class DevelopmentProject : IDevelopmentProject
     /// Gets a value indicating whether the project is currently in progress and active.
     /// </summary>
     [JsonIgnore]
-    public bool IsActive => !Completed;
+    public bool IsActive => !Completed && !Abandoned;
+    public bool Abandoned { get; set; }
+    public long ContractorDelay { get; set; }
+    public long? ServiceDue { get; set; }
+    public bool MaintenancePlan { get; set; }
+    public int Condition { get; set; } = 100;
 
     /// <summary>
     /// Calculates the deterministic construction progress as a ratio from 0.0 (not started) to 1.0 (completed)
@@ -145,7 +150,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
     /// Requires a valid non-empty CountryId and that the finish boundary has been reached.
     /// </summary>
     public virtual bool CanComplete(RepublicTime currentTime) =>
-        !Completed && !string.IsNullOrWhiteSpace(CountryId) && currentTime >= FinishBoundary;
+        IsActive && !string.IsNullOrWhiteSpace(CountryId) && currentTime >= FinishBoundary;
 
     /// <summary>
     /// Completes the development project for the owning sovereign country.
@@ -166,7 +171,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
         }
 
         // Idempotency: cannot apply completion twice
-        if (Completed)
+        if (!IsActive)
         {
             return false;
         }

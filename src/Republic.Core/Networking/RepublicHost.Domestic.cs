@@ -32,6 +32,9 @@ public sealed partial class RepublicHost
             yield return new { section = "Districts", text = $"{s.Name} / {s.Citizen} / Trust {d.Trust}% / {message}" };
         }
         yield return new { section = "Works", text = $"Annual project output R{c.Accounts.ProjectOutput:N0} / GDP R{c.GDP:N0} / HDI {c.Accounts.Index(c):F6} / Unemployment {c.Accounts.Unemployment:F2}% / Life expectancy {c.Accounts.LifeExpectancy:F2} years" };
+        yield return new { section = "Works", text = "Every 12 active hours, missed maintenance costs 10 condition points and 10% of original annual output. Restoration costs twice the missed fees." };
+        foreach (var line in NationalAccounts.AssetReports(c))
+            yield return new { section = "Works", text = line };
         foreach (var p in c.Projects.Where(p => p.IsActive))
             yield return new { section = "Works", text = $"{p.Name} / {Math.Ceiling(NationalAccounts.Remaining(c, p) / 60d)} active minutes left" };
         foreach (var w in NationalAccounts.Catalogue.Where(w => w.Missing(c) != ""))
@@ -59,6 +62,8 @@ public sealed partial class RepublicHost
         foreach (var (portfolio, name) in Nominees)
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var option in NationalAccounts.Management(c))
+            yield return Offer(c, "Works", "home-manage", option.Text, option.Key);
         foreach (var w in NationalAccounts.Catalogue)
         {
             if (!Staffed(c, w) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||
@@ -66,7 +71,7 @@ public sealed partial class RepublicHost
             var output = Math.Round(w.Return * w.Model.Cost);
             var index = c.Accounts.Index(c, output, w.Health, w.Education);
             yield return Offer(c, "Works", "home-build",
-                $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / {w.Effect}" +
+                $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / Contractor delay {NationalAccounts.Delay(c, w.Duration) / 3600d:0.##}h / Maintenance R{NationalAccounts.Fee(w.Model.Cost):N0} per 12h / {w.Effect}" +
                 $" / Annual GDP +R{output:N0} / HDI to {index:F6} / Unemployment to {Math.Max(0, c.Accounts.Unemployment - w.Employment):F2}% / Life expectancy to {Math.Clamp(c.Accounts.LifeExpectancy + w.Years, 30, 95):F2} years", w.Key);
         }
 
@@ -131,6 +136,7 @@ public sealed partial class RepublicHost
         }
         if (action.Verb is "home-meet" or "home-delegate")
             return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb == "home-manage") return NationalAccounts.Manage(c, key);
         if (action.Verb != "home-build") return null;
         Economy.Projects.DevelopmentProject? project = key switch
         {
@@ -149,6 +155,6 @@ public sealed partial class RepublicHost
             "InvestigativeBureau" => c.StartInvestigativeBureauProject(time),
             _ => NationalAccounts.StartInfrastructure(c, NationalAccounts.Catalogue.Single(w => w.Key == key), time)
         };
-        return project == null ? null : $"Construction started / {project.Name}";
+        return project == null ? null : $"Construction started / {project.Name}" + NationalAccounts.CheckContract(c, project);
     }
 }

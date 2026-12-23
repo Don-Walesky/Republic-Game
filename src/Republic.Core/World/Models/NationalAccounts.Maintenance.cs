@@ -1,0 +1,118 @@
+namespace Republic.Core.World.Models;
+
+using Republic.Core.Economy.Projects;
+
+public sealed partial class NationalAccounts
+{
+    private const long ServiceInterval = 12 * 3600;
+    private static bool PublicAsset(DevelopmentProject p) => Catalogue.Any(w => w.Model.ProjectType == p.ProjectType);
+    internal static double Fee(double cost) => Math.Max(1, Math.Round(cost * .01));
+    internal static long Delay(Country c, TimeSpan duration, bool connected = false) =>
+        connected || c.CorruptionIndex >= 50 ? (long)Math.Ceiling(duration.TotalSeconds / 4) : 0;
+
+    internal static string CheckContract(Country c, DevelopmentProject p, bool connected = false)
+    {
+        if (p.ContractorDelay != 0) return "";
+        var delay = Delay(c, p.FinishBoundary - p.StartedBoundary, connected);
+        if (delay == 0) return "";
+        p.ContractorDelay = delay;
+        p.FinishBoundary = p.FinishBoundary.Add(TimeSpan.FromSeconds(delay));
+        return $" Inflated contractor invoices delayed delivery by {delay / 3600d:0.##} hours. Review the contract in Public works.";
+    }
+
+    internal static bool NeedsCheckpoint(Country c, long delta) => c.Projects.Any(p =>
+        p.IsActive && Remaining(c, p) <= delta ||
+        p.Completed && (p.ServiceDue <= c.History.Career.PlayedSeconds + delta || p.ServiceDue == null && PublicAsset(p)));
+
+    private static void ServiceAssets(Country c, long now)
+    {
+        // Service in deadline order so a larger checkpoint cannot change which asset gets funded.
+        while (c.Projects.Where(p => p.Completed && p.ServiceDue <= now).MinBy(p => p.ServiceDue) is { } p)
+        {
+            p.ServiceDue += ServiceInterval;
+            if (p.Condition == 0) continue;
+            var fee = Fee(p.Cost);
+            if (p.MaintenancePlan && c.Treasury.TryWithdraw(fee))
+                c.Accounts.Book(c, p.Name + " maintenance", -fee, 0);
+            else if (p.Condition > 0)
+                ChangeCondition(c, p, p.Condition - 10);
+        }
+    }
+
+    private static void ChangeCondition(Country c, DevelopmentProject p, int condition)
+    {
+        var w = Catalogue.Single(w => w.Model.ProjectType == p.ProjectType);
+        var potential = Math.Round(w.Return * p.Cost);
+        var change = Math.Round(potential * condition / 100) - Math.Round(potential * p.Condition / 100);
+        p.Condition = condition;
+        if (condition == 0) p.MaintenancePlan = false;
+        c.Accounts.ProjectOutput += change;
+        c.Accounts.Book(c, $"{p.Name} condition {condition}%", 0, change);
+    }
+
+    internal static IEnumerable<string> AssetReports(Country c)
+    {
+        foreach (var p in c.Projects.Where(PublicAsset))
+        {
+            if (p.Abandoned) yield return $"{p.Name} / Abandoned / R{p.Cost:N0} spent";
+            else if (p.IsActive && p.ContractorDelay > 0)
+                yield return $"{p.Name} / Inflated invoices / {p.ContractorDelay / 3600d:0.##} hours added";
+            else if (p.Completed)
+            {
+                var left = (p.ServiceDue ?? c.History.Career.PlayedSeconds + ServiceInterval) - c.History.Career.PlayedSeconds;
+                yield return $"{p.Name} / Condition {p.Condition}% / Maintenance {(p.MaintenancePlan ? "on" : "off")} / R{Fee(p.Cost):N0} due in {left / 3600d:0.##} hours";
+            }
+        }
+    }
+
+    internal sealed record ManagementOption(string Key, string Text, double Cost);
+    internal static IEnumerable<ManagementOption> Management(Country c)
+    {
+        if (c.History.Career.Opposition) yield break;
+        foreach (var p in c.Projects.Where(PublicAsset))
+        {
+            if (p.IsActive)
+            {
+                yield return new($"abandon/{p.Id}", $"Abandon {p.Name} / No refund of R{p.Cost:N0} / Lose 2 approval", 0);
+                if (p.ContractorDelay > 0 && Remaining(c, p) > p.ContractorDelay)
+                    yield return new($"replace/{p.Id}", $"Replace contractor on {p.Name} / R{Fee(p.Cost):N0} / Restore original timetable", Fee(p.Cost));
+            }
+            else if (p.Completed)
+            {
+                if (p.MaintenancePlan)
+                    yield return new($"stop/{p.Id}", $"Stop automatic maintenance for {p.Name}", 0);
+                else if (p.Condition > 0)
+                    yield return new($"maintain/{p.Id}", $"Maintain {p.Name} / R{Fee(p.Cost):N0} every 12 active hours", 0);
+                if (p.Condition < 100)
+                {
+                    var cost = Fee(p.Cost) * (100 - p.Condition) / 5;
+                    yield return new($"repair/{p.Id}/{p.Condition}", $"Restore {p.Name} to 100% / R{cost:N0}", cost);
+                }
+            }
+        }
+    }
+
+    internal static string? Manage(Country c, string key)
+    {
+        var option = Management(c).FirstOrDefault(o => o.Key == key);
+        if (option == null || option.Cost > 0 && !c.Treasury.TryWithdraw(option.Cost)) return null;
+        var parts = key.Split('/');
+        var p = c.Projects.Single(p => p.Id == parts[1]);
+        switch (parts[0])
+        {
+            case "abandon":
+                p.Abandoned = true;
+                c.HappinessRating = Math.Max(0, c.HappinessRating - 2);
+                break;
+            case "replace":
+                p.FinishBoundary = p.StartedBoundary.Add((p.FinishBoundary - p.StartedBoundary) - TimeSpan.FromSeconds(p.ContractorDelay));
+                p.ContractorDelay = 0;
+                c.AdjustCorruption(-2, "Contractor replaced after invoice audit");
+                break;
+            case "maintain": p.MaintenancePlan = true; break;
+            case "stop": p.MaintenancePlan = false; break;
+            case "repair": ChangeCondition(c, p, 100); break;
+        }
+        return option.Text;
+    }
+}

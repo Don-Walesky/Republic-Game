@@ -31,3 +31,11 @@ The catalogue in NationalAccounts.cs sets each project's annual GDP contribution
 The national accounts model starts at 28% unemployment and 64 years of life expectancy when these fields are absent. These values and per-project changes are game design assumptions. They are independent of the separate government simulation. A R25,000 road repair adds R1,500 annual GDP, reduces unemployment by 0.01 percentage points and adds 0.01 years to life expectancy. Repeated projects currently use fixed returns, so long campaigns need balance testing.
 
 District petitions have separate host-clock deadlines. Temporary repairs take two hours and permanent work takes six. Hearings remain available during construction. The citizen report waits until the contract deadline. Unrest can delay delivery. These contracts affect local political outcomes and infrastructure condition separately from national investment forecasts.
+
+## Operational life
+
+Public works and hosted Works use the same asset records. Maintenance starts disabled. Each delivered national asset has its own twelve-hour active-play cycle from completion. Older assets get their first deadline twelve hours after their first new checkpoint. Automatic service costs 1% of the original contract price per cycle. The treasury pays in deadline order. An uncovered or unaffordable cycle reduces condition by ten points and removes the corresponding share of the asset's annual GDP. The plan stops at zero. Other historic benefits such as educational access stay in place.
+
+Restoration costs two service fees per missed ten points. It restores the lost output without awarding completion effects again. Switching plans and restoring condition preserve the next deadline. A R25,000 repair therefore costs R250 to maintain, loses R150 of annual output per missed cycle and costs R500 to restore after one miss.
+
+At award, corruption of at least 50 or a connected tender adds 25% to construction time for catalogue contracts. Replacement costs 1% and removes two corruption points. Replacement is available before the original deadline. Abandonment ends an active national contract immediately, forfeits the entire investment and costs two approval points. A new contract starts from scratch. District petitions retain separate delivery rules.

@@ -1501,9 +1501,17 @@ internal static class DomesticDecisionService
         }
 
         ExecutiveActionOutcome outcome;
+        var openingCash = country.Treasury.Balance;
         var extra = NationalAccounts.Catalogue.FirstOrDefault(w => w.Key == projectType &&
             w.Model is Republic.Core.Economy.Projects.InfrastructureProject);
-        if (extra != null)
+        if (projectType?.StartsWith("manage/", StringComparison.Ordinal) == true)
+        {
+            var message = NationalAccounts.Manage(country, projectType[7..]);
+            outcome = message == null
+                ? new ExecutiveActionOutcome(ExecutiveActionResult.PrerequisitesNotMet, "Check the asset status and treasury balance.")
+                : new ExecutiveActionOutcome(ExecutiveActionResult.Success, message);
+        }
+        else if (extra != null)
         {
             var build = NationalAccounts.StartInfrastructure(country, extra, simTime);
             outcome = build == null
@@ -1618,21 +1626,29 @@ internal static class DomesticDecisionService
             return failResult;
         }
 
-        var works = outcome.Project!;
-        country.Accounts.Book(country, works.Name + " funded", -works.Cost, 0);
-        var normProc = procurementType?.Trim().ToLowerInvariant() ?? "open_competitive";
-        string procNote = string.Empty;
-        if (normProc is "crony" or "sole_source" or "non_competitive" or "inflated" or "connected")
+        var receipt = outcome.Message;
+        if (outcome.Project is { } works)
         {
-            country.AdjustCorruption(10.0, "Awarded project contract via non-competitive tender to connected firm");
-            country.HappinessRating = Math.Clamp(country.HappinessRating - 2.5, 0.0, 100.0);
-            procNote = $" Non-competitive procurement: Corruption Index increased by +10.0% to {country.CorruptionIndex:0.0}%, public approval -2.5%.";
+            country.Accounts.Book(country, works.Name + " funded", -works.Cost, 0);
+            var normProc = procurementType?.Trim().ToLowerInvariant() ?? "open_competitive";
+            var connected = normProc is "crony" or "sole_source" or "non_competitive" or "inflated" or "connected";
+            var delay = NationalAccounts.CheckContract(country, works, connected);
+            string procNote;
+            if (connected)
+            {
+                country.AdjustCorruption(10.0, "Awarded project contract via non-competitive tender to connected firm");
+                country.HappinessRating = Math.Clamp(country.HappinessRating - 2.5, 0.0, 100.0);
+                procNote = $" Non-competitive procurement: Corruption Index increased by +10.0% to {country.CorruptionIndex:0.0}%, public approval -2.5%.";
+            }
+            else
+            {
+                country.AdjustCorruption(-3.0, "Open competitive procurement bidding process");
+                procNote = $" Transparent competitive tender: Corruption Index decreased by -3.0% to {country.CorruptionIndex:0.0}%.";
+            }
+            receipt = $"{works.Name} funded. Paid R {works.Cost:N0}. Treasury R {country.Treasury.Balance:N0}." + procNote + delay;
         }
-        else
-        {
-            country.AdjustCorruption(-3.0, "Open competitive procurement bidding process");
-            procNote = $" Transparent competitive tender: Corruption Index decreased by -3.0% to {country.CorruptionIndex:0.0}%.";
-        }
+        else if (country.Treasury.Balance != openingCash)
+            country.Accounts.Book(country, receipt, country.Treasury.Balance - openingCash, 0);
 
         // Persist authoritative save file
         envelope.State.CurrentTick = tick + 1;
@@ -1680,7 +1696,7 @@ internal static class DomesticDecisionService
             RequestId = requestId ?? string.Empty,
             Success = true,
             Result = "Success",
-            Message = $"{works.Name} funded. Paid R {works.Cost:N0}. Treasury R {country.Treasury.Balance:N0}." + procNote,
+            Message = receipt,
             CountryName = country.Name,
             IncomeTaxRate = country.TaxPolicy.IncomeTaxRate,
             ApprovalRating = country.HappinessRating,

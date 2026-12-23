@@ -36,7 +36,7 @@ public sealed partial class RepublicHost
                     return null;
                 }
             }
-            else if (delta > 0 && c.Projects.Any(p => p.IsActive && NationalAccounts.Remaining(c, p) <= delta))
+            else if (delta > 0 && NationalAccounts.NeedsCheckpoint(c, delta))
             {
                 if (!CommitOffice(c, null, (nation, _) =>
                 {
