@@ -36,6 +36,18 @@ public sealed partial class RepublicHost
                     return null;
                 }
             }
+            else if (delta > 0 && c.Projects.Any(p => p.IsActive && NationalAccounts.Remaining(c, p) <= delta))
+            {
+                if (!CommitOffice(c, null, (nation, _) =>
+                {
+                    NationalAccounts.Advance(nation, career.PlayedSeconds + delta);
+                    return true;
+                }))
+                {
+                    _lastActivity[player] = previous;
+                    return null;
+                }
+            }
             else if (delta > 0)
             {
                 var before = career.PlayedSeconds;
@@ -57,15 +69,16 @@ public sealed partial class RepublicHost
         if (c.LastElection is { } prior && time.UtcTimestamp <= prior.Boundary.UtcTimestamp)
             time = prior.Boundary.Add(TimeSpan.FromSeconds(1));
         var career = c.History.Career;
-        career.PlayedSeconds += career.Remaining;
+        NationalAccounts.Advance(c, career.PlayedSeconds + career.Remaining);
         if (c.RulingParty == null) return false;
         c.OppositionParty ??= new() { Name = "Civic Alliance", Support = 45 };
         var outgoing = c.RulingParty.Name;
         var delivered = c.DistrictProjects.Count(p => !p.Temporary && p.Completed != null);
         var delta = delivered - career.ReviewedProjects;
         var bonus = Math.Clamp(delta, 0, 3);
+        var trust = career.Opposition ? 0 : career.Accountability(c).Points;
         var support = Math.Clamp((career.Elections == 0 ? 55 : c.RulingParty.Support)
-            + (c.ApprovalRating - 50) * 0.2 + bonus, 5, 95);
+            + (c.ApprovalRating - 50) * 0.2 + bonus + trust, 5, 95);
         c.RulingParty = c.RulingParty with { Support = support };
         c.OppositionParty = c.OppositionParty with { Support = 100 - support };
         var result = c.HoldElection(time);
@@ -79,7 +92,7 @@ public sealed partial class RepublicHost
             c.Legislature = new();
         }
         career.ReviewedProjects = delivered;
-        career.LastAccountability = $"{result.WinnerPartyName} won with {result.WinnerSupport:0.#}%. Delivered works added {bonus} points to the incumbent.";
+        career.LastAccountability = $"{result.WinnerPartyName} won with {result.WinnerSupport:0.#}%. Delivered works added {bonus} points to the incumbent. District accountability {trust:+0.#;-0.#;0}.";
         if (career.Opposition && result.WinnerPartyName == career.PlayerParty)
             career.ReturnedToOfficeAt = _currentClock.Tick;
         career.BeginNextTerm(c, result.WinnerPartyName);

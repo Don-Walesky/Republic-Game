@@ -159,7 +159,10 @@ try {
     await call("decision",buyer,await order(buyer,"mediate"));
     await call("decision",seller,await order(seller,"stand-down"));
     assert.ok((await call("office",buyer)).frontier.some(line=>line.includes("ceasefire")));
-    console.log(JSON.stringify({seed,mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    for (const verb of ["home-appoint","home-build","home-meet","home-safeguard"])
+        await call("decision",buyer,await order(buyer,verb));
+    assert.ok((await call("office",buyer)).domestic.some(line=>line.text.includes("active minutes")));
+    console.log(JSON.stringify({seed,domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

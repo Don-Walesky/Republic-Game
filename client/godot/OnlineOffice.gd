@@ -238,7 +238,7 @@ func _governance(state: Dictionary) -> void:
 		_text(content, alert, 22, GOLD)
 	for order in state.get("orders", []):
 		_text(content, order, 22, GOLD)
-	var sections := ["Agenda", "Standings"]
+	var sections := ["Agenda", "Standings", "Districts", "Works"]
 	for action in state.actions:
 		if not sections.has(action.section):
 			sections.append(action.section)
@@ -250,6 +250,10 @@ func _governance(state: Dictionary) -> void:
 		_button(tabs, str(section), _select_section.bind(section, state))
 	if selected_section != "Agenda":
 		_text(content, selected_section, 28, GOLD)
+	if selected_section in ["Districts", "Works"]:
+		for item in state.get("domestic", []):
+			if item.section == selected_section:
+				_text(content, item.text, 22)
 	if selected_section == "Standings":
 		for nation in state.standings:
 			var relation := "Your country" if nation.home else "Your position %s    /    Their position %s" % [nation.relation, nation.incoming]

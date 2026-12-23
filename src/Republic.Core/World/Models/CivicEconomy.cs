@@ -20,7 +20,7 @@ public sealed class CivicEconomy
     public double Reinvested { get; set; }
     public int Output { get; set; }
 
-    private static readonly Compact[] Offers =
+    internal static readonly Compact[] Offers =
     [
         new("steel","Vanguard Heavy Industries","Guaranteed orders for its mills","Equip a steelworks in exchange for priority public contracts.",85000,14000,-1,1,3),
         new("capital","Billionaire investor Nene Balogun","Exclusive access to industrial land","Provide a serviced site for privately financed workshops. Small firms fear exclusion.",40000,20000,-2,-1,5),

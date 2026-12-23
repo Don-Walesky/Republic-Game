@@ -36,6 +36,7 @@ public sealed partial class RepublicHost
             }
             yield break;
         }
+        foreach (var option in DomesticActions(c)) yield return option;
 
         foreach (var defense in FrontierActions(c, Used("challenge"))) yield return defense;
         foreach (var order in TradeActions(c)) yield return order;
@@ -133,6 +134,7 @@ public sealed partial class RepublicHost
     private string? ApplyOfficeAction(Country c, Country? peer, OfficeAction action)
     {
         var time = _currentClock.SimulationTime ?? c.FoundingTime;
+        if (action.Verb.StartsWith("home-", StringComparison.Ordinal)) return DomesticDecision(c, action);
         if (action.Verb == "screen")
         {
             if (!c.Treasury.TryWithdraw(1_000_000)) return null;

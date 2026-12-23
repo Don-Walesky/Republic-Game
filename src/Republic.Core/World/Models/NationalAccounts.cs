@@ -9,11 +9,11 @@ public sealed class NationalAccounts
 {
     public sealed record Entry(string Title, double Cash, double Output, double Health, double Education);
     public sealed record Policy(string Title, string Effect, double Cash, double Output, double Health, double Education);
-    private sealed record Works(string Key, DevelopmentProject Model, TimeSpan Duration, string Minister,
+    internal sealed record Works(string Key, DevelopmentProject Model, TimeSpan Duration, string Minister,
         string Effect, double Return, double Health, double Education);
 
     // The return factors are balancing assumptions for a completed, operating asset.
-    private static readonly Works[] Catalogue =
+    internal static readonly Works[] Catalogue =
     [
         new("Roads", new NationalRoadProject(), NationalRoadProject.Duration, "",
             "Better road access and infrastructure", 0.18, 0.001, 0.001),

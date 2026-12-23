@@ -1,0 +1,149 @@
+namespace Republic.Core.Networking;
+
+using Republic.Core.Cabinet.Models;
+using Republic.Core.World.Models;
+
+public sealed partial class RepublicHost
+{
+    // Finance and Infrastructure have competitive nominations in CabinetAgenda.
+    private static readonly Dictionary<CabinetPortfolio, string> Nominees = new()
+    {
+        [CabinetPortfolio.Defense] = "Binta Yusuf",
+        [CabinetPortfolio.ForeignAffairs] = "Efe Ekanem",
+        [CabinetPortfolio.Interior] = "Isa Musa",
+        [CabinetPortfolio.Health] = "Ada Eze",
+        [CabinetPortfolio.Education] = "Femi Ojo",
+        [CabinetPortfolio.OilAndGas] = "Nengi George",
+        [CabinetPortfolio.Resources] = "Luka Danjuma"
+    };
+
+    private IEnumerable<object> DomesticReport(Country c)
+    {
+        var day = (_currentClock.SimulationTime ?? c.FoundingTime).DayNumber;
+        var h = c.History;
+        yield return new { section = "Districts", text = $"Day {day} / Two personal meetings per day, including district visits. Audit due: {h.AuditDueDay?.ToString() ?? "none"}" };
+        for (var i = 0; i < h.Districts.Count && i < NationalHistory.Stories.Length; i++)
+        {
+            var d = h.Districts[i];
+            var s = NationalHistory.Stories[i];
+            var message = d.Decision == "" ? s.Request : d.Ending != "" ? d.Ending :
+                day < d.ReturnDay ? $"Report due day {d.ReturnDay}" :
+                (d.Decision == "fund" ? s.FirstReport : s.SecondReport) + " " + s.Resolution;
+            yield return new { section = "Districts", text = $"{s.Name} / {s.Citizen} / Trust {d.Trust}% / {message}" };
+        }
+        yield return new { section = "Works", text = $"Annual project output R{c.Accounts.ProjectOutput:N0} / GDP R{c.GDP:N0}" };
+        foreach (var p in c.Projects.Where(p => p.IsActive))
+            yield return new { section = "Works", text = $"{p.Name} / {Math.Ceiling(NationalAccounts.Remaining(c, p) / 60d)} active minutes left" };
+        foreach (var w in NationalAccounts.Catalogue.Where(w => !Staffed(c, w)))
+            yield return new { section = "Works", text = $"{w.Model.Name} requires {w.Minister}" };
+    }
+
+    private static bool Staffed(Country c, NationalAccounts.Works w) =>
+        w.Minister == "" || w.Minister.Split(" or ").Any(name =>
+            c.GetMinister(Enum.Parse<CabinetPortfolio>(name))?.IsAppointed == true);
+
+    private IEnumerable<OfficeAction> DomesticActions(Country c)
+    {
+        foreach (var o in CivicEconomy.Offers.Where(o => !c.History.Enterprise.Decisions.ContainsKey(o.Key)))
+        {
+            if (c.Treasury.Balance >= o.Cost)
+                yield return Offer(c, "Enterprise", "home-sign",
+                    $"{o.Sponsor} / {o.Terms} R{o.Cost:N0} / Output {o.Output:+#,0;-#,0;0} / Approval {o.Approval:+0;-0;0} / Stability {o.Stability:+0;-0;0} / Corruption {o.Influence:+0;-0;0}", o.Key);
+            if (c.Treasury.Balance >= o.Cost + 15000)
+                yield return Offer(c, "Enterprise", "home-safeguard",
+                    $"{o.Sponsor} / Sign with oversight for R{o.Cost + 15000:N0} / Prevent corruption increases, gain one extra approval", o.Key);
+            yield return Offer(c, "Enterprise", "home-decline", $"Decline {o.Sponsor} / {o.Aim} / -0.5 approval", o.Key);
+        }
+        foreach (var (portfolio, name) in Nominees)
+            if (c.GetMinister(portfolio)?.IsAppointed != true)
+                yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var w in NationalAccounts.Catalogue)
+        {
+            if (!Staffed(c, w) || w.Model.Cost > c.Treasury.Balance ||
+                c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && (p.IsActive || w.Key == "InvestigativeBureau" && p.Completed))) continue;
+            yield return Offer(c, "Works", "home-build",
+                $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / {w.Effect}", w.Key);
+        }
+
+        var h = c.History;
+        var day = (_currentClock.SimulationTime ?? c.FoundingTime).DayNumber;
+        List<string> held = h.AgendaDay == day ? h.Meetings : [];
+        var personal = held.Count - (held.Contains("delegated") ? 2 : 0) < 2;
+        var deputy = !held.Contains("delegated") && c.GetMinister(CabinetPortfolio.Finance)?.IsAppointed == true;
+        var topics = new Dictionary<string, string>
+        {
+            ["hearing"] = "Cost of living hearing",
+            ["coordination"] = "Coordinate ministry programs"
+        };
+        if (h.AuditDueDay == null && c.Treasury.Balance >= 25000) topics["audit"] = "Commission spending review / R25,000";
+        if (h.AuditDueDay <= day)
+        {
+            topics["release_findings"] = "Publish audit findings";
+            topics["internal_review"] = "Send findings to cabinet";
+        }
+        foreach (var (topic, title) in topics)
+        {
+            if (held.Contains(topic)) continue;
+            if (personal) yield return Offer(c, "Meetings", "home-meet", title, topic, day.ToString());
+            if (deputy && topic is "hearing" or "coordination" or "audit")
+                yield return Offer(c, "Meetings", "home-delegate", "Delegate to Finance / " + title, topic, day.ToString());
+        }
+        if (!personal) yield break;
+        for (var i = 0; i < h.Districts.Count && i < NationalHistory.Stories.Length; i++)
+        {
+            var d = h.Districts[i];
+            var s = NationalHistory.Stories[i];
+            OfficeAction Visit(string topic, string title) =>
+                Offer(c, "Districts", "home-meet", $"{s.Name} / {title}", $"{topic}:{i}", day.ToString());
+            if (d.Decision == "")
+            {
+                if (c.Treasury.Balance >= 75000) yield return Visit("fund", s.Project + " / R75,000");
+                yield return Visit("redirect", s.Alternative);
+            }
+            else if (d.Ending == "" && day >= d.ReturnDay)
+            {
+                if (c.Treasury.Balance >= 15000) yield return Visit("partner", "Fund partnership / R15,000");
+                yield return Visit("decline", "Decline partnership");
+            }
+        }
+    }
+
+    private string? DomesticDecision(Country c, OfficeAction action)
+    {
+        var time = _currentClock.SimulationTime ?? c.FoundingTime;
+        var key = action.Target!;
+        if (action.Verb is "home-sign" or "home-safeguard" or "home-decline")
+            return c.History.Enterprise.Act(c, time, World.Countries, action.Verb[5..], key, "", CivicEconomy.Today);
+        if (action.Verb == "home-appoint")
+        {
+            var portfolio = Enum.Parse<CabinetPortfolio>(key);
+            var minister = c.AppointMinister(new Minister
+            {
+                Id = "office-" + key, Name = Nominees[portfolio], Portfolio = portfolio,
+                Competence = .85, Experience = .8, Integrity = .85
+            });
+            return $"{minister.Name} appointed to {portfolio}";
+        }
+        if (action.Verb is "home-meet" or "home-delegate")
+            return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb != "home-build") return null;
+        Economy.Projects.DevelopmentProject? project = key switch
+        {
+            "Roads" => c.StartRoadProject(time),
+            "University" => c.StartUniversityProject(time),
+            "PowerPlant" => c.StartPowerPlantProject(time),
+            "Refinery" => c.StartRefineryProject(time),
+            "Mine" => c.StartMineProject(time),
+            "HighSpeedRail" => c.StartHighSpeedRailProject(time),
+            "DeepwaterPort" => c.StartDeepwaterPortProject(time),
+            "RenewableEnergy" => c.StartRenewableEnergyProject(time),
+            "Hospital" => c.StartHospitalProject(time),
+            "EconomicZone" => c.StartEconomicZoneProject(time),
+            "Supercomputer" => c.StartSupercomputerProject(time),
+            "IrrigationDam" => c.StartIrrigationDamProject(time),
+            "InvestigativeBureau" => c.StartInvestigativeBureauProject(time),
+            _ => null
+        };
+        return project == null ? null : $"Construction started / {project.Name}";
+    }
+}

@@ -23,3 +23,11 @@ A government can initiate one challenge per elected term against a sanctioned co
 Battle compares national combat strength at the deadline. The defender gets a 5% advantage or 20% after reinforcement. A valid private survey of the rival adds 10% effectiveness. The defender wins ties. The winner loses six readiness points and gains two approval points. The loser loses twelve readiness and four approval points. A one-hour ceasefire protects both sides after combat or withdrawal.
 
 A survey costs R2m and produces a rounded force estimate valid for 30 minutes. A R1m counterintelligence screen blocks new surveys for 30 minutes. A detected mission costs its sponsor one additional approval point. The target receives a detection notice. A survey attempt occupies the intelligence team for 30 minutes even on failure. No country receives another player's private report.
+
+## Multiplayer audit, 23 December 2026
+
+The local five-player run with seed 20261222 exercised restart, competing buyers, contract cancellation, detection, mediation and domestic decisions. The five policy paths ended at R122m / 59 approval, R147m / 54, R157m / 49, R187m / 39 and R145m / 38. The highest-cash path sacrificed 20 approval points against the highest-approval path. These are opening choices, with no evidence yet of long-run win rates.
+
+The host now offers seven additional cabinet seats, six enterprise proposals, national works and district meetings. Two personal meetings share a daily allowance. Finance can take a delegated meeting. District trust affects incumbent support. Construction advances on active heartbeats and rolls back on save failure. Frontier warnings run while offline, which leaves absent defenders reliant on automatic defense. Test longer absences and larger lobbies before tuning that window.
+
+Local monetary controls, overseas private ventures and the full range of domestic commands still need parity checks.

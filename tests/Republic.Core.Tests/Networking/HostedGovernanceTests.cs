@@ -101,6 +101,61 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(5, CountryOf("north").History.Career.PlayedSeconds);
     }
 
+    [Fact]
+    public void DistrictAndAuditShareDailyLimitAndReturnWithReports()
+    {
+        Act("north", "home-meet", "fund:0");
+        Act("north", "home-meet", "audit");
+        var c = CountryOf("north");
+        Assert.Equal(99_900_000, c.Treasury.Balance);
+        Assert.True(c.History.Career.Accountability(c).Points > 0);
+        Assert.DoesNotContain(Read("north").GetProperty("actions").EnumerateArray(),
+            a => a.GetProperty("verb").GetString() == "home-meet");
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 100, SimulationTime = c.FoundingTime.Add(TimeSpan.FromDays(10)) });
+        Act("north", "home-meet", "partner:0");
+        Act("north", "home-meet", "release_findings");
+        Assert.Null(CountryOf("north").History.AuditDueDay);
+        Assert.NotEmpty(CountryOf("north").History.Districts[0].Ending);
+        Assert.Equal(100_000_000, CountryOf("south").Treasury.Balance);
+    }
+
+    [Fact]
+    public void HospitalRequiresMinisterAndActivePlayWithAtomicDelivery()
+    {
+        Assert.DoesNotContain(Read("north").GetProperty("actions").EnumerateArray(),
+            a => a.GetProperty("target").GetString() == "Hospital");
+        Act("north", "home-appoint", "Health");
+        Act("north", "home-build", "Hospital");
+        var c = CountryOf("north");
+        Assert.Equal(98_900_000, c.Treasury.Balance);
+        var career = c.History.Career;
+        career.PlayedSeconds = NationalAccounts.Remaining(c, c.Projects.Single()) - 5;
+        career.TermStartedAt = career.PlayedSeconds;
+        Tick(1);
+        Tick(101);
+        Assert.True(CountryOf("north").Projects.Single().IsActive);
+        _host.SaveFilePath = Path.GetDirectoryName(_path)!;
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 106 });
+        Assert.Null(_host.ActiveOffice("north"));
+        Assert.True(CountryOf("north").Projects.Single().IsActive);
+        _host.SaveFilePath = _path;
+        Tick(106);
+        Assert.True(CountryOf("north").Projects.Single().Completed);
+        Tick(111);
+        Assert.Equal(99_000, CountryOf("north").Accounts.ProjectOutput);
+    }
+
+    [Fact]
+    public void EnterpriseDecisionExcludesCompetingTerms()
+    {
+        var stale = Move("north", "home-sign", "steel");
+        Act("north", "home-safeguard", "steel");
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "renegotiate"));
+        Assert.Equal(99_900_000, CountryOf("north").Treasury.Balance);
+        Assert.Equal(14000, CountryOf("north").History.Enterprise.Output);
+        Assert.Empty(CountryOf("south").History.Enterprise.Decisions);
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

@@ -21,7 +21,7 @@ public sealed record ElectionReturn(long Day, string Winner, double Support, str
 
 public sealed partial class NationalHistory
 {
-    private static readonly DistrictStory[] Stories =
+    internal static readonly DistrictStory[] Stories =
     [
         new("North Ridge", "Ada, a teacher", "My pupils cross the river in a canoe. When it rains, I teach half a class.",
             "Build a footbridge", "The bridge is open. Children from the far bank are arriving before I do.",

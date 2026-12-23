@@ -61,14 +61,14 @@ func check_screens() -> void:
 				"standings":[{"name":"Other Republic","home":false,"strength":0.53,"relation":"AllianceOffered","incoming":"AllianceOffered"}],
 				"orders":["Test supply agreement   /   Shipment 1 of 4"], "frontier":["Border dispute   /   Battle in 10 min"],
 				"actions":[], "decisions":[], "lines":[], "explanation":"Awaiting report"}
-			for section in ["Assembly", "Industry", "Contracts", "Defense", "Frontier", "Diplomacy", "Intelligence"]:
+			for section in ["Cabinet", "Meetings", "Enterprise", "Assembly", "Industry", "Contracts", "Defense", "Frontier", "Diplomacy", "Intelligence"]:
 				briefing.actions.append({"section":section,"text":"Test action in " + section,"id":section})
 			online.pending = "office"
 			online._received(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(briefing).to_utf8_buffer())
 			await inspect(page)
 			if not online.content.get_children().any(func(c): return c is Label and "10 min remaining" in c.text):
 				failures["project"] = "Project timer missing"
-			for section in ["Standings","Assembly","Industry","Contracts","Defense","Frontier","Diplomacy","Intelligence"]:
+			for section in ["Standings","Districts","Works","Enterprise","Cabinet","Meetings","Assembly","Industry","Contracts","Defense","Frontier","Diplomacy","Intelligence"]:
 				var tab = online.content.find_children("*", "Button", true, false).filter(func(b): return b.text == section)
 				if tab.is_empty():
 					failures[section] = "Navigation missing"

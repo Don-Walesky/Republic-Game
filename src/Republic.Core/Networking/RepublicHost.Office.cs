@@ -116,6 +116,7 @@ public sealed partial class RepublicHost
                 listed = c.ExportListing != null,
                 orders = OrderReport(c).ToArray(),
                 frontier = FrontierReport(c).ToArray(),
+                domestic = DomesticReport(c).ToArray(),
                 actions = OfficeActions(c).ToArray(),
                 standings = World.Countries.Where(n => _countryOwners.ContainsKey(n.Id))
                     .Select(n => new { n.Name, strength = n.GetNationalStrength().Total, home = n.Id == c.Id,
