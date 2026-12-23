@@ -10,37 +10,71 @@ public sealed class NationalAccounts
     public sealed record Entry(string Title, double Cash, double Output, double Health, double Education);
     public sealed record Policy(string Title, string Effect, double Cash, double Output, double Health, double Education);
     internal sealed record Works(string Key, DevelopmentProject Model, TimeSpan Duration, string Minister,
-        string Effect, double Return, double Health, double Education);
+        string Effect, double Return, double Health, double Education,
+        double Employment, double Years, DevelopmentProjectType? Requires = null)
+    {
+        public bool Commissioned(Country c) =>
+            (Requires.HasValue || Key == "InvestigativeBureau") &&
+            c.Projects.Any(p => p.Completed && p.ProjectType == Model.ProjectType);
+
+        public string Missing(Country c) => Requires is { } type &&
+            !c.Projects.Any(p => p.Completed && p.ProjectType == type)
+                ? Catalogue.Single(w => w.Model.ProjectType == type).Model.Name : "";
+    }
 
     // The return factors are balancing assumptions for a completed, operating asset.
     internal static readonly Works[] Catalogue =
     [
         new("Roads", new NationalRoadProject(), NationalRoadProject.Duration, "",
-            "Better road access and infrastructure", 0.18, 0.001, 0.001),
+            "Better road access and infrastructure", 0.18, 0.001, 0.001, 0.1, 0.04),
         new("University", new NationalUniversityProject(), NationalUniversityProject.Duration, "Education",
-            "Human capital and research capacity", 0.14, 0, 0.005),
+            "Human capital and research capacity", 0.14, 0, 0.005, 0.09, 0.06),
         new("PowerPlant", new NationalPowerPlantProject(), NationalPowerPlantProject.Duration, "",
-            "Energy capacity and reliable power", 0.22, 0.001, 0.001),
+            "Energy capacity and reliable power", 0.22, 0.001, 0.001, 0.17, 0.06),
         new("Refinery", new NationalRefineryProject(), NationalRefineryProject.Duration, "OilAndGas",
-            "Fuel production and industrial capacity. Air pollution risk", 0.25, -0.001, 0),
+            "Fuel production and industrial capacity. Air pollution risk", 0.25, -0.001, 0, 0.19, -0.02),
         new("Mine", new NationalMineProject(), NationalMineProject.Duration, "Resources",
-            "Industrial capacity and infrastructure. Occupational health risk", 0.21, -0.001, 0),
+            "Industrial capacity and infrastructure. Occupational health risk", 0.21, -0.001, 0, 0.16, -0.03),
         new("HighSpeedRail", new NationalHighSpeedRailProject(), NationalHighSpeedRailProject.Duration, "Infrastructure",
-            "Transport capacity, trade and stability", 0.2, 0.001, 0.001),
+            "Transport capacity, trade and stability", 0.2, 0.001, 0.001, 0.22, 0.05),
         new("DeepwaterPort", new NationalDeepwaterPortProject(), NationalDeepwaterPortProject.Duration, "Infrastructure",
-            "Export capacity and trade", 0.26, 0, 0),
+            "Export capacity and trade", 0.26, 0, 0, 0.25, 0.01),
         new("RenewableEnergy", new NationalRenewableEnergyProject(), NationalRenewableEnergyProject.Duration, "Resources",
-            "Clean power and energy capacity", 0.19, 0.002, 0),
+            "Clean power and energy capacity", 0.19, 0.002, 0, 0.14, 0.08),
         new("Hospital", new NationalHospitalProject(), NationalHospitalProject.Duration, "Health",
-            "Healthcare access, approval and stability", 0.09, 0.006, 0),
+            "Healthcare access, approval and stability", 0.09, 0.006, 0, 0.12, 0.32),
         new("EconomicZone", new NationalEconomicZoneProject(), NationalEconomicZoneProject.Duration, "Finance",
-            "Manufacturing and exports", 0.3, 0, 0.001),
+            "Manufacturing and exports", 0.3, 0, 0.001, 0.28, 0.02),
         new("Supercomputer", new NationalSupercomputerProject(), NationalSupercomputerProject.Duration, "Education",
-            "Science, innovation and administration", 0.17, 0, 0.003),
+            "Science, innovation and administration", 0.17, 0, 0.003, 0.07, 0.02),
         new("IrrigationDam", new NationalIrrigationDamProject(), NationalIrrigationDamProject.Duration, "Resources",
-            "Food security, power and stability", 0.16, 0.002, 0),
+            "Food security, power and stability", 0.16, 0.002, 0, 0.15, 0.13),
         new("InvestigativeBureau", new NationalInvestigativeBureauProject(), NationalInvestigativeBureauProject.Duration, "Defense or Interior",
-            "Intelligence capacity and corruption control", 0.04, 0, 0),
+            "Intelligence capacity and corruption control", 0.04, 0, 0, 0.03, 0),
+        new("RoadRepair", new InfrastructureProject { Kind = DevelopmentProjectType.RoadRepair, Title = "Local road repairs", Cost = 25000 },
+            TimeSpan.FromHours(2), "", "Infrastructure condition +0.5 points", 0.06, 0.0001, 0, 0.01, 0.01),
+        new("Maintenance", new InfrastructureProject { Kind = DevelopmentProjectType.Maintenance, Title = "Preventive utility maintenance", Cost = 50000 },
+            TimeSpan.FromHours(4), "", "Infrastructure condition +1 points", 0.08, 0.0002, 0, 0.02, 0.01),
+        new("School", new InfrastructureProject { Kind = DevelopmentProjectType.School, Title = "Community school", Cost = 180000 },
+            TimeSpan.FromHours(12), "", "Infrastructure condition +2 points", 0.11, 0.0002, 0.003, 0.04, 0.02),
+        new("Water", new InfrastructureProject { Kind = DevelopmentProjectType.Water, Title = "Safe drinking water network", Cost = 320000 },
+            TimeSpan.FromHours(18), "", "Infrastructure condition +2 points", 0.12, 0.004, 0, 0.05, 0.18),
+        new("Airport", new InfrastructureProject { Kind = DevelopmentProjectType.Airport, Title = "International airport", Cost = 2400000 },
+            TimeSpan.FromHours(78), "", "Infrastructure condition +2 points", 0.23, 0, 0, 0.24, 0.01),
+        new("RoadUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.RoadUpgrade, Title = "Highway widening", Cost = 260000 },
+            TimeSpan.FromHours(16), "", "Infrastructure condition +2 points", 0.16, 0.0004, 0, 0.06, 0.02, DevelopmentProjectType.Road),
+        new("GridUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.GridUpgrade, Title = "Power grid upgrade", Cost = 570000 },
+            TimeSpan.FromHours(30), "", "Infrastructure condition +2 points", 0.21, 0.001, 0, 0.09, 0.05, DevelopmentProjectType.PowerPlant),
+        new("PortUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.PortUpgrade, Title = "Container terminal expansion", Cost = 720000 },
+            TimeSpan.FromHours(36), "", "Infrastructure condition +2 points", 0.24, 0, 0, 0.12, 0.01, DevelopmentProjectType.DeepwaterPort),
+        new("RefineryUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.RefineryUpgrade, Title = "Cleaner refining equipment", Cost = 650000 },
+            TimeSpan.FromHours(32), "", "Infrastructure condition +2 points", 0.18, 0.002, 0, 0.08, 0.09, DevelopmentProjectType.Refinery),
+        new("HospitalUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.HospitalUpgrade, Title = "Regional emergency wards", Cost = 400000 },
+            TimeSpan.FromHours(22), "", "Infrastructure condition +2 points", 0.09, 0.004, 0.001, 0.07, 0.23, DevelopmentProjectType.TeachingHospital),
+        new("AirportUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.AirportUpgrade, Title = "Air cargo terminal", Cost = 900000 },
+            TimeSpan.FromHours(40), "", "Infrastructure condition +2 points", 0.22, 0, 0, 0.13, 0.01, DevelopmentProjectType.Airport),
+        new("LegacyCorridor", new InfrastructureProject { Kind = DevelopmentProjectType.LegacyCorridor, Title = "Legacy rail and port corridor", Cost = 4800000 },
+            TimeSpan.FromHours(120), "", "Infrastructure condition +6 points", 0.27, 0.001, 0.002, 0.38, 0.06, DevelopmentProjectType.DeepwaterPort),
     ];
 
     public static readonly Dictionary<string, Policy> Policies = new()
@@ -81,12 +115,29 @@ public sealed class NationalAccounts
         PolicyOutput += c.GDP - before;
     }
 
+    // Simulated national indicators, in percentage points and years.
+    public double Unemployment { get; set; } = 28;
+    public double LifeExpectancy { get; set; } = 64;
+
+    internal static InfrastructureProject? StartInfrastructure(Country c, Works w, Republic.Core.Time.RepublicTime now)
+    {
+        if (w.Model is not InfrastructureProject model || w.Missing(c) != "" || w.Commissioned(c)) return null;
+        var project = new InfrastructureProject
+        {
+            Kind = model.Kind, Title = model.Title, CountryId = c.Id, Cost = model.Cost,
+            StartedBoundary = now, FinishBoundary = now.Add(w.Duration)
+        };
+        return c.StartProject(project) ? project : null;
+    }
+
     public void Deliver(Country c, DevelopmentProject p)
     {
         var works = Catalogue.FirstOrDefault(w => w.Model.ProjectType == p.ProjectType);
         if (works == null) return;
         var output = Math.Round(works.Return * p.Cost);
         ProjectOutput += output;
+        Unemployment = Math.Max(0, Unemployment - works.Employment);
+        LifeExpectancy = Math.Clamp(LifeExpectancy + works.Years, 30, 95);
         Book(c, p.Name + " completed", 0, output, works.Health, works.Education);
     }
 
@@ -112,18 +163,25 @@ public sealed class NationalAccounts
             p.Complete(c, p.FinishBoundary);
     }
 
+    private static double Income(double gdp, long population) => population <= 0 ? 0 :
+        Math.Clamp(Math.Log(Math.Max(100, gdp / population) / 100) / Math.Log(750), 0, 1);
+
+    internal double Index(Country c, double output = 0, double health = 0, double education = 0)
+    {
+        return Math.Cbrt(
+            Math.Clamp(Health + health, 0, 1) * Math.Clamp(Education + education, 0, 1) * Income(c.GDP + output, c.Profile.Population));
+    }
+
     public object Report(Country c)
     {
         long population = c.Profile.Population;
-        double Income(double gdp) => population <= 0 ? 0 : Math.Clamp(Math.Log(Math.Max(100, gdp / population) / 100) / Math.Log(750), 0, 1);
-        double Index(double output, double health, double education) => Math.Cbrt(
-            Math.Clamp(Health + health, 0, 1) * Math.Clamp(Education + education, 0, 1) * Income(c.GDP + output));
-        var hdi = Index(0, 0, 0);
+        var hdi = Index(c);
         var baseline = OpeningGdp ?? c.GDP;
         return new
         {
+            unemployment = Unemployment, life_expectancy = LifeExpectancy,
             quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
-            population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP),
+            population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
             works_output = ProjectOutput, policy_output = PolicyOutput,
             other_output = c.GDP - baseline - ProjectOutput - PolicyOutput,
             history = Recent.Select(x => new { title = x.Title, cash = x.Cash, output = x.Output }),
@@ -133,16 +191,18 @@ public sealed class NationalAccounts
                 double cost = active?.Cost ?? w.Model.Cost;
                 double output = Math.Round(w.Return * cost);
                 return new { key = w.Key, title = w.Model.Name, cost, hours = w.Duration.TotalHours, minister = w.Minister,
-                    effect = w.Effect, output, hdi = Index(output, w.Health, w.Education), active = active != null,
+                    effect = w.Effect, output, hdi = Index(c, output, w.Health, w.Education), active = active != null,
                     remaining = active == null ? 0 : Remaining(c, active),
-                    commissioned = w.Key == "InvestigativeBureau" && c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && p.Completed) };
+                    unemployment = Math.Max(0, Unemployment - w.Employment),
+                    life_expectancy = Math.Clamp(LifeExpectancy + w.Years, 30, 95),
+                    requires = w.Missing(c), commissioned = w.Commissioned(c) };
             }).ToArray(),
             policies = Policies.Select(kv =>
             {
                 var p = kv.Value;
                 var bill = c.Bills.LastOrDefault(b => b.Category == kv.Key);
                 return new { title = bill?.Title ?? p.Title, category = kv.Key, cash = p.Cash, effect = p.Effect,
-                    output = p.Output, hdi = Index(p.Output, p.Health, p.Education), status = bill?.Status.ToString() ?? "Draft" };
+                    output = p.Output, hdi = Index(c, p.Output, p.Health, p.Education), status = bill?.Status.ToString() ?? "Draft" };
             }).ToArray()
         };
     }

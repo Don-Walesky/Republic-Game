@@ -156,6 +156,49 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Empty(CountryOf("south").History.Enterprise.Decisions);
     }
 
+    [Fact]
+    public void RepairTakesTwoHoursAndForecastMatchesCompletion()
+    {
+        var c = CountryOf("north");
+        var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
+        var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
+        Assert.Equal(25, quotes.Length);
+        Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
+        var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
+        Act("north", "home-build", "RoadRepair");
+        c = CountryOf("north");
+        var project = c.Projects.Single();
+        Assert.Equal(7200, NationalAccounts.Remaining(c, project));
+        var opening = c.GDP;
+        NationalAccounts.Advance(c, 7199);
+        Assert.Equal(opening, c.GDP);
+        Assert.Equal(28, c.Accounts.Unemployment);
+        NationalAccounts.Advance(c, 7200);
+        NationalAccounts.Advance(c, 7201);
+        Assert.Equal(opening + repair.GetProperty("output").GetDouble(), c.GDP);
+        Assert.Equal(repair.GetProperty("unemployment").GetDouble(), c.Accounts.Unemployment);
+        Assert.Equal(repair.GetProperty("life_expectancy").GetDouble(), c.Accounts.LifeExpectancy);
+        Assert.Equal(repair.GetProperty("hdi").GetDouble(),
+            JsonSerializer.SerializeToElement(c.Accounts.Report(c)).GetProperty("hdi").GetDouble());
+    }
+
+    [Fact]
+    public void AirportExpansionRequiresDeliveredAirportAndCannotRepeat()
+    {
+        bool Available() => Read("north").GetProperty("actions").EnumerateArray()
+            .Any(a => a.GetProperty("target").GetString() == "AirportUpgrade");
+        Assert.False(Available());
+        Act("north", "home-build", "Airport");
+        Assert.False(Available());
+        NationalAccounts.Advance(CountryOf("north"), 78 * 3600);
+        Assert.True(Available());
+        Act("north", "home-build", "AirportUpgrade");
+        Assert.False(Available());
+        NationalAccounts.Advance(CountryOf("north"), 118 * 3600);
+        Assert.False(Available());
+        Assert.Equal(2, CountryOf("north").Projects.Count(p => p.Completed));
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

@@ -117,7 +117,7 @@ public sealed partial class RepublicHost
             if (story.Category == "Constituency" && choiceId is "fund" or "temporary")
             {
                 var temporary = choiceId == "temporary";
-                project = new(storyId, story.Title, temporary, tick, tick + (temporary ? 180UL : 600UL));
+                project = new(storyId, story.Title, temporary, tick, tick + (temporary ? 7200UL : 21600UL));
             }
             CrisisRecord? newUnrest = null;
             var committed = country.Treasury.TrySettle(cash, () =>

@@ -37,6 +37,7 @@ static func report(book) -> void:
 	book.line("Annual domestic output is separate from the treasury. Construction costs are paid once. Benefits enter output on completion.", MUTED, 20)
 	for pair in [["Completed projects", data.works_output], ["Laws and economic policy", data.policy_output], ["Enterprise and other changes", data.other_output]]:
 		book.line("%s     %s" % [pair[0], change(pair[1])], MUTED, 21)
+	book.line("Unemployment %.2f%%    /    Life expectancy %.2f years" % [data.get("unemployment", 28), data.get("life_expectancy", 64)], MUTED, 21)
 	book.section("Simulated HDI    %.6f" % data.hdi)
 	for pair in [["Health access", data.health], ["Education access", data.education], ["Income proxy", data.income]]:
 		var row: HBoxContainer = book.row()
@@ -73,6 +74,10 @@ static func works(book) -> void:
 			book.line("Operational", GREEN)
 			continue
 		book.line("%d hours    •    GDP %s    •    HDI %+.6f" % [int(item.hours), change(item.output), item.hdi - data.hdi], MUTED, 21)
+		book.line(outlook(data, item), MUTED, 20)
+		if item.get("requires", "") != "":
+			book.line("Complete first    /    " + item.requires, GOLD)
+			continue
 		var eligible: bool = item.minister == ""
 		for member in book.state.get("cabinet", []):
 			if member.is_appointed and member.portfolio in item.minister.split(" or "): eligible = true
@@ -83,15 +88,19 @@ static func works(book) -> void:
 		else:
 			book.button(book.body, "Review investment    •    " + money(item.cost), review_project.bind(book, item.key), 21)
 
+static func outlook(data: Dictionary, item: Dictionary) -> String:
+	return "Unemployment %.2f%% to %.2f%%    /    Life expectancy %.2f to %.2f years" % [data.get("unemployment", 28), item.get("unemployment", 28), data.get("life_expectancy", 64), item.get("life_expectancy", 64)]
+
 static func review_project(book, key: String) -> void:
 	var data: Dictionary = book.state.get("national_accounts", {})
 	for item in data.get("projects", []):
 		if item.key != key: continue
 		var cash := float(book.state.treasury_balance)
-		if item.active or item.commissioned or item.cost > cash:
+		if item.active or item.commissioned or item.cost > cash or item.get("requires", "") != "":
 			book.notice.text = "Project unavailable. Check active works and available funds."
 			return
 		var terms := "Pay %s in full now. No further construction balance.\nTreasury    %s → %s\n\nAfter %d hours of play    •    %s\nEstimated annual GDP    %s → %s\nSimulated HDI    %.6f → %.6f" % [money(item.cost), money(cash), money(cash-item.cost), int(item.hours), item.effect, money(data.gdp), money(data.gdp+item.output), data.hdi, item.hdi]
+		terms += "\n" + outlook(data, item)
 		var payload := {"action":"start_project", "project_type":key, "confirmed":true}
 		if key == "InvestigativeBureau": payload.action = "commission_investigative_bureau"
 		else: terms += "\nOpen tender    •    Corruption index −3 points, subject to the zero floor."

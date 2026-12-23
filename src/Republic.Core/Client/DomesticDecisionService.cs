@@ -1501,7 +1501,16 @@ internal static class DomesticDecisionService
         }
 
         ExecutiveActionOutcome outcome;
-        if (string.Equals(projectType, "PowerPlant", StringComparison.OrdinalIgnoreCase) ||
+        var extra = NationalAccounts.Catalogue.FirstOrDefault(w => w.Key == projectType &&
+            w.Model is Republic.Core.Economy.Projects.InfrastructureProject);
+        if (extra != null)
+        {
+            var build = NationalAccounts.StartInfrastructure(country, extra, simTime);
+            outcome = build == null
+                ? new ExecutiveActionOutcome(ExecutiveActionResult.PrerequisitesNotMet, "Check prerequisites, active contracts and funds.")
+                : new ExecutiveActionOutcome(ExecutiveActionResult.Success, $"{build.Name} started for {extra.Duration.TotalHours} hours of play.", build);
+        }
+        else if (string.Equals(projectType, "PowerPlant", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(projectType, "National Power Plant", StringComparison.OrdinalIgnoreCase))
         {
             outcome = PresidentialWorkspaceHandler.InitiatePowerPlantProject(country, simTime, confirmed: true);

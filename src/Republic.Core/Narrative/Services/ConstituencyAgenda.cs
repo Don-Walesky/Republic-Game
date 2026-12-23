@@ -11,6 +11,12 @@ internal static class ConstituencyAgenda
     {
         var start = last?.Tick ?? (ulong)Math.Max(0, country.FoundingTime.ElapsedDuration.TotalSeconds);
         var opens = start + (last == null ? 60UL : phase == 0 ? 86400UL : 300UL);
+        if (phase == 2 && last != null)
+        {
+            var petition = last.StoryId.Replace("-hearing", "-petition", StringComparison.Ordinal);
+            var contract = country.DistrictProjects.FirstOrDefault(p => p.PetitionId == petition);
+            if (contract != null) opens = Math.Max(opens, contract.Due);
+        }
         return Math.Max(opens, country.History.Career.ReturnedToOfficeAt);
     }
 
@@ -85,10 +91,10 @@ internal static class ConstituencyAgenda
             var petition = Motion($"{id}-petition", $"Petition from {district} on {issue}",
                 $"{pressure} {member?.Name ?? "The district clerk"} asks for help with {issue}. " +
                 $"{works?.Name ?? "The public works director"} proposes a contract. Delivery pauses below 35% approval. {finance} {advice}.",
-                Option("fund", "Fund permanent work (10 min, +2 infrastructure points on delivery)", -cost, urgent ? 4 : 2),
+                Option("fund", "Fund permanent work (6 hours, +2 infrastructure points on delivery)", -cost, urgent ? 4 : 2),
                 Option("defer", "Defer spending", 0, urgent ? -3 : -1));
             if (overdue)
-                petition.Choices.Add(Option("temporary", "Authorize temporary repairs only (3 min)", -3_000_000, 1));
+                petition.Choices.Add(Option("temporary", "Authorize temporary repairs only (2 hours)", -3_000_000, 1));
             return petition;
         }
 

@@ -74,5 +74,18 @@ public enum DevelopmentProjectType
     /// <summary>
     /// National investigative bureau & counter-intelligence agency (CIA/FBI-style state intelligence apparatus).
     /// </summary>
-    InvestigativeBureau = 13
+    InvestigativeBureau = 13,
+    RoadRepair = 14,
+    Maintenance = 15,
+    School = 16,
+    Water = 17,
+    Airport = 18,
+    RoadUpgrade = 19,
+    GridUpgrade = 20,
+    PortUpgrade = 21,
+    RefineryUpgrade = 22,
+    HospitalUpgrade = 23,
+    AirportUpgrade = 24,
+    LegacyCorridor = 25,
+
 }

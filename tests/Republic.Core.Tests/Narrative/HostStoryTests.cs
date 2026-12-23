@@ -53,12 +53,15 @@ public sealed class HostStoryTests : IDisposable
         Assert.Contains(demand, Motion(restored));
         Assert.Contains("petition", Motion(restored, "south"));
         Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-hearing", hearing, "second"));
-        Assert.True(restored.AdvanceOffices(RepublicClock.CreateControlled().CurrentTime, 660));
+        var due = action == "fund" ? 21660UL : 660UL;
+        Advance(restored, due - 1);
+        Assert.Null(Motion(restored));
+        Assert.True(restored.AdvanceOffices(RepublicClock.CreateControlled().CurrentTime, due));
         Assert.Contains(report, Motion(restored));
         Assert.NotNull(restored.SubmitStoryChoice("north", "north", "district-0-report", "file", "third"));
-        Advance(restored, 87059);
+        Advance(restored, due + 86399);
         Assert.Null(Motion(restored));
-        Advance(restored, 87060);
+        Advance(restored, due + 86400);
         Assert.Contains("clinics", Motion(restored));
     }
     [Fact]
@@ -110,22 +113,22 @@ public sealed class HostStoryTests : IDisposable
         c.StateCapacity.InfrastructureCondition = 0.4;
         Assert.True(_host.AdvanceOffices(time, 60));
         Assert.NotNull(_host.SubmitStoryChoice("north", "north", "district-0-petition", "fund", "contract"));
-        Assert.True(_host.AdvanceOffices(time, 659));
+        Assert.True(_host.AdvanceOffices(time, 21659));
         Assert.Null(Assert.Single(c.DistrictProjects).Completed);
         c.ApprovalRating = 30;
-        Assert.True(_host.AdvanceOffices(time, 660));
+        Assert.True(_host.AdvanceOffices(time, 21660));
         Assert.Null(Assert.Single(c.DistrictProjects).Completed);
         c.ApprovalRating = 40;
         _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
-        Assert.False(_host.AdvanceOffices(time, 661));
+        Assert.False(_host.AdvanceOffices(time, 21661));
         Assert.Null(Assert.Single(c.DistrictProjects).Completed);
         Assert.Equal(0.4, c.StateCapacity.InfrastructureCondition);
         _host.SaveFilePath = _path;
-        Assert.True(_host.AdvanceOffices(time, 661));
+        Assert.True(_host.AdvanceOffices(time, 21661));
         using var restored = new RepublicHost(saveFilePath: _path);
-        Assert.True(restored.AdvanceOffices(time, 700));
+        Assert.True(restored.AdvanceOffices(time, 21700));
         var saved = restored.World.Countries.First(x => x.Id == "north");
-        Assert.Equal(661UL, Assert.Single(saved.DistrictProjects).Completed);
+        Assert.Equal(21661UL, Assert.Single(saved.DistrictProjects).Completed);
         Assert.Equal(0.42, saved.StateCapacity.InfrastructureCondition!.Value, 6);
     }
 

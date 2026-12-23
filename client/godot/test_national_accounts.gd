@@ -45,6 +45,14 @@ func settle() -> void:
 		await create_timer(0.15).timeout
 	print("Receipt ", book.notice.text)
 
+func play_until(office, target: int) -> void:
+	var until := Time.get_ticks_msec() + 45000
+	while office.playing.saved < target and Time.get_ticks_msec() < until:
+		office.playing.advance(maxf(1, target - office.playing.elapsed))
+		await settle()
+		await create_timer(0.25).timeout
+	check(office.playing.saved >= target, "Playtime saved at %d" % target)
+
 func run() -> void:
 	for scene in ["Auth", "Onboarding", "PresidentialDesk", "Auth"]:
 		change_scene_to_file("res://" + scene + ".tscn")
@@ -82,7 +90,7 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	var initial: Dictionary = book.state.duplicate(true)
-	check(initial.national_accounts.projects.size() == 13, "13 quoted works")
+	check(initial.national_accounts.projects.size() == 25, "25 quoted works")
 	office._initiate_project("Roads")
 	await inspect("Authorization")
 	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
@@ -102,8 +110,19 @@ func run() -> void:
 	await settle()
 	check(book.state.treasury_balance == initial.treasury_balance - 850000, "Enactment costs R 350,000")
 	check(book.state.national_accounts.hdi > initial.national_accounts.hdi, "HDI responds to law")
-	office.playing.advance(86401)
+	book.open("Public works")
+	var prior: Dictionary = book.state.national_accounts.duplicate(true)
+	office._initiate_project("RoadRepair")
+	check("Unemployment" in book.body.get_child(2).text and "Life expectancy" in book.body.get_child(2).text, "Repair impact preview")
+	click("Authorize")
 	await settle()
+	await play_until(office, 7201)
+	book.open("National accounts")
+	var after: Dictionary = book.state.national_accounts
+	check(after.works_output == prior.works_output + 1500, "Repair delivers after two hours")
+	check(after.unemployment < prior.unemployment and after.life_expectancy > prior.life_expectancy, "Repair outcomes persisted")
+	await play_until(office, 43200)
+	await play_until(office, 86400)
 	book.open("Public works")
 	check(book.state.national_accounts.works_output >= 90000 and not book.state.national_accounts.projects[0].active, "Road delivers after 24 hours")
 	for operation in ["rate_hike", "rate_cut", "regime_managed", "regime_pegged", "regime_floating", "rebalance_budget"]:

@@ -31,9 +31,11 @@ public sealed partial class RepublicHost
                 (d.Decision == "fund" ? s.FirstReport : s.SecondReport) + " " + s.Resolution;
             yield return new { section = "Districts", text = $"{s.Name} / {s.Citizen} / Trust {d.Trust}% / {message}" };
         }
-        yield return new { section = "Works", text = $"Annual project output R{c.Accounts.ProjectOutput:N0} / GDP R{c.GDP:N0}" };
+        yield return new { section = "Works", text = $"Annual project output R{c.Accounts.ProjectOutput:N0} / GDP R{c.GDP:N0} / HDI {c.Accounts.Index(c):F6} / Unemployment {c.Accounts.Unemployment:F2}% / Life expectancy {c.Accounts.LifeExpectancy:F2} years" };
         foreach (var p in c.Projects.Where(p => p.IsActive))
             yield return new { section = "Works", text = $"{p.Name} / {Math.Ceiling(NationalAccounts.Remaining(c, p) / 60d)} active minutes left" };
+        foreach (var w in NationalAccounts.Catalogue.Where(w => w.Missing(c) != ""))
+            yield return new { section = "Works", text = $"{w.Model.Name} requires {w.Missing(c)}" };
         foreach (var w in NationalAccounts.Catalogue.Where(w => !Staffed(c, w)))
             yield return new { section = "Works", text = $"{w.Model.Name} requires {w.Minister}" };
     }
@@ -59,10 +61,13 @@ public sealed partial class RepublicHost
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
         foreach (var w in NationalAccounts.Catalogue)
         {
-            if (!Staffed(c, w) || w.Model.Cost > c.Treasury.Balance ||
-                c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && (p.IsActive || w.Key == "InvestigativeBureau" && p.Completed))) continue;
+            if (!Staffed(c, w) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||
+                c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && p.IsActive)) continue;
+            var output = Math.Round(w.Return * w.Model.Cost);
+            var index = c.Accounts.Index(c, output, w.Health, w.Education);
             yield return Offer(c, "Works", "home-build",
-                $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / {w.Effect}", w.Key);
+                $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / {w.Effect}" +
+                $" / Annual GDP +R{output:N0} / HDI to {index:F6} / Unemployment to {Math.Max(0, c.Accounts.Unemployment - w.Employment):F2}% / Life expectancy to {Math.Clamp(c.Accounts.LifeExpectancy + w.Years, 30, 95):F2} years", w.Key);
         }
 
         var h = c.History;
@@ -142,7 +147,7 @@ public sealed partial class RepublicHost
             "Supercomputer" => c.StartSupercomputerProject(time),
             "IrrigationDam" => c.StartIrrigationDamProject(time),
             "InvestigativeBureau" => c.StartInvestigativeBureauProject(time),
-            _ => null
+            _ => NationalAccounts.StartInfrastructure(c, NationalAccounts.Catalogue.Single(w => w.Key == key), time)
         };
         return project == null ? null : $"Construction started / {project.Name}";
     }

@@ -9,6 +9,7 @@ using Republic.Core.World.Models;
 /// Encapsulates project identity, sovereign ownership, economic cost, timing boundaries,
 /// state lifecycle (active / completed), deterministic completion, and isolated effect application.
 /// </summary>
+[JsonDerivedType(typeof(InfrastructureProject), typeDiscriminator: nameof(InfrastructureProject))]
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(NationalInvestigativeBureauProject), typeDiscriminator: nameof(NationalInvestigativeBureauProject))]
 [JsonDerivedType(typeof(NationalRoadProject), typeDiscriminator: nameof(NationalRoadProject))]
