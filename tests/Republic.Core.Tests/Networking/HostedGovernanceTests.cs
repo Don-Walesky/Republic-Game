@@ -479,6 +479,124 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(actual.Gross * 2160, QuarterlyForecast.For(c).Revenue, 2);
     }
 
+    [Fact]
+    public void MultipleRoadContractsAreIndependentAndPaidOnce()
+    {
+        var pair = Move("north", "home-pair", "Roads");
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.Null(_host.SubmitOfficeAction("north", pair, "pair"));
+        Assert.Empty(CountryOf("north").Projects);
+        Assert.Equal(100000000, CountryOf("north").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitOfficeAction("north", pair, "pair"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", pair, "pair"));
+        Act("north", "home-build", "Roads");
+        Act("north", "home-build", "School");
+        var c = CountryOf("north");
+        Assert.Equal(98320000, c.Treasury.Balance);
+        Assert.Equal(4, c.Projects.Select(p => p.Id).Distinct().Count());
+        Assert.Equal(4, c.Projects.Select(p => p.District).Distinct().Count());
+        Act("north", "home-manage", "abandon/" + c.Projects[0].Id);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        NationalAccounts.Advance(c, 43200);
+        Assert.Equal(2, c.Projects.Count(p => p.IsActive));
+        NationalAccounts.Advance(c, 86400);
+        Assert.Equal(3, c.Projects.Count(p => p.Completed));
+        Assert.Single(c.Projects, p => p.Abandoned);
+    }
+
+    [Fact]
+    public void PairRequiresFullFundingMinisterAndRepeatableType()
+    {
+        bool Pair(string key) => Read("north").GetProperty("actions").EnumerateArray()
+            .Any(a => a.GetProperty("verb").GetString() == "home-pair" && a.GetProperty("target").GetString() == key);
+        Assert.False(Pair("Hospital"));
+        Act("north", "home-appoint", "Health");
+        Assert.True(Pair("Hospital"));
+        Act("north", "home-pair", "Hospital");
+        NationalAccounts.Advance(CountryOf("north"), 48 * 3600);
+        Assert.False(Pair("HospitalUpgrade"));
+        Act("north", "home-build", "HospitalUpgrade");
+        var order = Move("north", "home-pair", "Roads");
+        var c = CountryOf("north");
+        c.Treasury.Withdraw(c.Treasury.Balance - 999999);
+        Assert.False(Pair("Roads"));
+        Assert.Null(_host.SubmitOfficeAction("north", order, "stale"));
+        Assert.Equal(999999, c.Treasury.Balance);
+        Assert.Equal(3, c.Projects.Count);
+    }
+
+    [Fact]
+    public void AuditRecoversRecordedTaxOnceAndSurvivesRestart()
+    {
+        Populated("north");
+        Act("north", "home-market", "market/director/audit/0");
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 3600);
+        var unpaid = c.Accounts.Economy.Market.Industries[0].Unpaid;
+        Assert.True(unpaid > 0);
+        var cash = c.Treasury.Balance;
+        var order = Move("north", "home-market", "market/audit/Agriculture/0");
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        Assert.Null(_host.SubmitOfficeAction("north", order, "audit"));
+        Assert.Equal(cash, CountryOf("north").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitOfficeAction("north", order, "audit"));
+        Assert.Null(_host.SubmitOfficeAction("north", order, "another"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        var recovered = Math.Round(unpaid * .65, 2);
+        Assert.Equal(cash - 25000 + recovered, c.Treasury.Balance, 2);
+        Assert.Equal(unpaid - recovered, c.Accounts.Economy.Market.Industries[0].Unpaid, 2);
+        Assert.Equal(25200, c.Accounts.Economy.Market.NextAudit);
+    }
+
+    [Fact]
+    public void ExpensiveCreditAndCapitalFlightHurtRegistrationAndEmployment()
+    {
+        var easy = Populated("north");
+        var tight = Populated("south");
+        easy.CentralBank.SetInterestRate(2);
+        tight.CentralBank.SetInterestRate(22);
+        tight.CorruptionIndex = 85;
+        tight.TaxPolicy.CorporateTaxRate = .4;
+        var peers = new[] { easy, tight };
+        foreach (var c in peers) OfficeEconomy.Advance(c, 86400, peers);
+        var healthy = easy.Accounts.Economy.Market.Industries.First();
+        var stressed = tight.Accounts.Economy.Market.Industries.First();
+        Assert.True(healthy.NewLoans > stressed.NewLoans);
+        Assert.True(healthy.Opened > stressed.Opened);
+        Assert.True(healthy.Inflow > stressed.Inflow);
+        Assert.True(healthy.Flight < stressed.Flight);
+        Assert.True(healthy.Bankrupt < stressed.Bankrupt);
+        Assert.True(healthy.Defaults < stressed.Defaults);
+        Assert.True(healthy.InformalShare < stressed.InformalShare);
+        Assert.True(easy.Accounts.Unemployment < tight.Accounts.Unemployment);
+        Assert.True(easy.GDP > tight.GDP);
+    }
+
+    [Fact]
+    public void IndustryRateAndFundedRegistrationChangeTaxBase()
+    {
+        Populated("north");
+        var other = Populated("south");
+        Act("north", "home-market", "market/director/register/0");
+        Act("north", "home-market", "market/fund");
+        Act("north", "home-market", "market/tax/Technology/2/2000");
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 86400);
+        OfficeEconomy.Advance(other, 86400);
+        var market = c.Accounts.Economy.Market;
+        Assert.Equal(.22, market.Industries[2].Rate(c), 5);
+        Assert.Equal(.20, market.Industries[0].Rate(c), 5);
+        Assert.True(market.Industries[0].InformalShare < other.Accounts.Economy.Market.Industries[0].InformalShare);
+        var a = c.Accounts.Economy.Statements[0];
+        var b = other.Accounts.Economy.Statements[0];
+        Assert.True(a.Corporate > b.Corporate);
+        Assert.Equal(12000, a.Ministries - b.Ministries, 2);
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

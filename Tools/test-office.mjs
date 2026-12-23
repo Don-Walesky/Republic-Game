@@ -182,7 +182,15 @@ try {
     const current = latest.actions.find(a=>a.target === vote.target);
     await call("decision",buyer,{storyId:"office",choiceId:current.id,requestId:"mpr"});
     assert.ok(!(await call("office",buyer)).actions.some(a=>a.target?.startsWith("economy/mpr/")));
-    console.log(JSON.stringify({seed,revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const works = (await call("office",buyer)).actions.find(a=>a.verb==="home-pair" && a.target==="Roads");
+    const beforePair = (await call("office",buyer)).balance;
+    await call("decision",buyer,{storyId:"office",choiceId:works.id,requestId:"parallel"});
+    const afterPair = await call("office",buyer);
+    assert.equal(afterPair.balance, beforePair - 1000000);
+    assert.equal(afterPair.domestic.filter(d=>d.text.includes("active minutes")).length,2);
+    await call("decision",buyer,await order(buyer,"home-market"));
+    assert.ok((await call("office",buyer)).economy.market.groups[0].lines[0].includes("Amina"));
+    console.log(JSON.stringify({seed,business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

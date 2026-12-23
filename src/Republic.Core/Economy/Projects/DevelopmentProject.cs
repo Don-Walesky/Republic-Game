@@ -104,6 +104,18 @@ public abstract class DevelopmentProject : IDevelopmentProject
     public bool MaintenancePlan { get; set; }
     public int Condition { get; set; } = 100;
     public int? District { get; set; }
+    // Public catalogue prototypes contain value fields and immutable strings only.
+    internal DevelopmentProject NewContract(Country country, RepublicTime start, TimeSpan duration)
+    {
+        var copy = (DevelopmentProject)MemberwiseClone();
+        copy.Id = Guid.NewGuid().ToString("N");
+        copy.CountryId = country.Id;
+        copy.StartedPlayingSecond = country.History.Career.PlayedSeconds;
+        copy.StartedBoundary = start;
+        copy.FinishBoundary = start.Add(duration);
+        return copy;
+    }
+
     public bool SiteConfirmed { get; set; }
     public string? Contractor { get; set; }
     public bool ContractorReplaced { get; set; }

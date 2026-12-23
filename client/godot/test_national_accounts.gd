@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -153,5 +153,24 @@ func run() -> void:
 	await settle()
 	book.open("Revenue")
 	check(not book.state.national_accounts.economy.options.any(func(o): return o.key.begins_with("economy/mpr/")), "Rate meeting closes after vote")
+	click("Business and tax administration")
+	check(book.page == "Business", "Business register opens")
+	click("Appoint Amina Bello")
+	click("Authorize")
+	await settle()
+	book.open("Business")
+	check(book.state.national_accounts.economy.market.groups[0].lines[0].contains("Amina"), "Commissioner appointed")
+	book.open("Public works")
+	var before_pair: float = book.state.treasury_balance
+	click("Start two together")
+	click("Authorize")
+	await settle()
+	book.open("Public works")
+	check(book.state.treasury_balance == before_pair - 1000000, "Two road contracts paid in full")
+	check(book.state.national_accounts.projects[0].parallel.size() == 2, "Both sites under construction")
+	office._initiate_project("Roads")
+	click("Authorize")
+	await settle()
+	check(book.state.national_accounts.projects[0].parallel.size() == 3, "Another road can start before delivery")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

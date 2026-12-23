@@ -17,6 +17,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public PrivateEconomy Market { get; init; } = new();
     public double Arrears { get; set; }
     public double Receipts { get; set; }
     public double Paid { get; set; }
@@ -38,7 +39,7 @@ public sealed partial class OfficeEconomy
         buyer.Accounts.Economy.ImportPurchases += price;
     }
 
-    public static void Advance(Country c, long checkpoint)
+    public static void Advance(Country c, long checkpoint, IEnumerable<Country>? peers = null)
     {
         var played = c.History.Career.PlayedSeconds;
         if (checkpoint <= played) return;
@@ -48,7 +49,7 @@ public sealed partial class OfficeEconomy
         {
             var at = hour * Hour;
             NationalAccounts.Advance(c, at - 1);
-            if (c.Profile.Population > 0) economy.CloseHour(c, hour);
+            if (c.Profile.Population > 0) economy.CloseHour(c, hour, peers);
             NationalAccounts.Advance(c, at);
         }
         NationalAccounts.Advance(c, checkpoint);
@@ -87,34 +88,36 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures + c.Debt.QuarterlyDebtService);
+            c.MinistryBudget.TotalQuarterlyExpenditures + c.Debt.QuarterlyDebtService + Market.HourlyBudget * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
     {
         var tax = c.TaxPolicy;
         var capacity = Services(c).Average(s => s.Coverage);
-        var credit = Math.Clamp(1 + (4.5 - c.CentralBank.BenchmarkInterestRate) * .025 +
+        var credit = Math.Clamp(1 + (8 - Market.AverageLoanRate(c)) * .025 +
             (c.BusinessConfidence.Score - 65) / 500 - Math.Max(0, c.InflationRate - 4) * .01, .4, 1.25);
         var productivity = .7 + .3 * capacity;
         var employment = Math.Clamp((100 - c.Accounts.Unemployment) / 72, 0, 1.25);
         var population = c.Profile.Population / (double)Math.Max(1, BasePopulation ?? c.Profile.Population);
-        var wage = .15 * tax.IncomeTaxRate * employment * Math.Clamp(population, .75, 1.25);
-        var profits = .10 * tax.CorporateTaxRate * credit;
+        var wage = .15 * tax.IncomeTaxRate * Market.PayrollCoverage(c) * employment * Math.Clamp(population, .75, 1.25);
+        var profits = .10 * Market.EffectiveTax(c) * credit;
         double PerHour(double quarterly) => Math.Round(quarterly / QuarterHours, 2);
         // GDP is annual. Apply the existing wage and profit shares to one quarter of it.
         var output = c.GDP / 4 * productivity;
         return new(hour, PerHour(output * wage), PerHour(output * profits),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue), PerHour(c.MinistryBudget.TotalQuarterlyExpenditures),
+            PerHour(c.AdditionalQuarterlyRevenue), PerHour(c.MinistryBudget.TotalQuarterlyExpenditures) + Market.HourlyBudget,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases);
     }
 
-    private void CloseHour(Country c, long hour)
+    private void CloseHour(Country c, long hour, IEnumerable<Country>? peers)
     {
         BasePopulation ??= c.Profile.Population;
         var statement = Quote(c, hour);
+        var hourlyProfit = c.GDP / 4 * (.7 + .3 * statement.Capacity) * .10 * statement.Credit / QuarterHours;
+        Market.Assess(c, hourlyProfit);
         var gross = Math.Round(statement.Gross, 2);
         var due = Math.Round(statement.Spending + Arrears, 2);
         LastCashChange = Math.Max(-c.Treasury.Balance, Math.Round(gross - due, 2));
@@ -129,7 +132,13 @@ public sealed partial class OfficeEconomy
         ExportSales = ImportPurchases = 0;
         foreach (var investor in c.PrivateInvestors.Where(i => i.InvestorType != "ForeignDirectInvestor"))
             investor.CapitalCapacity = Math.Max(0, investor.CapitalCapacity * (1 + (statement.Credit - 1) / 1000));
-        if (hour % 24 == 0) PopulationDay(c, statement);
+        if (hour % 24 == 0)
+        {
+            PopulationDay(c, statement);
+            var benchmark = peers?.Where(p => p.Id != c.Id && p.Profile.Population > 0)
+                .Select(p => p.Accounts.Economy.Market.Attraction(p)).DefaultIfEmpty(50).Average() ?? 50;
+            Market.AdvanceDay(c, statement, benchmark);
+        }
     }
 
     private void PopulationDay(Country c, OperatingStatement statement)

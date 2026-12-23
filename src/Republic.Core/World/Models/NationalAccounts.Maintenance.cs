@@ -109,6 +109,7 @@ public sealed partial class NationalAccounts
 
     internal static string? Manage(Country c, string key)
     {
+        if (key.StartsWith("market/", StringComparison.Ordinal)) return c.Accounts.Economy.Market.Decide(c, key);
         if (key.StartsWith("economy/", StringComparison.Ordinal)) return c.Accounts.Economy.Decide(c, key);
         var option = Management(c).FirstOrDefault(o => o.Key == key);
         if (option == null || option.Cost > 0 && !c.Treasury.TryWithdraw(option.Cost)) return null;

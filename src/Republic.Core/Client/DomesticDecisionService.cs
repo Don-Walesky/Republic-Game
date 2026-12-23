@@ -1504,7 +1504,17 @@ internal static class DomesticDecisionService
         var openingCash = country.Treasury.Balance;
         var extra = NationalAccounts.Catalogue.FirstOrDefault(w => w.Key == projectType &&
             w.Model is Republic.Core.Economy.Projects.InfrastructureProject);
-        if (projectType?.StartsWith("manage/", StringComparison.Ordinal) == true)
+        if (projectType?.StartsWith("build/", StringComparison.Ordinal) == true)
+        {
+            var fields = projectType.Split('/');
+            var message = fields.Length == 4 && fields[3] == country.Projects.Count.ToString() &&
+                int.TryParse(fields[2], out var count) ? NationalAccounts.OrderWorks(country, fields[1], count, simTime) : null;
+            if (message != null) country.AdjustCorruption(-3, "Open competitive procurement bidding process");
+            outcome = message == null
+                ? new ExecutiveActionOutcome(ExecutiveActionResult.PrerequisitesNotMet, "Refresh public works and verify the full cost and required minister.")
+                : new ExecutiveActionOutcome(ExecutiveActionResult.Success, message);
+        }
+        else if (projectType?.StartsWith("manage/", StringComparison.Ordinal) == true)
         {
             var message = NationalAccounts.Manage(country, projectType[7..]);
             outcome = message == null

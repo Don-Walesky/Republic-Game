@@ -39,13 +39,9 @@ public sealed partial class RepublicHost
             yield return new { section = "Works", text = $"{p.Name} / {Math.Ceiling(NationalAccounts.Remaining(c, p) / 60d)} active minutes left" };
         foreach (var w in NationalAccounts.Catalogue.Where(w => w.Missing(c) != ""))
             yield return new { section = "Works", text = $"{w.Model.Name} requires {w.Missing(c)}" };
-        foreach (var w in NationalAccounts.Catalogue.Where(w => !Staffed(c, w)))
+        foreach (var w in NationalAccounts.Catalogue.Where(w => !w.Staffed(c)))
             yield return new { section = "Works", text = $"{w.Model.Name} requires {w.Minister}" };
     }
-
-    private static bool Staffed(Country c, NationalAccounts.Works w) =>
-        w.Minister == "" || w.Minister.Split(" or ").Any(name =>
-            c.GetMinister(Enum.Parse<CabinetPortfolio>(name))?.IsAppointed == true);
 
     private IEnumerable<OfficeAction> DomesticActions(Country c)
     {
@@ -62,19 +58,24 @@ public sealed partial class RepublicHost
         foreach (var (portfolio, name) in Nominees)
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var option in c.Accounts.Economy.Market.Options(c))
+            yield return Offer(c, "Business", "home-market", option.Text, option.Key);
         foreach (var option in c.Accounts.Economy.Options(c))
             yield return Offer(c, "Revenue", "home-economy", option.Text, option.Key);
         foreach (var option in NationalAccounts.Management(c))
             yield return Offer(c, option.Key.StartsWith("site/") || option.Key.StartsWith("clear/") ? "Infrastructure" : "Works", "home-manage", option.Text, option.Key);
         foreach (var w in NationalAccounts.Catalogue)
         {
-            if (!Staffed(c, w) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||
-                c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && p.IsActive)) continue;
+            if (!w.Staffed(c) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||
+                !w.Repeatable && c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && p.IsActive)) continue;
             var output = Math.Round(w.Return * w.Model.Cost);
             var index = c.Accounts.Index(c, output, w.Health, w.Education);
             yield return Offer(c, "Works", "home-build",
                 $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / Contractor delay {NationalAccounts.Delay(c, w.Duration) / 3600d:0.##}h / Maintenance R{NationalAccounts.Fee(w.Model.Cost):N0} per 12h / {w.Effect}" +
                 $" / Annual GDP +R{output:N0} / HDI to {index:F6} / Unemployment to {Math.Max(0, c.Accounts.Unemployment - w.Employment):F2}% / Life expectancy to {Math.Clamp(c.Accounts.LifeExpectancy + w.Years, 30, 95):F2} years", w.Key);
+            if (w.Repeatable && c.Treasury.Balance >= 2 * w.Model.Cost)
+                yield return Offer(c, "Works", "home-pair",
+                    $"Start two / {w.Model.Name} / R{2 * w.Model.Cost:N0} total / {w.Duration.TotalHours} active hours each plus {NationalAccounts.Delay(c, w.Duration) / 3600d:0.##}h delay / Annual GDP +R{2 * output:N0}", w.Key);
         }
 
         var h = c.History;
@@ -138,26 +139,16 @@ public sealed partial class RepublicHost
         }
         if (action.Verb is "home-meet" or "home-delegate")
             return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb == "home-market") return c.Accounts.Economy.Market.Decide(c, key);
         if (action.Verb == "home-economy") return c.Accounts.Economy.Decide(c, key);
         if (action.Verb == "home-manage") return NationalAccounts.Manage(c, key);
+        if (action.Verb == "home-pair") return NationalAccounts.OrderWorks(c, key, 2, time);
         if (action.Verb != "home-build") return null;
-        Economy.Projects.DevelopmentProject? project = key switch
-        {
-            "Roads" => c.StartRoadProject(time),
-            "University" => c.StartUniversityProject(time),
-            "PowerPlant" => c.StartPowerPlantProject(time),
-            "Refinery" => c.StartRefineryProject(time),
-            "Mine" => c.StartMineProject(time),
-            "HighSpeedRail" => c.StartHighSpeedRailProject(time),
-            "DeepwaterPort" => c.StartDeepwaterPortProject(time),
-            "RenewableEnergy" => c.StartRenewableEnergyProject(time),
-            "Hospital" => c.StartHospitalProject(time),
-            "EconomicZone" => c.StartEconomicZoneProject(time),
-            "Supercomputer" => c.StartSupercomputerProject(time),
-            "IrrigationDam" => c.StartIrrigationDamProject(time),
-            "InvestigativeBureau" => c.StartInvestigativeBureauProject(time),
-            _ => NationalAccounts.StartInfrastructure(c, NationalAccounts.Catalogue.Single(w => w.Key == key), time)
-        };
+        if (NationalAccounts.Catalogue.Any(w => w.Key == key && w.Repeatable))
+            return NationalAccounts.OrderWorks(c, key, 1, time);
+        Economy.Projects.DevelopmentProject? project = key == "InvestigativeBureau"
+            ? c.StartInvestigativeBureauProject(time)
+            : NationalAccounts.StartInfrastructure(c, NationalAccounts.Catalogue.Single(w => w.Key == key), time);
         return project == null ? null : $"Construction started / {project.Name}" + NationalAccounts.CheckContract(c, project);
     }
 }

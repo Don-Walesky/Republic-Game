@@ -41,7 +41,7 @@ public sealed partial class RepublicHost
             {
                 if (!CommitOffice(c, null, (nation, _) =>
                 {
-                    OfficeEconomy.Advance(nation, career.PlayedSeconds + delta);
+                    OfficeEconomy.Advance(nation, career.PlayedSeconds + delta, World.Countries);
                     return true;
                 }))
                 {
@@ -70,7 +70,7 @@ public sealed partial class RepublicHost
         if (c.LastElection is { } prior && time.UtcTimestamp <= prior.Boundary.UtcTimestamp)
             time = prior.Boundary.Add(TimeSpan.FromSeconds(1));
         var career = c.History.Career;
-        OfficeEconomy.Advance(c, career.PlayedSeconds + career.Remaining);
+        OfficeEconomy.Advance(c, career.PlayedSeconds + career.Remaining, World.Countries);
         if (c.RulingParty == null) return false;
         c.OppositionParty ??= new() { Name = "Civic Alliance", Support = 45 };
         var outgoing = c.RulingParty.Name;

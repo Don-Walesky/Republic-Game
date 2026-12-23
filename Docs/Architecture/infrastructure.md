@@ -55,3 +55,9 @@ The maintenance budget shows each twelve-hour cycle and the next two cycles of s
 * The public accounts committee demands clearance of each abandoned site. Clearance costs 2% of contract value and resolves the inquiry. It cannot restore the investment.
 * The opposition challenges a gap of more than two operating projects between the best-served and least-served districts. Each excess project costs one point of incumbent support at the ballot.
 * Each unresolved site also costs one point. The combined infrastructure penalty is capped at four points per election. District trust is evaluated separately. Dashboard projections update after changes and carry no extra penalties for viewing the report.
+
+## Concurrent commissioning
+
+Public works and hosted Works offer a single start and a two-site order for repeatable projects. A player may place further orders while other sites are active. Different types can run simultaneously. Minister requirements apply to every order. No changes were made to cabinet appointments. The investigative bureau, upgrades and legacy corridor retain single commissioning rules.
+
+The office checks the full cost before withdrawing once. Every site gets a new contract ID, a district, a contractor, its own remaining time and separate maintenance. A two-site order opens both projects at the same playing second. Local additional orders include the project list revision to reject stale confirmations. Hosted orders use the office action revision and receipt replay protection. Existing low-level single-project APIs still reject accidental duplicate starts.

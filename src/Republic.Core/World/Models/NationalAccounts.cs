@@ -13,6 +13,9 @@ public sealed partial class NationalAccounts
         string Effect, double Return, double Health, double Education,
         double Employment, double Years, DevelopmentProjectType? Requires = null)
     {
+        public bool Repeatable => !Requires.HasValue && Key != "InvestigativeBureau";
+        public bool Staffed(Country c) => Minister == "" || Minister.Split(" or ").Any(name =>
+            c.GetMinister(Enum.Parse<Cabinet.Models.CabinetPortfolio>(name))?.IsAppointed == true);
         public bool Commissioned(Country c) =>
             (Requires.HasValue || Key == "InvestigativeBureau") &&
             c.Projects.Any(p => p.Completed && p.ProjectType == Model.ProjectType);
@@ -122,6 +125,24 @@ public sealed partial class NationalAccounts
     public double Unemployment { get; set; } = 28;
     public double LifeExpectancy { get; set; } = 64;
 
+    internal static string? OrderWorks(Country c, string key, int quantity, Republic.Core.Time.RepublicTime now)
+    {
+        var w = Catalogue.FirstOrDefault(w => w.Key == key);
+        if (quantity is < 1 or > 2 || w == null || !w.Repeatable || !w.Staffed(c) ||
+            c.History.Career.Opposition || string.IsNullOrWhiteSpace(c.Id)) return null;
+        var price = quantity * w.Model.Cost;
+        if (!c.Treasury.TryWithdraw(price)) return null;
+        var delay = "";
+        for (var i = 0; i < quantity; i++)
+        {
+            var project = w.Model.NewContract(c, now, w.Duration);
+            AllocateSite(c, project);
+            delay = CheckContract(c, project);
+            c.Projects.Add(project);
+        }
+        return $"{quantity} x {w.Model.Name} funded for R{price:N0}. Each takes {w.Duration.TotalHours} active hours." + delay;
+    }
+
     internal static InfrastructureProject? StartInfrastructure(Country c, Works w, Republic.Core.Time.RepublicTime now)
     {
         if (w.Model is not InfrastructureProject model || w.Missing(c) != "" || w.Commissioned(c)) return null;
@@ -202,10 +223,16 @@ public sealed partial class NationalAccounts
             projects = Catalogue.Select(w =>
             {
                 var active = c.Projects.FirstOrDefault(p => p.ProjectType == w.Model.ProjectType && p.IsActive);
-                double cost = active?.Cost ?? w.Model.Cost;
+                double cost = w.Model.Cost;
+                var parallel = c.Projects.Where(p => p.ProjectType == w.Model.ProjectType && p.IsActive)
+                    .Select(p => $"{Location(p)} / {p.Contractor ?? "Unrecorded"} / {Remaining(c, p) / 3600d:0.##} hours remaining").ToArray();
                 double output = Math.Round(w.Return * cost);
                 var delay = Delay(c, w.Duration);
                 return new { key = w.Key, title = w.Model.Name, cost, hours = w.Duration.TotalHours,
+                    repeatable = w.Repeatable, parallel, revision = c.Projects.Count,
+                    pair_hdi = Index(c, 2 * output, 2 * w.Health, 2 * w.Education),
+                    pair_unemployment = Math.Max(0, Unemployment - 2 * w.Employment),
+                    pair_life = Math.Clamp(LifeExpectancy + 2 * w.Years, 30, 95),
                     delay_hours = delay / 3600d, upkeep = Fee(cost), minister = w.Minister,
                     effect = w.Effect, output, hdi = Index(c, output, w.Health, w.Education), active = active != null,
                     remaining = active == null ? 0 : Remaining(c, active),

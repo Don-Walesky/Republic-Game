@@ -3115,7 +3115,8 @@ func apply_state(state: Dictionary) -> void:
 	# 4. Bottom Dock: Projects & Ticker
 	if active_project_label:
 		var proj := str(state.get("active_project", "None"))
-		active_project_label.text = "Active Project: " + proj
+		var total := _active_works_count(state)
+		active_project_label.text = "%d active projects / Public works" % total if total > 1 else "Active Project: " + proj
 	if status_ticker_label:
 		var latest_result := str(state.get("latest_decision_result", ""))
 		if latest_result.is_empty():
@@ -6942,7 +6943,19 @@ func is_capital_project_card_visible() -> bool:
 func _on_city_scenery_project_marker_clicked(project_name: String, is_active: bool, _marker_id: String) -> void:
 	show_capital_project_card(project_name, is_active)
 
+func _active_works_count(state: Dictionary) -> int:
+	var total := 0
+	var report = state.get("national_accounts")
+	if report is Dictionary:
+		for item in report.get("projects", []):
+			total += item.get("parallel", []).size()
+	return total
+
 func _on_active_project_marker_pressed() -> void:
+	if _active_works_count(latest_state) > 1:
+		close_all_modals()
+		journal.open("Public works")
+		return
 	var proj := str(latest_state.get("active_project", "National Highway System"))
 	show_capital_project_card(proj, true)
 

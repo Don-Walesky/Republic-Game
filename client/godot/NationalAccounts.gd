@@ -27,12 +27,24 @@ static func links(book) -> void:
 		book.button(row, "Development", book.open.bind("Public works"), 20)
 		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
 
+static func business(book) -> void:
+	var market: Dictionary = book.state.national_accounts.get("economy", {}).get("market", {})
+	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
+	for group in market.get("groups", []):
+		book.section(group.title)
+		for line in group.lines:
+			book.line(line, MUTED, 21)
+	book.section("Tax administration and industry rates")
+	for option in market.get("options", []):
+		book.button(book.body, option.text, review_policy.bind(book, option), 20)
+
 static func revenue(book) -> void:
 	var data: Dictionary = book.state.national_accounts.get("economy", {})
 	if data.is_empty():
 		book.button(book.body, "Update revenue report", book.submit.bind({"action":"refresh_governance"}))
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
+	book.button(book.body, "Business and tax administration", book.open.bind("Business"), 20)
 	for group in data.groups:
 		book.section(group.title)
 		for line in group.lines:
@@ -110,8 +122,10 @@ static func works(book) -> void:
 		book.section(item.title + "    /    " + money(item.cost))
 		book.line(item.effect, MUTED, 21)
 		if item.active:
-			book.line("Funded    •    %.1f hours of play remaining    •    No balance due" % (item.remaining / 3600.0), GREEN, 21)
-			continue
+			for site in item.get("parallel", ["In progress"]):
+				book.line(site, GREEN, 21)
+			if not item.get("repeatable", false):
+				continue
 		if item.commissioned:
 			book.line("Operational", GREEN)
 			continue
@@ -129,6 +143,8 @@ static func works(book) -> void:
 			book.line("Funding shortfall    " + money(item.cost - book.state.treasury_balance), RED)
 		else:
 			book.button(book.body, "Review investment    •    " + money(item.cost), review_project.bind(book, item.key), 21)
+			if item.get("repeatable", false) and 2 * item.cost <= book.state.treasury_balance:
+				book.button(book.body, "Start two together / " + money(2 * item.cost), review_project.bind(book, item.key, 2), 21)
 
 static func review_management(book, option: Dictionary) -> void:
 	if option.cost > book.state.treasury_balance:
@@ -139,20 +155,31 @@ static func review_management(book, option: Dictionary) -> void:
 static func outlook(data: Dictionary, item: Dictionary) -> String:
 	return "Unemployment %.2f%% to %.2f%%    /    Life expectancy %.2f to %.2f years" % [data.get("unemployment", 28), item.get("unemployment", 28), data.get("life_expectancy", 64), item.get("life_expectancy", 64)]
 
-static func review_project(book, key: String) -> void:
+static func review_project(book, key: String, quantity := 1) -> void:
 	var data: Dictionary = book.state.get("national_accounts", {})
 	for item in data.get("projects", []):
 		if item.key != key: continue
 		var cash := float(book.state.treasury_balance)
-		if item.active or item.commissioned or item.cost > cash or item.get("requires", "") != "":
+		if ((item.active or quantity > 1) and not item.get("repeatable", false)) or item.commissioned or item.cost * quantity > cash or item.get("requires", "") != "":
 			book.notice.text = "Project unavailable. Check active works and available funds."
 			return
+		if quantity == 2:
+			item = item.duplicate(true)
+			item.cost *= 2
+			item.output *= 2
+			item.upkeep *= 2
+			item.hdi = item.pair_hdi
+			item.unemployment = item.pair_unemployment
+			item.life_expectancy = item.pair_life
 		var terms := "Pay %s in full now. No further construction balance.\nTreasury    %s → %s\n\nAfter %d hours of play    •    %s\nEstimated annual GDP    %s → %s\nSimulated HDI    %.6f → %.6f" % [money(item.cost), money(cash), money(cash-item.cost), int(item.hours), item.effect, money(data.gdp), money(data.gdp+item.output), data.hdi, item.hdi]
 		terms += "\n" + outlook(data, item)
 		terms += "\nOptional maintenance %s every 12 active hours." % money(item.get("upkeep", 0))
 		if item.get("delay_hours", 0) > 0:
 			terms += "\nContractor delay adds %.2f hours. Replace the contractor after funding to restore the schedule." % item.delay_hours
 		var payload := {"action":"start_project", "project_type":key, "confirmed":true}
+		if item.get("repeatable", false) and (item.active or quantity > 1):
+			payload.project_type = "build/%s/%d/%d" % [key, quantity, item.revision]
+			terms = ("Start two projects together.\n" if quantity == 2 else "Start another project alongside existing works.\n") + terms
 		if key == "InvestigativeBureau": payload.action = "commission_investigative_bureau"
 		else: terms += "\nOpen tender    •    Corruption index −3 points, subject to the zero floor."
 		book.confirm_order(item.title, terms, payload)

@@ -30,3 +30,16 @@ An appointed Finance Minister leads the review, with central bank staff as fallb
 Population starts from the country profile with a modeled 48% urban share. Births less deaths and net migration change the national total. Internal movement changes urban share only. Migration represents a balance with the wider world. It does not transfer people directly between human players.
 
 The service report estimates inherited provision from starting population. It adds condition-weighted facilities and applies relevant ministry funding. A R480,000 housing project takes 20 active hours and serves 120,000 urban residents at full condition. Hospitals, schools, roads, power and water also contribute capacity. The infrastructure register separately counts commissioned national projects, excluding inherited provision.
+
+## Business and tax administration
+
+Open Revenue and monetary policy and choose Business and tax administration. In a hosted office use the Business tab. The business population is modeled in aggregate across agriculture, manufacturing, technology, resources and services. These industry accounts coexist with named investors. A new country starts with 12,000 firms across the five sectors. The model uses the same initial mix for legacy saves when first loaded.
+
+* Commercial loan pricing starts from the MPR. A bank margin, informality, excess inflation and recent defaults raise the rate. Daily lending, principal payments, interest and write-offs are bank flows. Business capital and loans do not enter the treasury.
+* Each active day updates business formation, bankruptcy, employment, approval, registration, investment and annual output. Informal businesses still support jobs. Credit access and tax collections are lower when the informal share grows.
+* Investment responds to confidence, stability, corruption, taxes, loan pricing and accepted international business proposals. Hosted countries compete against average peer attractiveness. The local reference is 50. Foreign capital comes from an external investor pool, with no direct transfers between government treasuries.
+* Sector rates can differ from the national corporate rate by up to ten percentage points in steps of two. The operating statement weights industries by employment. Income and company tax collection depends on registration and compliance. Higher tax pressure and corruption reduce compliance.
+* Appoint one revenue commissioner per term. Amina Bello prioritizes audit recovery and compliance. Daniel Obi prioritizes registration. Enhanced enforcement adds R12,000 per active hour until disabled.
+* Only unpaid tax on registered company profits accrues to the audit ledger. An audit costs R25,000, reduces approval by half a point and starts a six-hour cooldown. It recovers 65% with Bello or 45% with Obi. Recovery reduces that sector's outstanding balance immediately. The confirmation shows gross recovery before the audit fee. No hourly settlement can pay that recovery a second time.
+
+All economic coefficients are game balance assumptions. Compare long campaigns under different rates, enforcement levels and credit conditions before tuning.

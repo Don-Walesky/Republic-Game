@@ -96,7 +96,8 @@ public sealed partial class OfficeEconomy
         Group("Next active hour", $"Settlement in {Hour - played % Hour} seconds of play / Treasury R{c.Treasury.Balance:N2}",
             $"Gross revenue R{next.Gross:N2} / Spending R{next.Spending:N2} / Operating balance R{next.Net:N2}",
             $"Unpaid obligations R{Arrears:N2} / Projected treasury R{Math.Max(0, c.Treasury.Balance + next.Net - Arrears):N2}",
-            $"Income tax {c.TaxPolicy.IncomeTaxRate:P1} / R{next.Income:N2}    Corporate tax {c.TaxPolicy.CorporateTaxRate:P1} / R{next.Corporate:N2}",
+            $"Income tax {c.TaxPolicy.IncomeTaxRate:P1} / R{next.Income:N2}    National corporate rate {c.TaxPolicy.CorporateTaxRate:P1} / R{next.Corporate:N2}",
+            $"Registered payroll collected {Market.PayrollCoverage(c):P1} / Effective profit tax {Market.EffectiveTax(c):P2} / Audit recoveries R{Market.AuditReceipts:N2} settled separately",
             $"Customs {c.TaxPolicy.ImportTariffRate:P1} / R{next.Duties:N2}    Global firms R{next.Firms:N2}    Revenue programs R{next.Programs:N2}",
             $"Works contribute R{next.InfrastructureTax:N2} of the taxes above through annual output. Enterprise and policy output also enter GDP.",
             $"Ministries R{next.Ministries:N2} / Debt service R{next.Debt:N2}. Asset maintenance is billed separately on its own schedule.");
@@ -122,7 +123,7 @@ public sealed partial class OfficeEconomy
             $"{s.Name} / Demand {s.Demand:N0} / Capacity {s.Capacity:N0} / Shortage {Math.Max(0, s.Demand - s.Capacity):N0}").ToArray());
         Group("Operating history", Statements.Select(s =>
             $"Hour {s.Hour} / Operating balance R{s.Net:N2} / Separate trade cash R{s.Sales - s.Purchases:N2}").ToArray());
-        return new { groups, next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
+        return new { groups, market = Market.Report(c), next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
             options = Options(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray() };
     }
 }
