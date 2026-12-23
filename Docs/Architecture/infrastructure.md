@@ -9,6 +9,7 @@ Use Public works in the presidential journal or Works in a hosted office. Constr
 | 12 | Community school |
 | 16 | Highway widening after road delivery |
 | 18 | Safe drinking water |
+| 20 | Affordable housing for 120,000 urban residents |
 | 22 | Emergency wards after hospital delivery |
 | 24 | National roads |
 | 30 | Grid upgrade after power plant delivery |

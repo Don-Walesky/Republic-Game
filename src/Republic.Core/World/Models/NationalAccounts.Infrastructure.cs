@@ -108,6 +108,7 @@ public sealed partial class NationalAccounts
             ["Power"] = [DevelopmentProjectType.PowerPlant, DevelopmentProjectType.RenewableEnergy],
             ["Healthcare"] = [DevelopmentProjectType.TeachingHospital],
             ["Education"] = [DevelopmentProjectType.School, DevelopmentProjectType.University],
+            ["Housing"] = [DevelopmentProjectType.Housing],
             ["Drinking water"] = [DevelopmentProjectType.Water]
         };
         Group("Service shortages", gaps.Select(pair => {

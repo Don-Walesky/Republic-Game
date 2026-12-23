@@ -41,7 +41,7 @@ func click(prefix: String) -> bool:
 
 func settle() -> void:
 	var until := Time.get_ticks_msec() + 45000
-	while not current_scene.office_directive_id.is_empty() and Time.get_ticks_msec() < until:
+	while (not current_scene.office_directive_id.is_empty() or (current_scene.last_cli_pid > 0 and OS.is_process_running(current_scene.last_cli_pid))) and Time.get_ticks_msec() < until:
 		await create_timer(0.15).timeout
 	print("Receipt ", book.notice.text)
 
@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -90,7 +90,7 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	var initial: Dictionary = book.state.duplicate(true)
-	check(initial.national_accounts.projects.size() == 25, "25 quoted works")
+	check(initial.national_accounts.projects.size() == 26, "26 quoted works")
 	office._initiate_project("Roads")
 	await inspect("Authorization")
 	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
@@ -145,5 +145,13 @@ func run() -> void:
 		await inspect(operation)
 		check(book.page == "Review decision", operation + " requires authorization")
 		click("Return to")
+	book.open("National accounts")
+	click("Revenue and monetary policy")
+	check(book.page == "Revenue" and book.state.national_accounts.economy.closedHour == 24, "24 operating statements")
+	click("Hold MPR")
+	click("Authorize")
+	await settle()
+	book.open("Revenue")
+	check(not book.state.national_accounts.economy.options.any(func(o): return o.key.begins_with("economy/mpr/")), "Rate meeting closes after vote")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(25, quotes.Length);
+        Assert.Equal(26, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -352,6 +352,131 @@ public sealed class HostedGovernanceTests : IDisposable
         Act("north", "home-manage", offer.GetProperty("target").GetString());
         Assert.All(CountryOf("north").Projects, p => Assert.True(p.MaintenancePlan));
         Assert.Equal(1500, Read("north").GetProperty("infrastructureReport").GetProperty("forecast").GetDouble());
+    }
+
+    private Country Populated(string id)
+    {
+        var c = CountryOf(id);
+        c.Profile = c.Profile with { Population = 10_000_000 };
+        return c;
+    }
+
+    [Fact]
+    public void HourlyBudgetIsAtomicAndDeliversOnceAcrossRestart()
+    {
+        var c = Populated("north");
+        c.History.Career.PlayedSeconds = 3595;
+        var cash = c.Treasury.Balance;
+        Tick(1);
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 6 });
+        Assert.Null(_host.ActiveOffice("north"));
+        Assert.Equal(cash, CountryOf("north").Treasury.Balance);
+        Assert.Empty(CountryOf("north").Accounts.Economy.Statements);
+        _host.SaveFilePath = _path;
+        Tick(6);
+        Tick(6);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        var statement = Assert.Single(c.Accounts.Economy.Statements);
+        Assert.True(statement.Gross > statement.Spending);
+        Assert.Equal(cash + statement.Net, c.Treasury.Balance, 2);
+        OfficeEconomy.Advance(c, 3600);
+        Assert.Single(c.Accounts.Economy.Statements);
+    }
+
+    [Fact]
+    public void OperatingDeficitRecordsUnpaidBillsAndRepaysThem()
+    {
+        var c = Populated("north");
+        c.Treasury.Withdraw(c.Treasury.Balance);
+        c.GDP = c.QuarterlyImports = 0;
+        OfficeEconomy.Advance(c, 3600);
+        var economy = c.Accounts.Economy;
+        Assert.Equal(0, c.Treasury.Balance);
+        Assert.True(economy.Arrears > 0);
+        var due = economy.Arrears;
+        c.AdditionalQuarterlyRevenue = 10_000_000_000;
+        OfficeEconomy.Advance(c, 7200);
+        Assert.Equal(0, economy.Arrears);
+        Assert.Equal(economy.Statements[0].Net - due, c.Treasury.Balance, 2);
+    }
+
+    [Fact]
+    public void FinanceMeetingAffectsCreditProfitsAndInvestorCapital()
+    {
+        foreach (var id in new[] { "north", "south" })
+        {
+            var c = Populated(id);
+            c.PrivateInvestors.Add(new() { Id = "mill", CapitalCapacity = 1000000 });
+            c.AppointMinister(new Republic.Core.Cabinet.Models.Minister {
+                Name = "Musa", Portfolio = Republic.Core.Cabinet.Models.CabinetPortfolio.Finance });
+            Assert.Contains("Musa recommends", Read(id).GetProperty("economy").ToString());
+            var step = id == "north" ? -1 : 1;
+            Act(id, "home-economy", $"economy/mpr/{step}/0/450");
+            Assert.DoesNotContain("economy/mpr/", Read(id).GetProperty("economy").ToString());
+            OfficeEconomy.Advance(CountryOf(id), 21600);
+            Assert.Contains("economy/mpr/", Read(id).GetProperty("economy").ToString());
+        }
+        var n = CountryOf("north");
+        var s = CountryOf("south");
+        Assert.True(n.Accounts.Economy.Statements[0].Corporate > s.Accounts.Economy.Statements[0].Corporate);
+        Assert.True(n.PrivateInvestors.Single().CapitalCapacity > s.PrivateInvestors.Single().CapitalCapacity);
+        Assert.True(n.InflationRate > s.InflationRate);
+    }
+
+    [Fact]
+    public void HousingRelievesPressureAndPopulationDoesNotDoubleCountUrbanMovers()
+    {
+        var n = Populated("north");
+        var s = Populated("south");
+        Act("north", "home-build", "Housing");
+        n = CountryOf("north");
+        OfficeEconomy.Advance(n, 86400);
+        for (var i = 1; i <= 24; i++) OfficeEconomy.Advance(s, i * 3600);
+        var economy = n.Accounts.Economy;
+        Assert.Equal(24, economy.Statements.Count);
+        Assert.True(economy.UrbanShare > .48);
+        Assert.Equal(10000000 + economy.BirthsLessDeaths + economy.NetMigration, n.Profile.Population);
+        Assert.True(economy.Statements[0].Capacity > s.Accounts.Economy.Statements[0].Capacity);
+        Assert.True(economy.Statements[0].InfrastructureTax > 0);
+        Assert.True(economy.Statements[0].Gross > s.Accounts.Economy.Statements[0].Gross);
+    }
+
+    [Fact]
+    public void TradeCashFlowsAreReportedWithoutPayingTheSaleTwice()
+    {
+        Populated("north");
+        Populated("south");
+        Act("north", "produce");
+        Act("north", "list");
+        Act("south", "buy", "north");
+        var c = CountryOf("north");
+        var cash = c.Treasury.Balance;
+        Assert.Equal(5000000, CountryOf("south").Accounts.Economy.ImportPurchases);
+        OfficeEconomy.Advance(c, 7200);
+        var hours = c.Accounts.Economy.Statements;
+        Assert.Equal(5000000, hours[1].Sales);
+        Assert.Equal(0, hours[0].Sales);
+        Assert.Equal(cash + hours.Sum(h => h.Net), c.Treasury.Balance, 2);
+    }
+
+    [Fact]
+    public void TaxAndBudgetDecisionsChangeTheAssessmentAndQuarterlyProjection()
+    {
+        Populated("north");
+        var reference = Populated("south");
+        Act("north", "home-economy", "economy/income/1/2500");
+        Act("north", "home-economy", "economy/education/1/350000000");
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 3600);
+        OfficeEconomy.Advance(reference, 3600);
+        var actual = c.Accounts.Economy.Statements.Single();
+        var baseline = reference.Accounts.Economy.Statements.Single();
+        Assert.True(actual.Income > baseline.Income);
+        Assert.True(actual.Capacity > baseline.Capacity);
+        Assert.True(actual.Ministries > baseline.Ministries);
+        Assert.Equal(actual.Gross * 2160, QuarterlyForecast.For(c).Revenue, 2);
     }
 
     private void Tick(ulong tick)

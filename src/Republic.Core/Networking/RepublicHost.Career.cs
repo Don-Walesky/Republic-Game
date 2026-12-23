@@ -36,11 +36,12 @@ public sealed partial class RepublicHost
                     return null;
                 }
             }
-            else if (delta > 0 && NationalAccounts.NeedsCheckpoint(c, delta))
+            else if (delta > 0 && (NationalAccounts.NeedsCheckpoint(c, delta) ||
+                career.PlayedSeconds / 3600 != (career.PlayedSeconds + delta) / 3600))
             {
                 if (!CommitOffice(c, null, (nation, _) =>
                 {
-                    NationalAccounts.Advance(nation, career.PlayedSeconds + delta);
+                    OfficeEconomy.Advance(nation, career.PlayedSeconds + delta);
                     return true;
                 }))
                 {
@@ -69,7 +70,7 @@ public sealed partial class RepublicHost
         if (c.LastElection is { } prior && time.UtcTimestamp <= prior.Boundary.UtcTimestamp)
             time = prior.Boundary.Add(TimeSpan.FromSeconds(1));
         var career = c.History.Career;
-        NationalAccounts.Advance(c, career.PlayedSeconds + career.Remaining);
+        OfficeEconomy.Advance(c, career.PlayedSeconds + career.Remaining);
         if (c.RulingParty == null) return false;
         c.OppositionParty ??= new() { Name = "Civic Alliance", Support = 45 };
         var outgoing = c.RulingParty.Name;

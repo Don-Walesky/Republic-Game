@@ -125,7 +125,9 @@ public sealed class TradeProposal
     {
         ArgumentNullException.ThrowIfNull(fromCountry);
         ArgumentNullException.ThrowIfNull(toCountry);
-        return Accept(fromCountry.Treasury, toCountry.Treasury);
+        if (!Accept(fromCountry.Treasury, toCountry.Treasury)) return false;
+        Models.OfficeEconomy.Trade(toCountry, fromCountry, Amount);
+        return true;
     }
 
     /// <summary>

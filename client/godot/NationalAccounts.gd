@@ -27,7 +27,30 @@ static func links(book) -> void:
 		book.button(row, "Development", book.open.bind("Public works"), 20)
 		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
 
+static func revenue(book) -> void:
+	var data: Dictionary = book.state.national_accounts.get("economy", {})
+	if data.is_empty():
+		book.button(book.body, "Update revenue report", book.submit.bind({"action":"refresh_governance"}))
+		return
+	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
+	for group in data.groups:
+		book.section(group.title)
+		for line in group.lines:
+			book.line(line, MUTED, 21)
+		if group.title == "Monetary policy rate":
+			for option in data.options:
+				if option.key.begins_with("economy/mpr/"):
+					book.button(book.body, option.text, review_policy.bind(book, option), 20)
+	book.section("Tax and ministry decisions")
+	for option in data.options:
+		if not option.key.begins_with("economy/mpr/"):
+			book.button(book.body, option.text, review_policy.bind(book, option), 20)
+
+static func review_policy(book, option: Dictionary) -> void:
+	book.confirm_order("Economic policy", option.text, {"action":"start_project", "project_type":"manage/" + option.key, "confirmed":true})
+
 static func report(book) -> void:
+	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 21)
 	var data: Dictionary = book.state.national_accounts
 	var delta := float(data.change)
 	if data.has("quarterly_budget"):

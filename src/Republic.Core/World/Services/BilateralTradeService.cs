@@ -361,6 +361,9 @@ public sealed class BilateralTradeService : IBilateralTradeService
                 return (false, $"Atomic execution failed and was rolled back cleanly: {ex.Message}. Zero assets transferred.", existing);
             }
 
+            if (existing.CurrencyPayment > 0) OfficeEconomy.Trade(target, proposer, existing.CurrencyPayment);
+            if (existing.CurrencyPayment < 0) OfficeEconomy.Trade(proposer, target, -existing.CurrencyPayment);
+
             // Update status and cycle obligations
             var remainingCycles = existing.RemainingDeliveryCycles - 1;
             var isContractFinished = !existing.IsRecurring || remainingCycles <= 0;
@@ -591,6 +594,8 @@ public sealed class BilateralTradeService : IBilateralTradeService
                 proposer.Inventory.Add(contract.RequestedResourceType, contract.RequestedQuantity);
             }
 
+            if (contract.CurrencyPayment > 0) OfficeEconomy.Trade(target, proposer, contract.CurrencyPayment);
+            if (contract.CurrencyPayment < 0) OfficeEconomy.Trade(proposer, target, -contract.CurrencyPayment);
             var remaining = contract.RemainingDeliveryCycles - 1;
             var isDone = remaining <= 0;
             var updated = contract with

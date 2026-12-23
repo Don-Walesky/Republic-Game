@@ -6181,11 +6181,21 @@ func _review_economic_policy(title: String, terms: String, request: Dictionary) 
 	request.confirmed = true
 	journal.confirm_order(title, terms, request)
 
+func _review_rate(step: int) -> void:
+	close_all_modals()
+	journal.open("Revenue")
+	var economy: Dictionary = journal.state.get("national_accounts", {}).get("economy", {})
+	for option in economy.get("options", []):
+		if option.key.begins_with("economy/mpr/%d/" % step):
+			preload("res://NationalAccounts.gd").review_policy(journal, option)
+			return
+	journal.notice.text = "Rate change unavailable. Check the meeting schedule and rate limits."
+
 func _on_rate_hike_pressed() -> void:
-	_review_economic_policy("Raise the benchmark rate", "Raise rates by 0.5 percentage points. Higher credit costs can ease inflation but slow investment. No upfront treasury charge. Estimated annual GDP falls by 0.025% of opening GDP for a full half-point move.", {"action":"central_bank","operation":"rate_hike","value":0.5})
+	_review_rate(1)
 
 func _on_rate_cut_pressed() -> void:
-	_review_economic_policy("Lower the benchmark rate", "Cut rates by 0.5 percentage points. Cheaper credit supports investment but risks inflation. No upfront treasury charge. Estimated annual GDP rises by 0.025% of opening GDP for a full half-point move.", {"action":"central_bank","operation":"rate_cut","value":0.5})
+	_review_rate(-1)
 
 func _on_regime_managed_pressed() -> void:
 	_review_economic_policy("Managed float", "No upfront charge. Intervention to limit exchange rate swings may draw down foreign reserves.", {"action":"forex_decision","currency_regime":"ManagedFloat"})

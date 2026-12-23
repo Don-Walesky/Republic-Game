@@ -62,6 +62,8 @@ public sealed partial class RepublicHost
         foreach (var (portfolio, name) in Nominees)
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var option in c.Accounts.Economy.Options(c))
+            yield return Offer(c, "Revenue", "home-economy", option.Text, option.Key);
         foreach (var option in NationalAccounts.Management(c))
             yield return Offer(c, option.Key.StartsWith("site/") || option.Key.StartsWith("clear/") ? "Infrastructure" : "Works", "home-manage", option.Text, option.Key);
         foreach (var w in NationalAccounts.Catalogue)
@@ -136,6 +138,7 @@ public sealed partial class RepublicHost
         }
         if (action.Verb is "home-meet" or "home-delegate")
             return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb == "home-economy") return c.Accounts.Economy.Decide(c, key);
         if (action.Verb == "home-manage") return NationalAccounts.Manage(c, key);
         if (action.Verb != "home-build") return null;
         Economy.Projects.DevelopmentProject? project = key switch

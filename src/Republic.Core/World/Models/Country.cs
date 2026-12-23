@@ -2044,6 +2044,7 @@ public sealed class Country
             }
 
             seller.Treasury.Deposit(terms.Price);
+            OfficeEconomy.Trade(seller, buyer, terms.Price);
             buyer.Inventory.Add(terms.ResourceType, terms.Quantity);
 
             var completed = agreement with

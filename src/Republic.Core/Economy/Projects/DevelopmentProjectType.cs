@@ -87,5 +87,6 @@ public enum DevelopmentProjectType
     HospitalUpgrade = 23,
     AirportUpgrade = 24,
     LegacyCorridor = 25,
+    Housing = 26,
 
 }

@@ -1,0 +1,151 @@
+namespace Republic.Core.World.Models;
+
+using Republic.Core.Cabinet.Models;
+using Republic.Core.Economy.Projects;
+
+public sealed record OperatingStatement(long Hour, double Income, double Corporate, double Duties,
+    double Firms, double Programs, double Ministries, double Debt, double Credit, double Capacity,
+    double InfrastructureTax, double Sales, double Purchases)
+{
+    public double Gross => Income + Corporate + Duties + Firms + Programs;
+    public double Spending => Ministries + Debt;
+    public double Net => Math.Round(Gross - Spending, 2);
+}
+
+// Active presidency time is separate from the legacy simulation calendar.
+public sealed partial class OfficeEconomy
+{
+    private const int Hour = 3600;
+    private const int QuarterHours = 90 * 24;
+    public double Arrears { get; set; }
+    public double Receipts { get; set; }
+    public double Paid { get; set; }
+    public double ExportSales { get; set; }
+    public double ImportPurchases { get; set; }
+    public double LastCashChange { get; set; }
+    public List<OperatingStatement> Statements { get; init; } = [];
+    public long? BasePopulation { get; set; }
+    public double UrbanShare { get; set; } = .48;
+    public long BirthsLessDeaths { get; set; }
+    public long NetMigration { get; set; }
+    public long RuralToUrban { get; set; }
+    public long LastMeeting { get; set; } = -1;
+    public string LastDecision { get; set; } = "";
+
+    internal static void Trade(Country seller, Country buyer, double price)
+    {
+        seller.Accounts.Economy.ExportSales += price;
+        buyer.Accounts.Economy.ImportPurchases += price;
+    }
+
+    public static void Advance(Country c, long checkpoint)
+    {
+        var played = c.History.Career.PlayedSeconds;
+        if (checkpoint <= played) return;
+        var economy = c.Accounts.Economy;
+        // Start from the saved play clock. Upgrading an old save never pays historical hours.
+        for (var hour = played / Hour + 1; hour <= checkpoint / Hour; hour++)
+        {
+            var at = hour * Hour;
+            NationalAccounts.Advance(c, at - 1);
+            if (c.Profile.Population > 0) economy.CloseHour(c, hour);
+            NationalAccounts.Advance(c, at);
+        }
+        NationalAccounts.Advance(c, checkpoint);
+    }
+
+    private sealed record Service(string Name, double Demand, double Capacity)
+    {
+        public double Coverage => Demand <= 0 ? 1 : Math.Clamp(Capacity / Demand, 0, 1);
+    }
+
+    private Service[] Services(Country c)
+    {
+        var n = c.Profile.Population;
+        var initial = BasePopulation ?? n;
+        var budget = c.MinistryBudget;
+        double Units(params DevelopmentProjectType[] types) => c.Projects
+            .Where(p => p.Completed && types.Contains(p.ProjectType)).Sum(p => p.Condition / 100d);
+        double Funding(double amount, double baseline) => Math.Clamp(1 + .25 * (amount / baseline - 1), .75, 1.25);
+        var publicWorks = Funding(budget.InfrastructureAllocation, 600_000_000);
+        return [
+            new("Urban housing", n * UrbanShare, initial * .45 + 120000 * Units(DevelopmentProjectType.Housing)),
+            new("School places", n * .22, (initial * .204 + 45000 * Units(DevelopmentProjectType.School) +
+                25000 * Units(DevelopmentProjectType.University)) * Funding(budget.EducationAllocation, 350_000_000)),
+            new("Healthcare", n, (initial * .92 + 350000 * Units(DevelopmentProjectType.TeachingHospital) +
+                160000 * Units(DevelopmentProjectType.HospitalUpgrade)) * Funding(budget.HealthcareAllocation, 400_000_000)),
+            new("Power", n * (.8 + .5 * UrbanShare), (initial * .96 + 500000 * Units(DevelopmentProjectType.PowerPlant,
+                DevelopmentProjectType.RenewableEnergy) + 180000 * Units(DevelopmentProjectType.GridUpgrade)) * publicWorks),
+            new("Road access", n * (.65 + .8 * UrbanShare), (initial * .97 + 300000 * Units(DevelopmentProjectType.Road,
+                DevelopmentProjectType.HighSpeedRail) + 120000 * Units(DevelopmentProjectType.RoadUpgrade)) * publicWorks),
+            new("Clean water", n, (initial * .94 + 240000 * Units(DevelopmentProjectType.Water,
+                DevelopmentProjectType.IrrigationDam)) * publicWorks)
+        ];
+    }
+
+    internal QuarterlyForecast Forecast(Country c)
+    {
+        var estimate = Quote(c, 0);
+        return new(Math.Round(estimate.Gross * QuarterHours, 2),
+            c.MinistryBudget.TotalQuarterlyExpenditures + c.Debt.QuarterlyDebtService);
+    }
+
+    private OperatingStatement Quote(Country c, long hour)
+    {
+        var tax = c.TaxPolicy;
+        var capacity = Services(c).Average(s => s.Coverage);
+        var credit = Math.Clamp(1 + (4.5 - c.CentralBank.BenchmarkInterestRate) * .025 +
+            (c.BusinessConfidence.Score - 65) / 500 - Math.Max(0, c.InflationRate - 4) * .01, .4, 1.25);
+        var productivity = .7 + .3 * capacity;
+        var employment = Math.Clamp((100 - c.Accounts.Unemployment) / 72, 0, 1.25);
+        var population = c.Profile.Population / (double)Math.Max(1, BasePopulation ?? c.Profile.Population);
+        var wage = .15 * tax.IncomeTaxRate * employment * Math.Clamp(population, .75, 1.25);
+        var profits = .10 * tax.CorporateTaxRate * credit;
+        double PerHour(double quarterly) => Math.Round(quarterly / QuarterHours, 2);
+        // GDP is annual. Apply the existing wage and profit shares to one quarter of it.
+        var output = c.GDP / 4 * productivity;
+        return new(hour, PerHour(output * wage), PerHour(output * profits),
+            PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
+            PerHour(c.AdditionalQuarterlyRevenue), PerHour(c.MinistryBudget.TotalQuarterlyExpenditures),
+            PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
+            PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases);
+    }
+
+    private void CloseHour(Country c, long hour)
+    {
+        BasePopulation ??= c.Profile.Population;
+        var statement = Quote(c, hour);
+        var gross = Math.Round(statement.Gross, 2);
+        var due = Math.Round(statement.Spending + Arrears, 2);
+        LastCashChange = Math.Max(-c.Treasury.Balance, Math.Round(gross - due, 2));
+        var paid = gross - LastCashChange;
+        if (LastCashChange > 0) c.Treasury.Deposit(LastCashChange);
+        else if (LastCashChange < 0) c.Treasury.Withdraw(-LastCashChange);
+        Arrears = Math.Round(due - paid, 2);
+        Receipts += gross;
+        Paid += paid;
+        Statements.Insert(0, statement);
+        if (Statements.Count > 24) Statements.RemoveAt(24);
+        ExportSales = ImportPurchases = 0;
+        foreach (var investor in c.PrivateInvestors.Where(i => i.InvestorType != "ForeignDirectInvestor"))
+            investor.CapitalCapacity = Math.Max(0, investor.CapitalCapacity * (1 + (statement.Credit - 1) / 1000));
+        if (hour % 24 == 0) PopulationDay(c, statement);
+    }
+
+    private void PopulationDay(Country c, OperatingStatement statement)
+    {
+        var n = c.Profile.Population;
+        BirthsLessDeaths = (long)Math.Round(n * Math.Clamp(.012 + (c.Accounts.LifeExpectancy - 64) * .0002, .002, .03) / 360);
+        NetMigration = (long)Math.Round(n * Math.Clamp((statement.Capacity - .94) * .12 +
+            (statement.Credit - 1) * .03 + (28 - c.Accounts.Unemployment) * .0005 +
+            (c.HappinessRating - 50) * .00015, -.025, .025) / 360);
+        var next = Math.Max(1, n + BirthsLessDeaths + NetMigration);
+        RuralToUrban = (long)Math.Round(next * (1 - UrbanShare) * .03 / 360);
+        UrbanShare = Math.Clamp(UrbanShare + RuralToUrban / (double)next, .1, .95);
+        c.Profile = c.Profile with { Population = next };
+        c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment + (1 - statement.Credit) * .4 +
+            (.94 - statement.Capacity) * .2, 0, 100);
+        c.HappinessRating = Math.Clamp(c.HappinessRating + (statement.Capacity - .95) * 5 -
+            (Arrears > 0 ? 1 : 0), 0, 100);
+    }
+}

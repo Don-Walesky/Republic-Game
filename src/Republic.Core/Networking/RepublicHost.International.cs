@@ -97,6 +97,13 @@ public sealed partial class RepublicHost
         {
             payer.Withdraw(payment);
             receiver.Deposit(payment);
+            if ((t.OfferedQuantity > 0 || t.RequestedQuantity > 0) &&
+                World.Countries.FirstOrDefault(c => c.Id == t.ProposerCountryId) is { } first &&
+                World.Countries.FirstOrDefault(c => c.Id == t.TargetCountryId) is { } second)
+            {
+                if (t.CurrencyPayment >= 0) Republic.Core.World.Models.OfficeEconomy.Trade(second, first, payment);
+                else Republic.Core.World.Models.OfficeEconomy.Trade(first, second, payment);
+            }
         }
         if (t.OfferedQuantity > 0)
         {

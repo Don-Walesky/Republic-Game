@@ -73,6 +73,8 @@ public sealed partial class NationalAccounts
             TimeSpan.FromHours(22), "", "Infrastructure condition +2 points", 0.09, 0.004, 0.001, 0.07, 0.23, DevelopmentProjectType.TeachingHospital),
         new("AirportUpgrade", new InfrastructureProject { Kind = DevelopmentProjectType.AirportUpgrade, Title = "Air cargo terminal", Cost = 900000 },
             TimeSpan.FromHours(40), "", "Infrastructure condition +2 points", 0.22, 0, 0, 0.13, 0.01, DevelopmentProjectType.Airport),
+        new("Housing", new InfrastructureProject { Kind = DevelopmentProjectType.Housing, Title = "Affordable housing estates", Cost = 480000 },
+            TimeSpan.FromHours(20), "", "Housing for 120,000 urban residents at full condition", .13, .001, 0, .08, .04),
         new("LegacyCorridor", new InfrastructureProject { Kind = DevelopmentProjectType.LegacyCorridor, Title = "Legacy rail and port corridor", Cost = 4800000 },
             TimeSpan.FromHours(120), "", "Infrastructure condition +6 points", 0.27, 0.001, 0.002, 0.38, 0.06, DevelopmentProjectType.DeepwaterPort),
     ];
@@ -92,6 +94,7 @@ public sealed partial class NationalAccounts
     public double? OpeningGdp { get; set; }
     public double Health { get; set; } = .71;
     public double Education { get; set; } = .63;
+    public OfficeEconomy Economy { get; init; } = new();
     public double ProjectOutput { get; set; }
     public double PolicyOutput { get; set; }
 
@@ -190,6 +193,7 @@ public sealed partial class NationalAccounts
             unemployment = Unemployment, life_expectancy = LifeExpectancy,
             quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
+            economy = Economy.Report(c),
             infrastructure = Infrastructure(c),
             assets = AssetReports(c).ToArray(), management = Management(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray(),
             works_output = ProjectOutput, policy_output = PolicyOutput,

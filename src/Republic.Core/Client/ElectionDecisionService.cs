@@ -296,7 +296,7 @@ internal static class ElectionDecisionService
         {
             if (checkpoint < career.PlayedSeconds || checkpoint > career.PlayedSeconds + career.Remaining)
                 return Reject("Invalid playtime checkpoint. Refresh the current profile.");
-            NationalAccounts.Advance(country, checkpoint);
+            OfficeEconomy.Advance(country, checkpoint);
             country.History.Enterprise.Settle(country,simTime,CivicEconomy.Today);
         }
         if (career.Remaining > 0)
