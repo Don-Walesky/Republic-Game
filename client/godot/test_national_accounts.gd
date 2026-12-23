@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -101,6 +101,14 @@ func run() -> void:
 	await settle()
 	check(book.state.treasury_balance == initial.treasury_balance - 500000, "Full road cost charged once")
 	check(book.state.national_accounts.gdp == initial.national_accounts.gdp, "Construction spending distinct from GDP")
+	book.open("Public works")
+	click("Infrastructure dashboard")
+	check(book.page == "Infrastructure", "Infrastructure navigation")
+	click("Move National Road Program")
+	click("Authorize")
+	await settle()
+	book.open("Infrastructure")
+	check(book.state.national_accounts.infrastructure.groups.any(func(group): return group.title == "District investment" and group.lines[1].contains("1 building")), "Road reassigned to Lake Ward")
 	book.open("Fiscal notes")
 	click("Propose bill")
 	click("Authorize")

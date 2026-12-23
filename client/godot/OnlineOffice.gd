@@ -238,7 +238,7 @@ func _governance(state: Dictionary) -> void:
 		_text(content, alert, 22, GOLD)
 	for order in state.get("orders", []):
 		_text(content, order, 22, GOLD)
-	var sections := ["Agenda", "Standings", "Districts", "Works"]
+	var sections := ["Agenda", "Standings", "Districts", "Works", "Infrastructure"]
 	for action in state.actions:
 		if not sections.has(action.section):
 			sections.append(action.section)
@@ -250,6 +250,12 @@ func _governance(state: Dictionary) -> void:
 		_button(tabs, str(section), _select_section.bind(section, state))
 	if selected_section != "Agenda":
 		_text(content, selected_section, 28, GOLD)
+	if selected_section == "Infrastructure":
+		for group in state.get("infrastructureReport", {}).get("groups", []):
+			_text(content, group.title, 24, GOLD)
+			for line in group.lines:
+				_text(content, line, 22)
+		_text(content, "New contracts go to the least-served district. Change the site once before delivery. Upgrades stay with their parent asset.", 21)
 	if selected_section in ["Districts", "Works"]:
 		for item in state.get("domestic", []):
 			if item.section == selected_section:
@@ -261,7 +267,7 @@ func _governance(state: Dictionary) -> void:
 				relation = "Mutual defense alliance"
 			_text(content, "%s    /    Strength %.1f%%    /    %s" % [nation.name, nation.strength * 100, relation], 22)
 	for action in state.actions:
-		if action.section == selected_section:
+		if action.section == selected_section or (selected_section == "Infrastructure" and action.get("verb", "") == "home-manage" and action.section == "Works"):
 			_button(content, action.text, _review.bind("office", action.id, action.text))
 
 func _select_section(section: String, state: Dictionary) -> void:

@@ -59,16 +59,30 @@ static func report(book) -> void:
 		book.line(item.title, GOLD, 22)
 		book.line("Treasury   %s      •      GDP   %s" % [change(item.cash), change(item.output)], MUTED, 20)
 
+static func infrastructure(book) -> void:
+	var data: Dictionary = book.state.national_accounts
+	book.button(book.body, "Public works", book.open.bind("Public works"), 20)
+	for group in data.get("infrastructure", {}).get("groups", []):
+		book.section(group.title)
+		for line in group.lines:
+			book.line(line, MUTED, 21)
+	book.section("Infrastructure decisions")
+	book.line("New contracts go to the least-served district. You can change the site once before delivery. Upgrades stay with the original asset.", MUTED, 20)
+	for option in data.get("management", []):
+		book.button(book.body, option.text, review_management.bind(book, option), 20)
+
 static func works(book) -> void:
 	var data: Dictionary = book.state.national_accounts
 	book.line("Treasury   %s    •    Full cost paid on authorization" % money(book.state.treasury_balance), GOLD)
 	book.line("GDP and HDI figures are estimates at completion. Each project has its own construction schedule.", MUTED, 20)
 	links(book)
+	book.button(book.body, "Infrastructure dashboard", book.open.bind("Infrastructure"), 21)
 	book.line("Maintenance is optional. Every 12 active hours, missed service reduces condition and annual output by 10% of capacity. Restoration costs twice the missed fees.", MUTED, 20)
 	for line in data.get("assets", []):
 		book.line(line, MUTED, 20)
 	for option in data.get("management", []):
-		book.button(book.body, option.text, review_management.bind(book, option), 20)
+		if not option.key.begins_with("site/") and not option.key.begins_with("clear/"):
+			book.button(book.body, option.text, review_management.bind(book, option), 20)
 	for item in data.projects:
 		book.section(item.title + "    /    " + money(item.cost))
 		book.line(item.effect, MUTED, 21)

@@ -103,6 +103,12 @@ public abstract class DevelopmentProject : IDevelopmentProject
     public long? ServiceDue { get; set; }
     public bool MaintenancePlan { get; set; }
     public int Condition { get; set; } = 100;
+    public int? District { get; set; }
+    public bool SiteConfirmed { get; set; }
+    public string? Contractor { get; set; }
+    public bool ContractorReplaced { get; set; }
+    public bool SiteCleared { get; set; }
+    public bool ServiceComplaint { get; set; }
 
     /// <summary>
     /// Calculates the deterministic construction progress as a ratio from 0.0 (not started) to 1.0 (completed)

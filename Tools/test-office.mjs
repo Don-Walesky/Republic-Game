@@ -162,12 +162,18 @@ try {
     for (const verb of ["home-appoint","home-build","home-meet","home-safeguard"])
         await call("decision",buyer,await order(buyer,verb));
     assert.ok((await call("office",buyer)).domestic.some(line=>line.text.includes("active minutes")));
+    const register = (await call("office",buyer)).infrastructureReport;
+    assert.ok(register.groups.some(g => g.title === "District investment"));
     const abandon = await order(buyer, "home-manage");
     assert.match(abandon.choiceId, /abandon/);
     await call("decision",buyer,abandon);
     const closed = await call("office",buyer);
     assert.ok(closed.domestic.some(line=>line.text.includes("Abandoned")));
     assert.ok(!closed.domestic.some(line=>line.text.includes("active minutes")));
+    assert.equal(closed.infrastructureReport.vote, -1);
+    const clear = closed.actions.find(a=>a.target?.startsWith("clear/"));
+    await call("decision",buyer,{storyId:"office",choiceId:clear.id,requestId:"clear"});
+    assert.equal((await call("office",buyer)).infrastructureReport.vote, 0);
     console.log(JSON.stringify({seed,abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();

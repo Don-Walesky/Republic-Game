@@ -361,6 +361,7 @@ func open(title: String) -> void:
 		"Appointments": formation.show_page(self)
 		"Nation": nation()
 		"National accounts": Accounts.report(self)
+		"Infrastructure": Accounts.infrastructure(self)
 		"Public works": Accounts.works(self)
 		"Fiscal notes": Accounts.laws(self)
 		"Press": press()

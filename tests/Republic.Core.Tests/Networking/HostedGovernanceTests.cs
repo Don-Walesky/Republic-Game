@@ -286,6 +286,74 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.Equal(93600L, CountryOf("north").Projects.Single().ServiceDue);
     }
 
+    [Fact]
+    public void DashboardTracksLocationPetitionsAndRepairsAcrossRestart()
+    {
+        Act("north", "home-build", "RoadRepair");
+        var id = CountryOf("north").Projects.Single().Id;
+        Act("north", "home-manage", $"site/{id}/1");
+        var c = CountryOf("north");
+        Assert.Equal(1, c.Projects.Single().District);
+        Assert.DoesNotContain(Read("north").GetProperty("actions").EnumerateArray(),
+            a => a.GetProperty("target").GetString()?.StartsWith("site/") == true);
+        NationalAccounts.Advance(c, 50 * 3600);
+        Assert.Equal(47, c.History.Districts[1].Trust);
+        Assert.Equal(50, c.History.Districts[0].Trust);
+        var report = Read("north").GetProperty("infrastructureReport");
+        Assert.Contains("Ife, a midwife", report.ToString());
+        Assert.Equal(2000, report.GetProperty("repairs").GetDouble());
+        Act("north", "home-manage", $"repair/{id}/60");
+        Act("north", "home-manage", $"maintain/{id}");
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var loaded = restored.World.Countries.Single(n => n.Id == "north");
+        Assert.Equal(50, loaded.History.Districts[1].Trust);
+        Assert.False(loaded.Projects.Single().ServiceComplaint);
+        Assert.Equal(1, loaded.Projects.Single().District);
+        Assert.Equal(500, Read("north").GetProperty("infrastructureReport").GetProperty("forecast").GetDouble());
+    }
+
+    [Fact]
+    public void RegionalConcentrationAndUnresolvedSitesAffectBallot()
+    {
+        foreach (var key in new[] { "RoadRepair", "Maintenance", "School" })
+        {
+            Act("north", "home-build", key);
+            var p = CountryOf("north").Projects.Last();
+            if (p.District != 0) Act("north", "home-manage", $"site/{p.Id}/0");
+        }
+        NationalAccounts.Advance(CountryOf("north"), 43200);
+        var c = CountryOf("north");
+        Assert.Equal(-1, c.History.Career.Accountability(c).Points);
+        Act("north", "home-build", "Water");
+        var id = CountryOf("north").Projects.Last().Id;
+        Act("north", "home-manage", $"abandon/{id}");
+        c = CountryOf("north");
+        Assert.Equal(-2, c.History.Career.Accountability(c).Points);
+        var before = c.Treasury.Balance;
+        Act("north", "home-manage", $"clear/{id}");
+        c = CountryOf("north");
+        Assert.Equal(before - 6400, c.Treasury.Balance);
+        Assert.Equal(-1, c.History.Career.Accountability(c).Points);
+        Assert.True(c.Projects.Last().Abandoned);
+    }
+
+    [Fact]
+    public void MinisterProposesMaintenanceForUncoveredAssetsOnly()
+    {
+        Act("north", "home-build", "RoadRepair");
+        Act("north", "home-build", "Maintenance");
+        var c = CountryOf("north");
+        NationalAccounts.Advance(c, 14400);
+        c.AppointMinister(new Republic.Core.Cabinet.Models.Minister {
+            Name = "Taylor", Portfolio = Republic.Core.Cabinet.Models.CabinetPortfolio.Infrastructure });
+        var offer = Read("north").GetProperty("actions").EnumerateArray()
+            .Single(a => a.GetProperty("target").GetString()?.StartsWith("plan/") == true);
+        Assert.Contains("Taylor", offer.GetProperty("text").GetString());
+        Act("north", "home-manage", offer.GetProperty("target").GetString());
+        Assert.All(CountryOf("north").Projects, p => Assert.True(p.MaintenancePlan));
+        Assert.Equal(1500, Read("north").GetProperty("infrastructureReport").GetProperty("forecast").GetDouble());
+    }
+
     private void Tick(ulong tick)
     {
         _host.UpdateClock(new NetworkClockSnapshot { Tick = tick });

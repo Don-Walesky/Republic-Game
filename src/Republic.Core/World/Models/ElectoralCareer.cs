@@ -36,8 +36,9 @@ public sealed class ElectoralCareer
             _ => 0
         };
         var pledge = RoadVerdictRecorded ? "already counted" : status ?? "no pledge";
-        return (districtVote + roadVote,
-            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points).");
+        var works = NationalAccounts.InfrastructureVote(country);
+        return (districtVote + roadVote + works,
+            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points). Infrastructure {works} points.");
     }
 
     public void BeginNextTerm(Country country, string winner)

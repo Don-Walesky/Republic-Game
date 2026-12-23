@@ -63,7 +63,7 @@ public sealed partial class RepublicHost
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
         foreach (var option in NationalAccounts.Management(c))
-            yield return Offer(c, "Works", "home-manage", option.Text, option.Key);
+            yield return Offer(c, option.Key.StartsWith("site/") || option.Key.StartsWith("clear/") ? "Infrastructure" : "Works", "home-manage", option.Text, option.Key);
         foreach (var w in NationalAccounts.Catalogue)
         {
             if (!Staffed(c, w) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||

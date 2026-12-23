@@ -76,7 +76,7 @@ public sealed partial class RepublicHost
         var delivered = c.DistrictProjects.Count(p => !p.Temporary && p.Completed != null);
         var delta = delivered - career.ReviewedProjects;
         var bonus = Math.Clamp(delta, 0, 3);
-        var trust = career.Opposition ? 0 : career.Accountability(c).Points;
+        var trust = career.Opposition ? NationalAccounts.InfrastructureVote(c) : career.Accountability(c).Points;
         var support = Math.Clamp((career.Elections == 0 ? 55 : c.RulingParty.Support)
             + (c.ApprovalRating - 50) * 0.2 + bonus + trust, 5, 95);
         c.RulingParty = c.RulingParty with { Support = support };

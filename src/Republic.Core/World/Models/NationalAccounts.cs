@@ -190,6 +190,7 @@ public sealed partial class NationalAccounts
             unemployment = Unemployment, life_expectancy = LifeExpectancy,
             quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
+            infrastructure = Infrastructure(c),
             assets = AssetReports(c).ToArray(), management = Management(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray(),
             works_output = ProjectOutput, policy_output = PolicyOutput,
             other_output = c.GDP - baseline - ProjectOutput - PolicyOutput,

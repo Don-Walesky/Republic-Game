@@ -2881,6 +2881,7 @@ public sealed class Country
             Completed = false
         };
 
+        NationalAccounts.AllocateSite(this, project);
         project.StartedPlayingSecond = History.Career.PlayedSeconds;
         Projects.Add(project);
         return project;
@@ -3109,6 +3110,7 @@ public sealed class Country
 
         if (!Projects.Contains(project))
         {
+            NationalAccounts.AllocateSite(this, project);
             project.StartedPlayingSecond = History.Career.PlayedSeconds;
             Projects.Add(project);
         }
