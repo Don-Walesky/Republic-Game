@@ -58,6 +58,8 @@ public sealed partial class RepublicHost
         foreach (var (portfolio, name) in Nominees)
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var option in c.Accounts.Economy.Banking.Options(c))
+            yield return Offer(c, "Banking", "home-bank", option.Text, option.Key);
         foreach (var option in c.Accounts.Economy.Exchange.Options(c, World.Countries, id => Embargoed(c.Id, id)))
             yield return Offer(c, "Exchange", "home-exchange", option.Text, option.Key);
         foreach (var option in c.Accounts.Economy.CreditOffice.Options(c))
@@ -147,6 +149,7 @@ public sealed partial class RepublicHost
         }
         if (action.Verb is "home-meet" or "home-delegate")
             return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb == "home-bank") return c.Accounts.Economy.Banking.Decide(c, key, time);
         if (action.Verb == "home-exchange") return c.Accounts.Economy.Exchange.Decide(c, key, World.Countries, id => Embargoed(c.Id, id));
         if (action.Verb == "home-debt") return c.Accounts.Economy.CreditOffice.Decide(c, key);
         if (action.Verb == "home-commodity") return c.Accounts.Economy.Commodities.Decide(c, key);

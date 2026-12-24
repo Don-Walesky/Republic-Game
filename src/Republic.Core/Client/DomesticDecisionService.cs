@@ -1516,7 +1516,9 @@ internal static class DomesticDecisionService
         }
         else if (projectType?.StartsWith("manage/", StringComparison.Ordinal) == true)
         {
-            var message = NationalAccounts.Manage(country, projectType[7..]);
+            var message = projectType.StartsWith("manage/bank/", StringComparison.Ordinal)
+                ? country.Accounts.Economy.Banking.Decide(country, projectType[7..], simTime)
+                : NationalAccounts.Manage(country, projectType[7..]);
             outcome = message == null
                 ? new ExecutiveActionOutcome(ExecutiveActionResult.PrerequisitesNotMet, "Check the asset status and treasury balance.")
                 : new ExecutiveActionOutcome(ExecutiveActionResult.Success, message);

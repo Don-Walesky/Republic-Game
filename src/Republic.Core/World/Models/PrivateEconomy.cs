@@ -57,7 +57,7 @@ public sealed partial class PrivateEconomy
     private double CollectionEffort => (Auditor ? .09 : Registrar ? .04 : 0) + (Enforcement ? .07 : 0);
 
     public double LendingRate(Country c, IndustryAccount s) => Math.Round(
-        c.CentralBank.BenchmarkInterestRate + 2 + s.InformalShare * 4 +
+        c.CentralBank.BenchmarkInterestRate + c.Accounts.Economy.Banking.Spread + 2 + s.InformalShare * 4 +
         Math.Max(0, c.InflationRate - 4) * .25 + Math.Min(6, s.Defaults / Math.Max(1, s.Loans) * 100), 2);
 
     public double Compliance(Country c, IndustryAccount s) => Math.Clamp(.96 + CollectionEffort -
@@ -107,9 +107,12 @@ public sealed partial class PrivateEconomy
                 Math.Max(0, .94 - statement.Capacity) * .02 + (c.Accounts.Economy.Arrears > 0 ? .002 : 0);
             s.Interest = Math.Round(s.Loans * rate / 36000, 2);
             s.PrincipalPaid = Math.Round(s.Loans / 180, 2);
-            s.Defaults = Math.Round(Math.Min(s.Loans - s.PrincipalPaid, s.Loans * (.0003 + stress * .4)), 2);
+            var banks = c.Accounts.Economy.Banking;
+            var distress = banks.Banks.Sum(b => b.Share * (b.Pending > 0 ? .035 : b.Run ? .005 : 0));
+            s.Defaults = Math.Round(Math.Min(s.Loans - s.PrincipalPaid,
+                s.Loans * (.0003 + stress * .4 + distress) * (banks.Prudent ? .65 : 1)), 2);
             var access = Math.Clamp((18 - rate) / 10, .05, 1.3) * (1 - s.InformalShare);
-            s.NewLoans = Math.Round(s.Firms * 450 * access * statement.Credit);
+            s.NewLoans = banks.Lend(Math.Round(s.Firms * 450 * access * statement.Credit));
             s.Loans = Math.Max(0, s.Loans + s.NewLoans - s.PrincipalPaid - s.Defaults);
 
             s.Opened = (int)Math.Round((s.NewLoans + s.Inflow) / 180000 + s.Firms * .00045);

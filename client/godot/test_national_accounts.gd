@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -229,5 +229,12 @@ func run() -> void:
 	click("Authorize")
 	await settle()
 	check(book.state.national_accounts.economy.exchange.options.any(func(o): return "/sell/home-ONET/" in o.key), "Domestic equity held")
+	book.open("Revenue")
+	click("Banking and financial stability")
+	click("Insure deposits")
+	click("Authorize")
+	await settle()
+	book.open("Banking")
+	check(book.state.national_accounts.economy.banking.options.any(func(o): return o.text.begins_with("End deposit insurance")), "Deposit insurance enabled")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

@@ -43,7 +43,8 @@ public sealed class SovereignCredit
             Escrow = Due;
             Due = c.Debt.BilateralPrincipal = 0;
         }
-        MissedHours = unpaidInterest > 0 || (Due > 0 && hour >= Maturity) ? MissedHours + 1 : 0;
+        var roadOverdue = c.Accounts.Economy.Banking.CollectRoadDebt(c, hour);
+        MissedHours = roadOverdue || unpaidInterest > 0 || (Due > 0 && hour >= Maturity) ? MissedHours + 1 : 0;
         if (!Defaulted && MissedHours >= 6)
         {
             Defaulted = true;
@@ -125,7 +126,7 @@ public sealed class SovereignCredit
         var lines = new List<string>
         {
             $"Rating {Rating(c)} / Debt R{d.TotalDebt:N2} / Debt to GDP {Ratio(c):P2} / Quarterly interest R{d.QuarterlyDebtService:N2}",
-            $"Domestic R{d.DomesticDebt:N0} at {d.DomesticInterestRate:P2} / External R{d.ExternalDebt:N0} at {d.ExternalInterestRate:P2}",
+            $"Road finance R{d.InfrastructurePrincipal:N0} / Domestic R{d.DomesticDebt:N0} at {d.DomesticInterestRate:P2} / External R{d.ExternalDebt:N0} at {d.ExternalInterestRate:P2}",
             $"Austerity {(Austerity ? "active" : "off")} / Missed payments {MissedHours} active hours / Borrowing cooldown {Math.Max(0, Math.Max(NextIssue, RestrictedUntil) - Hour(c))} hours",
             "Default follows six consecutive unpaid hours. Clear overdue payments to start a 24-hour recovery. CCC and D suspend borrowing. Debt ceiling 70% of GDP.",
             "BBB or worse reduces daily business confidence and weakens unpegged currencies. Lower policy rates can unlock cheaper refinancing."

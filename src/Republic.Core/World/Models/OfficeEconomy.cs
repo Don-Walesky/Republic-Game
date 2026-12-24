@@ -17,6 +17,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public BankingSystem Banking { get; init; } = new();
     public CapitalMarket Exchange { get; init; } = new();
     public SovereignCredit CreditOffice { get; init; } = new();
     public CommodityEconomy Commodities { get; init; } = new();
@@ -54,7 +55,7 @@ public sealed partial class OfficeEconomy
             var at = hour * Hour;
             NationalAccounts.Advance(c, at - 1);
             if (c.Profile.Population > 0) economy.CloseHour(c, hour, peers);
-            else if (economy.CreditOffice.Due > 0 || economy.CreditOffice.Defaulted) economy.CreditOffice.Settle(c, hour, 0);
+            else if (economy.CreditOffice.Due > 0 || economy.CreditOffice.Defaulted || c.Debt.InfrastructurePrincipal > 0) economy.CreditOffice.Settle(c, hour, 0);
             NationalAccounts.Advance(c, at);
             if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers, blockedPartners);
         }
@@ -149,7 +150,9 @@ public sealed partial class OfficeEconomy
             PopulationDay(c, statement);
             var benchmark = peers?.Where(p => p.Id != c.Id && p.Profile.Population > 0)
                 .Select(p => p.Accounts.Economy.Market.Attraction(p)).DefaultIfEmpty(50).Average() ?? 50;
+            Banking.OpenDay(c, hour);
             Market.AdvanceDay(c, statement, benchmark);
+            Banking.CloseDay(c);
             Market.ReviewInvestments(c, peers, hour);
             Exchange.Close(c, peers, hour);
         }

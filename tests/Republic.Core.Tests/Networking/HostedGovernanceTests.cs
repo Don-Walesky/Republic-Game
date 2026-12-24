@@ -702,6 +702,110 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string BankOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-bank" &&
+            a.GetProperty("target").GetString()!.Contains("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void BanksReconcileBusinessLoansAndHigherRatesReduceMortgages()
+    {
+        var easy = Populated("north");
+        var tight = Populated("south");
+        tight.CentralBank.BenchmarkInterestRate = 16;
+        foreach (var c in new[] { easy, tight })
+        {
+            OfficeEconomy.Advance(c, 86400);
+            var e = c.Accounts.Economy;
+            Assert.Equal(e.Market.Industries.Sum(s => s.Loans), e.Banking.Banks.Sum(b => b.Business), 2);
+            var cash = e.Banking.Banks.Sum(b => b.Cash);
+            OfficeEconomy.Advance(c, 86400);
+            Assert.Equal(cash, e.Banking.Banks.Sum(b => b.Cash));
+        }
+        var low = easy.Accounts.Economy.Banking;
+        var high = tight.Accounts.Economy.Banking;
+        Assert.True(low.Banks.Sum(b => b.NewMortgages) > high.Banks.Sum(b => b.NewMortgages));
+        Assert.True(low.MonthlyHousingCost(easy) < high.MonthlyHousingCost(tight));
+        Assert.True(low.DepositRate(easy) < high.DepositRate(tight));
+    }
+
+    [Fact]
+    public void RunStopsLendingAndLiquiditySupportIsAnAdvance()
+    {
+        var c = Populated("north");
+        c.BusinessConfidence.Score = 20;
+        OfficeEconomy.Advance(c, 86400);
+        var b = c.Accounts.Economy.Banking.Banks[0];
+        Assert.True(b.Run && b.Pending > 0 && !b.Insolvent);
+        Assert.All(c.Accounts.Economy.Market.Industries, s => Assert.Equal(0, s.NewLoans));
+        var cash = c.Treasury.Balance;
+        var advance = BankOrder("north", "liquidity/STFC");
+        Assert.NotNull(_host.SubmitOfficeAction("north", advance, "aid"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", advance, "aid"));
+        var supported = CountryOf("north");
+        Assert.Equal(cash - 25000000, supported.Treasury.Balance, 2);
+        var after = supported.Accounts.Economy.Banking.Banks[0];
+        Assert.Equal(b.Equity, after.Equity, 2);
+        Assert.Equal(25000000, after.PublicAdvance);
+        supported.BusinessConfidence.Score = 75;
+        for (var i = 0; i < 3; i++)
+            Assert.NotNull(_host.SubmitOfficeAction("north", BankOrder("north", "liquidity/STFC"), $"recovery-{i}"));
+        var recovering = CountryOf("north");
+        OfficeEconomy.Advance(recovering, 172800);
+        var recovered = recovering.Accounts.Economy.Banking.Banks[0];
+        Assert.False(recovered.Run);
+        Assert.Equal(0, recovered.Pending);
+        Assert.True(recovered.Capacity > 0);
+        Assert.True(recovering.Accounts.Economy.Banking.Recovered > 0);
+    }
+
+    [Fact]
+    public void InsurancePaysOnlyAvailableFundsAndRecapitalizationRepairsEquity()
+    {
+        Populated("north");
+        Assert.NotNull(_host.SubmitOfficeAction("north", BankOrder("north", "insurance"), "cover"));
+        var c = CountryOf("north");
+        var b = c.Accounts.Economy.Banking.Banks[0];
+        b.Cash = 0;
+        c.Accounts.Economy.Arrears = 10000000000;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.True(b.Insolvent);
+        Assert.True(b.Pending > 0);
+        Assert.Equal(0, b.InsurancePaid);
+        c.Accounts.Economy.Arrears = 0;
+        c.Treasury.Deposit(200000000);
+        OfficeEconomy.Advance(c, 172800);
+        Assert.Equal(10000000, b.InsurancePaid);
+        Assert.True(b.Pending > 0);
+        Assert.NotNull(_host.SubmitOfficeAction("north", BankOrder("north", "capital/STFC"), "recap"));
+        var restored = CountryOf("north").Accounts.Economy.Banking.Banks[0];
+        Assert.True(restored.CapitalRatio >= .1);
+        Assert.False(restored.Insolvent);
+    }
+
+    [Fact]
+    public void RoadFinancePaysContractorOnceAndRecoversAtMaturityAcrossRestart()
+    {
+        Populated("north");
+        var road = BankOrder("north", "road/STFC");
+        Assert.NotNull(_host.SubmitOfficeAction("north", road, "road"));
+        Assert.Null(_host.SubmitOfficeAction("north", road, "duplicate"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        Assert.Single(c.Projects);
+        Assert.Equal(100000000, c.Treasury.Balance);
+        Assert.Equal(250500000, c.Debt.TotalDebt);
+        var b = c.Accounts.Economy.Banking.Banks[0];
+        Assert.Equal(89500000, b.Cash);
+        Assert.True(b.RoadDue > 500000);
+        c.History.Career.PlayedSeconds = 719 * 3600;
+        OfficeEconomy.Advance(c, 720 * 3600);
+        Assert.Equal(0, b.RoadDue);
+        Assert.Equal(250000000, c.Debt.TotalDebt);
+        Assert.Single(c.Accounts.Recent, x => x.Title == "STFC road loan repaid");
+    }
+
     private string ExchangeOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-exchange" &&

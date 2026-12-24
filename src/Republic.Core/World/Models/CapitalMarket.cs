@@ -105,7 +105,7 @@ public sealed partial class CapitalMarket
 
         foreach (var sector in index.Sectors)
             foreach (var firm in sector.RepresentativeCompanies)
-                Mark(firm.Ticker, firm.SharePriceRepu, sector.CurrentPoints / 2500, Earnings(c, firm.Ticker));
+                Mark(firm.Ticker, firm.SharePriceRepu, sector.CurrentPoints / 2500, Earnings(c, firm.Ticker) * c.Accounts.Economy.Banking.Valuation(firm.Ticker));
         if (CapitalRaised > 0) Mark("FAB", 20, LastClose / 2500, Earnings(c, "FAB"));
         Mark("GRID", 32, LastClose / 2500, Earnings(c, "GRID"));
         Mark("ORBT", 40, c.CentralBank.ExchangeRateToUSD / 1.25, 1);

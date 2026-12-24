@@ -124,7 +124,7 @@ public sealed partial class OfficeEconomy
             $"{s.Name} / Demand {s.Demand:N0} / Capacity {s.Capacity:N0} / Shortage {Math.Max(0, s.Demand - s.Capacity):N0}").ToArray());
         Group("Operating history", Statements.Select(s =>
             $"Hour {s.Hour} / Operating balance R{s.Net:N2} / Separate trade cash R{s.Sales - s.Purchases:N2}").ToArray());
-        return new { groups, exchange = Exchange.Report(c, peers, embargo), debt = CreditOffice.Report(c, peers), commodities = Commodities.Report(c), labour = Labour.Report(c), market = Market.Report(c), next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
+        return new { groups, banking = Banking.Report(c), exchange = Exchange.Report(c, peers, embargo), debt = CreditOffice.Report(c, peers), commodities = Commodities.Report(c), labour = Labour.Report(c), market = Market.Report(c), next, last, closedHour = last?.Hour ?? 0, arrears = Arrears, urban = UrbanShare, migration = NetMigration,
             options = Options(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray() };
     }
 }

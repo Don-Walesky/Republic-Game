@@ -235,7 +235,13 @@ try {
     const portfolio = await call("office",buyer);
     assert.equal(portfolio.balance, funded.balance);
     assert.ok(portfolio.actions.some(a=>a.target?.includes("/sell/peer-")));
-    console.log(JSON.stringify({seed,exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const insurance = portfolio.actions.find(a=>a.verb==="home-bank" && a.target.endsWith("/insurance"));
+    assert.ok(insurance);
+    await call("decision",buyer,{storyId:"office",choiceId:insurance.id,requestId:"insurance"});
+    const covered = await call("office",buyer);
+    assert.ok(covered.economy.banking.options.some(o=>o.text.startsWith("End deposit insurance")));
+    assert.equal(covered.balance, portfolio.balance);
+    console.log(JSON.stringify({seed,banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

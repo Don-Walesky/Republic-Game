@@ -57,7 +57,7 @@ public sealed partial class LabourMarket
         var paid = economy.Arrears <= 0;
         var food = 320 * economy.Commodities.FoodIndex * PriceIndex * (1 + .5 * Gap("Clean water") + .6 * Gap("Road access") +
             .5 * (c.TaxPolicy.ImportTariffRate - .05));
-        var rent = 360 * PriceIndex * (1 + 1.6 * Gap("Urban housing"));
+        var rent = 360 * PriceIndex * (1 + 1.6 * Gap("Urban housing")) + economy.Banking.MonthlyHousingCost(c);
         var electricity = 95 * economy.Commodities.ElectricityIndex * PriceIndex * (1 + 1.5 * Gap("Power"));
         var transport = 125 * economy.Commodities.TransportIndex * PriceIndex * (1 + Gap("Road access") + .5 * Gap("Power"));
         var households = c.Profile.Population / 4d;
