@@ -209,7 +209,14 @@ try {
     const secured = await call("office",buyer);
     assert.equal(secured.balance, filled.balance);
     assert.ok(secured.actions.some(a=>a.target?.startsWith("commodity/release/Grain/")));
-    console.log(JSON.stringify({seed,commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const bond = secured.actions.find(a=>a.target?.startsWith("debt/issue/False/"));
+    assert.ok(bond);
+    await call("decision",buyer,{storyId:"office",choiceId:bond.id,requestId:"bond"});
+    const financed = await call("office",buyer);
+    assert.equal(financed.balance, secured.balance + 50000000);
+    assert.ok(financed.economy.debt.rating);
+    assert.ok(!financed.actions.some(a=>a.target?.startsWith("debt/issue/")));
+    console.log(JSON.stringify({seed,debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

@@ -702,6 +702,78 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string DebtOrder(string who, string prefix) =>
+        Read(who).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-debt" &&
+            a.GetProperty("target").GetString()!.StartsWith("debt/" + prefix, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void BondsRefinancingAndRepaymentAffectTheExistingDebtLedgerOnce()
+    {
+        Populated("north");
+        var issue = DebtOrder("north", "issue/False");
+        Assert.NotNull(_host.SubmitOfficeAction("north", issue, "bonds"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", issue, "bonds"));
+        var c = CountryOf("north");
+        Assert.Equal(150000000, c.Treasury.Balance);
+        Assert.Equal(200000000, c.Debt.DomesticDebt);
+        Assert.Equal(.050625, c.Debt.DomesticInterestRate, 6);
+        Assert.NotNull(_host.SubmitOfficeAction("north", DebtOrder("north", "refinance/True"), "swap"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", DebtOrder("north", "pay/False"), "pay"));
+        c = CountryOf("north");
+        Assert.Equal(139750000, c.Treasury.Balance);
+        Assert.Equal(190000000, c.Debt.DomesticDebt);
+        Assert.Equal(.06, c.Debt.ExternalInterestRate, 6);
+        OfficeEconomy.Advance(c, 21600);
+        Assert.Equal(Math.Round(c.Debt.QuarterlyDebtService / 2160, 2), c.Accounts.Economy.Statements.First().Debt);
+        Assert.NotNull(_host.SubmitOfficeAction("north", DebtOrder("north", "issue/True"), "bank"));
+        Assert.Equal(150000000, CountryOf("north").Debt.ExternalDebt);
+    }
+
+    [Fact]
+    public void NegotiatedLoanIsAtomicSurvivesRestartAndPaysLenderOnce()
+    {
+        Populated("north");
+        Populated("south");
+        Act("north", "loan-request", "south");
+        Act("south", "loan-counter", "north");
+        var accept = Move("north", "loan-accept", "south");
+        _host.SaveFilePath = Path.Combine(_path, "bad.sav");
+        Assert.Null(_host.SubmitOfficeAction("north", accept, "accept"));
+        Assert.Equal(100000000, CountryOf("south").Treasury.Balance);
+        _host.SaveFilePath = _path;
+        Assert.NotNull(_host.SubmitOfficeAction("north", accept, "accept"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        Assert.Equal(255000000, restored.World.Countries.Single(n => n.Id == "north").Debt.TotalDebt);
+        var c = CountryOf("north");
+        Assert.Equal(105000000, c.Treasury.Balance);
+        Assert.Equal(95000000, CountryOf("south").Treasury.Balance);
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(5100000, c.Accounts.Economy.CreditOffice.Escrow);
+        Assert.Equal(0, c.Debt.BilateralPrincipal);
+        var collect = Move("south", "loan-collect", "north");
+        Assert.NotNull(_host.SubmitOfficeAction("south", collect, "collect"));
+        Assert.NotNull(_host.SubmitOfficeAction("south", collect, "collect"));
+        Assert.Equal(100100000, CountryOf("south").Treasury.Balance);
+    }
+
+    [Fact]
+    public void UnpaidInterestTriggersDefaultAndRepaymentStartsRecovery()
+    {
+        var c = Populated("north");
+        var credit = c.Accounts.Economy.CreditOffice;
+        c.Accounts.Economy.Arrears = 1000000000;
+        OfficeEconomy.Advance(c, 21600);
+        Assert.True(credit.Defaulted);
+        Assert.DoesNotContain(Read("north").GetProperty("actions").EnumerateArray(),
+            a => a.GetProperty("target").GetString()?.StartsWith("debt/issue/") == true);
+        c.Treasury.Deposit(2000000000);
+        OfficeEconomy.Advance(c, 25200);
+        Assert.False(credit.Defaulted);
+        Assert.Equal(31, credit.RestrictedUntil);
+    }
+
     private string CommodityOrder(string who, string prefix) =>
         Read(who).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-commodity" &&

@@ -17,6 +17,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public SovereignCredit CreditOffice { get; init; } = new();
     public CommodityEconomy Commodities { get; init; } = new();
     public LabourMarket Labour { get; init; } = new();
     public PrivateEconomy Market { get; init; } = new();
@@ -52,6 +53,7 @@ public sealed partial class OfficeEconomy
             var at = hour * Hour;
             NationalAccounts.Advance(c, at - 1);
             if (c.Profile.Population > 0) economy.CloseHour(c, hour, peers);
+            else if (economy.CreditOffice.Due > 0 || economy.CreditOffice.Defaulted) economy.CreditOffice.Settle(c, hour, 0);
             NationalAccounts.Advance(c, at);
             if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers, blockedPartners);
         }
@@ -91,7 +93,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -111,7 +113,7 @@ public sealed partial class OfficeEconomy
         var output = c.GDP / 4 * productivity;
         return new(hour, PerHour(output * wage), PerHour(output * profits),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures) + Market.HourlyBudget + household.HourlyCost,
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases);
     }
@@ -130,6 +132,8 @@ public sealed partial class OfficeEconomy
         if (LastCashChange > 0) c.Treasury.Deposit(LastCashChange);
         else if (LastCashChange < 0) c.Treasury.Withdraw(-LastCashChange);
         Arrears = Math.Round(due - paid, 2);
+        // Interest is the last operating expense paid. Outstanding bills carry forward once.
+        CreditOffice.Settle(c, hour, Math.Min(Arrears, statement.Debt));
         Receipts += gross;
         Paid += paid;
         Statements.Insert(0, statement);

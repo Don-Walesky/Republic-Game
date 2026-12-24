@@ -39,6 +39,7 @@ public sealed partial class RepublicHost
         foreach (var option in DomesticActions(c)) yield return option;
 
         foreach (var defense in FrontierActions(c, Used("challenge"))) yield return defense;
+        foreach (var loan in LendingActions(c)) yield return loan;
         foreach (var order in TradeActions(c)) yield return order;
         foreach (var member in c.Legislature.Lawmakers.Where(m => !m.HasDefectedToRulingParty))
         {
@@ -105,7 +106,7 @@ public sealed partial class RepublicHost
             var committed = false;
             try
             {
-                committed = CommitOffice(source, action.Section is "Contracts" or "Frontier" || action.Verb is "buy" or "exercise" or "recon" ? target : null, (c, peer) =>
+                committed = CommitOffice(source, action.Section is "Contracts" or "Frontier" || action.Verb.StartsWith("loan-", StringComparison.Ordinal) || action.Verb is "buy" or "exercise" or "recon" ? target : null, (c, peer) =>
                 {
                     var cash = c.Treasury.Balance;
                     var approval = c.ApprovalRating;
@@ -135,6 +136,8 @@ public sealed partial class RepublicHost
     {
         var time = _currentClock.SimulationTime ?? c.FoundingTime;
         if (action.Verb.StartsWith("home-", StringComparison.Ordinal)) return DomesticDecision(c, action);
+        if (action.Verb.StartsWith("loan-", StringComparison.Ordinal) && peer != null)
+            return LendingDecision(c, peer, action);
         if (action.Verb == "screen")
         {
             if (!c.Treasury.TryWithdraw(1_000_000)) return null;

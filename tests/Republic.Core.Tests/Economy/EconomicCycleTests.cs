@@ -353,7 +353,10 @@ public sealed class EconomicCycleTests : IDisposable
         var updatedSnapshot = PresidentialDeskBridge.Deserialize(File.ReadAllText(_stateFilePath));
         Assert.NotNull(updatedSnapshot);
         Assert.True(updatedSnapshot.ForexUnlocked);
-        Assert.True(updatedSnapshot.ForeignReserves >= 50_000_000_000.0);
+        Assert.Equal(50_030_000_000.0, updatedSnapshot.ForeignReserves);
+        var saved = PresidentialDeskBridge.LoadAuthoritativeState(_saveFilePath)!.State!.World!.Countries.Single();
+        Assert.Equal(country.Treasury.Balance + 25_000_000, saved.Treasury.Balance);
+        Assert.Equal(country.Debt.ExternalDebt + 50_000_000, saved.Debt.ExternalDebt);
     }
 
     [Fact]

@@ -17,8 +17,11 @@ public sealed class NationalDebtRecord
     [JsonPropertyName("external_debt")]
     public double ExternalDebt { get; set; } = 100_000_000.0;
 
+    // Player loan charges are settled separately at maturity.
+    public double BilateralPrincipal { get; set; }
+
     [JsonPropertyName("total_debt")]
-    public double TotalDebt => DomesticDebt + ExternalDebt;
+    public double TotalDebt => DomesticDebt + ExternalDebt + BilateralPrincipal;
 
     [JsonPropertyName("domestic_interest_rate")]
     public double DomesticInterestRate { get; set; } = 0.05; // 5.0% annual coupon

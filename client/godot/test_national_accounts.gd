@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -201,5 +201,12 @@ func run() -> void:
 	await settle()
 	book.open("Commodities")
 	check(book.state.national_accounts.economy.commodities.options.any(func(o): return "/release/Grain/" in o.key), "Strategic grain available")
+	book.open("Revenue")
+	click("Debt and sovereign credit")
+	var cash: float = book.state.treasury_balance
+	click("Issue government bonds")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == cash + 50000000, "Bond proceeds settled once")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

@@ -372,17 +372,26 @@ internal static class DebtDecisionService
         }
 
         bool isExternal = loanType.Trim().Equals("external", StringComparison.OrdinalIgnoreCase);
+        var credit = country.Accounts.Economy.CreditOffice;
+        if (!double.IsFinite(amount) || (!isExternal && !loanType.Trim().Equals("domestic", StringComparison.OrdinalIgnoreCase)) ||
+            (isRepayment ? amount > (isExternal ? country.Debt.ExternalDebt : country.Debt.DomesticDebt) :
+                !credit.Eligible(country, amount)))
+        {
+            var invalid = CreateInvalidInputResult(targetStatePath, "Check loan type, outstanding balance, rating, borrowing cooldown and debt ceiling.", requestId);
+            TryWriteResultFile(targetStatePath, invalid);
+            return invalid;
+        }
 
         if (!confirmed)
         {
-            double rate = isExternal ? country.Debt.ExternalInterestRate : country.Debt.DomesticInterestRate;
+            double rate = !isRepayment ? credit.Rate(country, isExternal) : isExternal ? country.Debt.ExternalInterestRate : country.Debt.DomesticInterestRate;
             string op = isRepayment ? "repayment" : "contracting";
             var quoteResult = new PresidentialActionResult
             {
                 RequestId = requestId ?? string.Empty,
                 Success = false,
                 Result = "AwaitingConfirmation",
-                Message = $"Propose sovereign {loanType} loan {op} of {RepuTreasury.Format(amount)} at {rate:0.0}% interest.",
+                Message = $"Propose sovereign {loanType} loan {op} of {RepuTreasury.Format(amount)} at {rate:P2} interest.",
                 CountryName = country.Name,
                 IncomeTaxRate = country.TaxPolicy.IncomeTaxRate,
                 ApprovalRating = country.HappinessRating,
@@ -393,38 +402,17 @@ internal static class DebtDecisionService
             return quoteResult;
         }
 
-        if (isRepayment)
+        if (!isRepayment) credit.BlendRate(country, isExternal, amount);
+        var settled = isRepayment
+            ? country.Debt.RepayLoan(loanType.Trim(), amount, country.Treasury, country.CentralBank)
+            : country.Debt.TakeLoan(loanType.Trim(), amount, country.Treasury, country.CentralBank);
+        if (!settled)
         {
-            if (country.Treasury.Balance < amount)
-            {
-                var insufficientFunds = CreateInvalidInputResult(
-                    targetStatePath,
-                    $"Cannot repay loan: National treasury balance ({RepuTreasury.Format(country.Treasury.Balance)}) is insufficient for repayment of {RepuTreasury.Format(amount)}.",
-                    requestId);
-                TryWriteResultFile(targetStatePath, insufficientFunds);
-                return insufficientFunds;
-            }
-
-            country.Treasury.Withdraw(amount);
-            if (isExternal && country.CentralBank.ForeignReserves >= amount)
-            {
-                country.CentralBank.WithdrawForeignReserves(amount);
-            }
-            country.Debt.RepayLoan(loanType, amount, country.Treasury, country.CentralBank);
+            var invalid = CreateInvalidInputResult(targetStatePath, "Cannot settle this loan with available funds.", requestId);
+            TryWriteResultFile(targetStatePath, invalid);
+            return invalid;
         }
-        else
-        {
-            country.Debt.TakeLoan(loanType, amount, country.Treasury, country.CentralBank);
-            if (isExternal)
-            {
-                country.CentralBank.DepositForeignReserves(amount);
-                country.Treasury.Deposit(amount);
-            }
-            else
-            {
-                country.Treasury.Deposit(amount);
-            }
-        }
+        if (!isRepayment) credit.NextIssue = SovereignCredit.Hour(country) + 6;
 
         country.UpdateEconomicCycle(simTime);
 
