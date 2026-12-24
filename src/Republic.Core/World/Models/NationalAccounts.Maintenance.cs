@@ -109,6 +109,7 @@ public sealed partial class NationalAccounts
 
     internal static string? Manage(Country c, string key)
     {
+        if (key.StartsWith("safety/", StringComparison.Ordinal)) return c.Accounts.Economy.Safety.Decide(c, key);
         if (key.StartsWith("schools/", StringComparison.Ordinal)) return c.Accounts.Economy.Schools.Decide(c, key);
         if (key.StartsWith("care/", StringComparison.Ordinal)) return c.Accounts.Economy.Care.Decide(c, key);
         if (key.StartsWith("property/", StringComparison.Ordinal)) return c.Accounts.Economy.Property.Decide(c, key);

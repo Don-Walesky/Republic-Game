@@ -121,6 +121,7 @@ public sealed partial class NationalHistory
         {
             "Healthcare" => CabinetPortfolio.Health,
             "Education" => CabinetPortfolio.Education,
+            "Public safety" => CabinetPortfolio.Interior,
             _ => CabinetPortfolio.Finance
         });
         if (minister?.IsAppointed != true) minister = null;

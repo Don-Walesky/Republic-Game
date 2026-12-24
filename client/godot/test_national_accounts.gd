@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -90,7 +90,7 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	var initial: Dictionary = book.state.duplicate(true)
-	check(initial.national_accounts.projects.size() == 26, "26 quoted works")
+	check(initial.national_accounts.projects.size() == 29, "29 quoted works")
 	office._initiate_project("Roads")
 	await inspect("Authorization")
 	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
@@ -270,5 +270,16 @@ func run() -> void:
 	check(book.state.treasury_balance == before_education, "Scholarships billed hourly")
 	book.open("Education")
 	check(book.state.national_accounts.economy.education.options.any(func(o): return o.text.begins_with("Stop student scholarships")), "Scholarships authorized")
+	book.open("Revenue")
+	click("Public safety and justice")
+	var before_police: float = book.state.treasury_balance
+	click("Recruit 500 officers")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == before_police - 1000000, "Academy fee charged once")
+	book.open("Safety")
+	check(not book.state.national_accounts.economy.safety.options.any(func(o): return o.key.ends_with("/academy")), "Recruitment in progress")
+	click("Build public safety facilities")
+	check(book.page == "Public works", "Justice construction navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

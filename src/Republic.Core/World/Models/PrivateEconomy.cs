@@ -80,7 +80,7 @@ public sealed partial class PrivateEconomy
         }
     }
 
-    public double Attraction(Country c) => Math.Clamp(50 + c.Accounts.Economy.Schools.InvestmentBonus + (c.BusinessConfidence.Score - 60) * .3 +
+    public double Attraction(Country c) => Math.Clamp(50 + c.Accounts.Economy.Safety.InvestmentEffect + c.Accounts.Economy.Schools.InvestmentBonus + (c.BusinessConfidence.Score - 60) * .3 +
         (c.BaselineStability - 50) * .25 - (c.CorruptionIndex - 25) * .35 -
         (c.TaxPolicy.CorporateTaxRate - .2) * 85 - (AverageLoanRate(c) - 8) * 1.4, 0, 100);
 

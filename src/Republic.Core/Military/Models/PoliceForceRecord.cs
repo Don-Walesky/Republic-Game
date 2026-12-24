@@ -21,8 +21,10 @@ public sealed class PoliceForceRecord
     [JsonPropertyName("quarterly_funding")]
     public double QuarterlyFunding { get; set; } = 45_000_000.0; // R / Qtr
 
+    public double CommunityPressure { get; set; }
+
     [JsonPropertyName("crime_rate_index")]
-    public double CrimeRateIndex => Math.Clamp(Math.Round(50.0 - (OfficerCount / 1000.0 * 0.8) - (QuarterlyFunding / 2_000_000.0 * 0.5), 1), 5.0, 85.0);
+    public double CrimeRateIndex => Math.Clamp(Math.Round(50.0 + CommunityPressure - (OfficerCount / 1000.0 * 0.8) - (QuarterlyFunding / 2_000_000.0 * 0.5), 1), 5.0, 85.0);
 
     [JsonPropertyName("public_order_score")]
     public double PublicOrderScore => Math.Clamp(Math.Round(50.0 + (OfficerCount / 1000.0 * 1.0) + (QuarterlyFunding / 2_000_000.0 * 0.6) - (CrimeRateIndex * 0.3), 1), 10.0, 98.0);

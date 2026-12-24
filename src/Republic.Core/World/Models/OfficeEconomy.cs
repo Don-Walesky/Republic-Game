@@ -7,8 +7,9 @@ public sealed record OperatingStatement(long Hour, double Income, double Corpora
     double Firms, double Programs, double Ministries, double Debt, double Credit, double Capacity,
     double InfrastructureTax, double Sales, double Purchases)
 {
+    public double Tourism { get; init; }
     public double PropertyTax { get; init; }
-    public double Gross => Income + Corporate + Duties + Firms + Programs + PropertyTax;
+    public double Gross => Income + Corporate + Duties + Firms + Programs + PropertyTax + Tourism;
     public double Spending => Ministries + Debt;
     public double Net => Math.Round(Gross - Spending, 2);
 }
@@ -18,6 +19,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public PublicSafety Safety { get; init; } = new();
     public EducationSystem Schools { get; init; } = new();
     public PublicHealth Care { get; init; } = new();
     public PropertyMarket Property { get; init; } = new();
@@ -98,7 +100,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c)) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c)) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -118,10 +120,10 @@ public sealed partial class OfficeEconomy
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c),
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c),
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
-            { PropertyTax = Property.Measure(c).HourlyTax };
+            { PropertyTax = Property.Measure(c).HourlyTax, Tourism = Safety.Tourism(c) };
     }
 
     private void CloseHour(Country c, long hour, IEnumerable<Country>? peers)
@@ -142,6 +144,7 @@ public sealed partial class OfficeEconomy
         // Interest is the last operating expense paid. Outstanding bills carry forward once.
         CreditOffice.Settle(c, hour, Math.Min(Arrears, statement.Debt));
         Property.Receipts += statement.PropertyTax;
+        Safety.TourismReceipts += statement.Tourism;
         Receipts += gross;
         Paid += paid;
         Statements.Insert(0, statement);
@@ -151,6 +154,7 @@ public sealed partial class OfficeEconomy
             investor.CapitalCapacity = Math.Max(0, investor.CapitalCapacity * (1 + (statement.Credit - 1) / 1000));
         Care.CloseHour(c, hour);
         Schools.CloseHour(c, hour);
+        Safety.CloseHour(c, hour);
         Labour.CloseHour(c, hour * Hour);
         if (hour % 24 == 0)
         {

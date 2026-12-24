@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(26, quotes.Length);
+        Assert.Equal(29, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -700,6 +700,108 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.NotNull(_host.SubmitOfficeAction("north", choice, "wage"));
         Assert.Equal(1250, CountryOf("north").Accounts.Economy.Labour.MinimumWage);
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
+    }
+
+    private string SafetyOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-safety" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void PoliceTrainingAndBureauInquiriesRequireFundedHoursAcrossRestart()
+    {
+        var c = Populated("north");
+        Assert.Throws<InvalidOperationException>(() => SafetyOrder("north", "inquiry"));
+        c.InvestigativeBureau.Commission();
+        var academy = SafetyOrder("north", "academy");
+        Assert.NotNull(_host.SubmitOfficeAction("north", academy, "hire"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", academy, "hire"));
+        Assert.Null(_host.SubmitOfficeAction("north", academy, "duplicate"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", SafetyOrder("north", "inquiry"), "audit"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        var e = c.Accounts.Economy;
+        Assert.Equal(98850000, c.Treasury.Balance);
+        var corruption = c.CorruptionIndex;
+        e.Arrears = 1000000000;
+        OfficeEconomy.Advance(c, 3600);
+        Assert.Equal(24, e.Safety.AcademyHours);
+        Assert.Equal(24, e.Safety.InvestigationHours);
+        c.Treasury.Deposit(2000000000);
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(28000, c.PoliceForce.OfficerCount);
+        OfficeEconomy.Advance(c, 90000);
+        OfficeEconomy.Advance(c, 90000);
+        Assert.Equal(28500, c.PoliceForce.OfficerCount);
+        Assert.Equal(46000000, c.PoliceForce.QuarterlyFunding);
+        Assert.True(c.CorruptionIndex < corruption);
+        Assert.Single(c.History.Events, item => item.Headline == "Investigative bureau reports to the courts");
+    }
+
+    [Fact]
+    public void CourtAndPrisonCapacityWaitForDeliveryAndCasesReconcile()
+    {
+        Populated("north");
+        foreach (var key in new[] { "PoliceStation", "Courthouse", "CorrectionalCentre" })
+            Act("north", "home-build", key);
+        Assert.NotNull(_host.SubmitOfficeAction("north", SafetyOrder("north", "rehab"), "rehab"));
+        var c = CountryOf("north");
+        var justice = c.Accounts.Economy.Safety;
+        justice.PendingCases = 1000;
+        justice.Prisoners = 3600;
+        OfficeEconomy.Advance(c, 86399);
+        Assert.Single(c.Projects, p => p.Completed);
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(2, c.Projects.Count(p => p.Completed));
+        // The new court opens at the boundary, after the preceding day settles.
+        Assert.InRange(justice.Heard, 1, 150);
+        Assert.Equal(1000 + justice.Referrals - justice.Heard, justice.PendingCases);
+        Assert.Equal(3600 + justice.Admissions - justice.Released, justice.Prisoners);
+        Assert.True(justice.Rehabilitated > 0);
+        OfficeEconomy.Advance(c, 129600);
+        Assert.All(c.Projects, p => Assert.True(p.Completed));
+        Assert.Contains("4,200", Read("north").GetProperty("economy").GetProperty("safety").GetRawText());
+        OfficeEconomy.Advance(c, 172800);
+        Assert.True(justice.Heard > 150);
+    }
+
+    [Fact]
+    public void SafetyPoliciesChangeCrimeInvestmentTourismAndAccountability()
+    {
+        Populated("north");
+        var other = Populated("south");
+        foreach (var policy in new[] { "community", "oversight" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", SafetyOrder("north", policy), policy));
+        var c = CountryOf("north");
+        var e = c.Accounts.Economy;
+        OfficeEconomy.Advance(c, 90000);
+        OfficeEconomy.Advance(other, 90000);
+        var control = other.Accounts.Economy;
+        Assert.True(e.Safety.Independence > control.Safety.Independence);
+        Assert.True(c.PoliceForce.CrimeRateIndex < other.PoliceForce.CrimeRateIndex);
+        Assert.True(e.Safety.InvestmentEffect > control.Safety.InvestmentEffect);
+        Assert.True(e.Safety.Vote > control.Safety.Vote);
+        Assert.True(e.Statements[0].Tourism > control.Statements[0].Tourism);
+        Assert.Equal(e.Statements[0].Tourism + 24 * e.Statements[1].Tourism, e.Safety.TourismReceipts, 2);
+    }
+
+    [Fact]
+    public void CourtBacklogProvokesInteriorResponseAndOneHearing()
+    {
+        Populated("north");
+        Act("north", "home-appoint", "Interior");
+        var c = CountryOf("north");
+        var safety = c.Accounts.Economy.Safety;
+        safety.PendingCases = 5000;
+        OfficeEconomy.Advance(c, 172800);
+        Assert.Equal(2, safety.ComplaintDays);
+        Assert.True(safety.OutreachHours > 0);
+        Assert.Contains("opposition", safety.Bulletin);
+        var hearing = SafetyOrder("north", "hearing");
+        Assert.NotNull(_host.SubmitOfficeAction("north", hearing, "response"));
+        Assert.Null(_host.SubmitOfficeAction("north", hearing, "again"));
+        Assert.True(CountryOf("north").Accounts.Economy.Safety.HearingHeld);
     }
 
     private string SchoolOrder(string id, string operation) =>

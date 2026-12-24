@@ -88,5 +88,8 @@ public enum DevelopmentProjectType
     AirportUpgrade = 24,
     LegacyCorridor = 25,
     Housing = 26,
+    PoliceStation = 27,
+    Courthouse = 28,
+    CorrectionalCentre = 29,
 
 }

@@ -40,8 +40,9 @@ public sealed class ElectoralCareer
         var housing = country.Accounts.Economy.Property.Vote(country);
         var care = country.Accounts.Economy.Care.Vote;
         var schools = country.Accounts.Economy.Schools.Vote;
-        return (districtVote + roadVote + works + housing + care + schools,
-            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points). Infrastructure {works} points. Housing {housing:+0.##;-0.##;0} points. Healthcare {care:+0.##;-0.##;0} points. Education {schools:+0.##;-0.##;0} points.");
+        var safety = country.Accounts.Economy.Safety.Vote;
+        return (districtVote + roadVote + works + housing + care + schools + safety,
+            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points). Infrastructure {works} points. Housing {housing:+0.##;-0.##;0} points. Healthcare {care:+0.##;-0.##;0} points. Education {schools:+0.##;-0.##;0} points. Safety {safety:+0.##;-0.##;0} points.");
     }
 
     public void BeginNextTerm(Country country, string winner)
