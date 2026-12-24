@@ -53,7 +53,7 @@ public sealed partial class CommodityEconomy
         return stock - released;
     }
 
-    private void SecureSupply(Country c, double demand, double transport, double thermal, double renewables)
+    private void SecureSupply(Country c, double demand, double transport, double thermal, double renewables, double grainNeed)
     {
         SupplyLog = "";
         ReliefCost = ContractPower = 0;
@@ -62,7 +62,7 @@ public sealed partial class CommodityEconomy
             if (c.Treasury.TryWithdraw(15000)) ContractPower = 30;
             else SupplyLog += "Renewable contract unpaid. ";
         }
-        GrainStock = Protect(c, Grain, GrainStock, demand);
+        GrainStock = Protect(c, Grain, GrainStock, grainNeed);
         var powerFuel = Math.Min(Math.Max(0, thermal - ContractPower / 3),
             Math.Max(0, Math.Ceiling((demand - renewables - ContractPower) / 3)));
         FuelStock = Protect(c, Fuel, FuelStock, transport + powerFuel);

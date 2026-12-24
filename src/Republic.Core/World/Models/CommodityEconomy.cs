@@ -109,9 +109,9 @@ public sealed partial class CommodityEconomy
         }
 
         FarmOutput = Extract(Grain, Math.Floor(scale * work * (primary == Grain ? 1.25 : .96)));
-        var irrigation = Math.Floor(farm * 45 * work);
-        if (irrigation > 0) c.Inventory.Add(Grain, irrigation);
-        FarmOutput += irrigation;
+        var agriculture = c.Accounts.Economy.Farms;
+        FarmOutput = agriculture.Harvest(c, hour, FarmOutput, work, farm);
+        var fresh = agriculture.Serve(c, demand);
         CrudeOutput = MineOutput = 0;
         if (!Conserve)
         {
@@ -129,7 +129,7 @@ public sealed partial class CommodityEconomy
         var gasLimit = Math.Floor(12 * Asset(c, DevelopmentProjectType.Gas));
         var thermal = Math.Floor(scale * .21 + 14 * plant) + gasLimit;
         var renewables = scale * 58 / 100 + green * 40;
-        SecureSupply(c, demand, transport, thermal, renewables);
+        SecureSupply(c, demand, transport, thermal, renewables, demand - fresh);
         var householdFuel = IndustryFirst ? 0 : Use(c, Fuel, transport);
         var burned = Use(c, Fuel, Math.Max(0, thermal - ContractPower / 3));
         Generation = grid.Generate(c, hour, renewables + ContractPower + burned * 3, burned, gasLimit);
@@ -152,7 +152,8 @@ public sealed partial class CommodityEconomy
         PowerCoverage = householdPower / demand;
         grid.Settle(c, demand, capacity, this);
         FuelCoverage = householdFuel / transport;
-        FoodCoverage = Use(c, Grain, demand) / demand;
+        FoodCoverage = Math.Min(1, (fresh + Use(c, Grain, Math.Max(0, demand - fresh))) / demand);
+        agriculture.Review(c, hour, FoodCoverage);
         var need = Math.Ceiling(demand * .2);
         GoodsCoverage = Use(c, Goods, need) / need;
         HourlyRoyalties = Math.Round((CrudeOutput * Reference[Oil] + MineOutput * Reference[Ore]) * .08 / 6, 2);

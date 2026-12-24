@@ -283,7 +283,12 @@ try {
     await call("decision",buyer,{storyId:"office",choiceId:gridAid.id,requestId:"grid-aid"});
     const grid = await call("office",buyer);
     assert.ok(grid.economy.grid.options.some(o=>o.text.startsWith("End electricity subsidy")));
-    console.log(JSON.stringify({seed,grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const farmInputs = grid.actions.find(a=>a.verb==="home-farm" && a.target.endsWith("/inputs"));
+    await call("decision",buyer,{storyId:"office",choiceId:farmInputs.id,requestId:"farm-inputs"});
+    const farmOffice = await call("office",buyer);
+    assert.equal(Math.round(farmOffice.economy.next.spending - grid.economy.next.spending),8000);
+    assert.ok(farmOffice.economy.farm.options.some(o=>o.text.startsWith("Stop seedling")));
+    console.log(JSON.stringify({seed,farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

@@ -21,6 +21,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public Agriculture Farms { get; init; } = new();
     public ElectricGrid Grid { get; init; } = new();
     public TransportSystem Transport { get; init; } = new();
     public PublicSafety Safety { get; init; } = new();
@@ -68,6 +69,8 @@ public sealed partial class OfficeEconomy
             else if (economy.CreditOffice.Due > 0 || economy.CreditOffice.Defaulted || c.Debt.InfrastructurePrincipal > 0) economy.CreditOffice.Settle(c, hour, 0);
             NationalAccounts.Advance(c, at);
             if (c.Profile.Population > 0 && hour % 6 == 0) economy.Commodities.Produce(c, hour, peers, blockedPartners);
+            if (c.Profile.Population > 0 && economy.Farms.LoanHours > 0 && --economy.Farms.LoanHours == 0)
+                economy.Farms.Revision++;
         }
         NationalAccounts.Advance(c, checkpoint);
     }
@@ -103,8 +106,8 @@ public sealed partial class OfficeEconomy
     internal QuarterlyForecast Forecast(Country c)
     {
         var estimate = Quote(c, 0);
-        return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost) * QuarterHours);
+        return new(Math.Round((estimate.Gross - Farms.Repayment) * QuarterHours + Farms.Repayment * Farms.LoanHours, 2),
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -114,6 +117,7 @@ public sealed partial class OfficeEconomy
         var credit = Math.Clamp(1 + (8 - Market.AverageLoanRate(c)) * .025 +
             (c.BusinessConfidence.Score - 65) / 500 - Math.Max(0, c.InflationRate - 4) * .01, .4, 1.25);
         var household = Labour.Measure(c);
+        var duty = Farms.BlendedDuty(c);
         var flow = Transport.Measure(c);
         var productivity = flow.Productivity * (.7 + .3 * capacity) * Commodities.SupplyFactor * Labour.Productivity(c, household);
         var employment = Math.Clamp((100 - household.Unemployment) / 72, 0, 1.25);
@@ -124,8 +128,8 @@ public sealed partial class OfficeEconomy
         // GDP is annual. Apply the existing wage and profit shares to one quarter of it.
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
-            PerHour(c.QuarterlyImports * tax.ImportTariffRate) + Math.Round(flow.Cargo * tax.ImportTariffRate * .05, 2), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost,
+            PerHour(c.QuarterlyImports * duty) + Math.Round(flow.Cargo * duty * .05, 2), PerHour(QuarterlyForecast.BusinessTaxes(c)),
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties + Farms.Repayment, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
             { PropertyTax = Property.Measure(c).HourlyTax, Tourism = flow.Tax, Fares = flow.Bus * Transport.Fare, Electricity = Grid.HourlyBills };

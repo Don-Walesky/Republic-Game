@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(36, quotes.Length);
+        Assert.Equal(40, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -724,6 +724,74 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Transport.Jobs > 0);
         Assert.All(e.Statements, s => Assert.True(s.Fares > 0));
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
+    }
+
+    private string FarmOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-farm" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void FarmCreditIsPaidOnceAndExpiresAcrossRestart()
+    {
+        Populated("north");
+        var loan = FarmOrder("north", "loan");
+        var cash = CountryOf("north").Treasury.Balance;
+        Assert.NotNull(_host.SubmitOfficeAction("north", loan, "fund"));
+        Assert.Null(_host.SubmitOfficeAction("north", loan, "repeat"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        Assert.Equal(cash - 120000, c.Treasury.Balance);
+        var f = c.Accounts.Economy.Farms;
+        OfficeEconomy.Advance(c, 71 * 3600);
+        Assert.Equal(1, f.LoanHours);
+        Assert.Equal(1750, f.Repayment);
+        OfficeEconomy.Advance(c, 72 * 3600);
+        Assert.Equal(0, f.Repayment);
+        Assert.True(f.Crops > 96);
+        OfficeEconomy.Advance(c, 78 * 3600);
+        Assert.Equal("Harvest", f.Season);
+    }
+
+    [Fact]
+    public void RuralFacilitiesPreserveFoodAndOnlyDevelopedLandCanBeAllocated()
+    {
+        var c = Populated("north");
+        c.Profile = c.Profile with { Population = 1000000 };
+        Assert.Throws<InvalidOperationException>(() => FarmOrder("north", "land/100"));
+        foreach (var key in new[] { "Farmland", "Processing", "Fishery" })
+            Act("north", "home-build", key);
+        c = CountryOf("north");
+        OfficeEconomy.Advance(c, 24 * 3600);
+        Assert.NotNull(_host.SubmitOfficeAction("north", FarmOrder("north", "land/100"), "pasture"));
+        c = CountryOf("north");
+        OfficeEconomy.Advance(c, 30 * 3600);
+        var f = c.Accounts.Economy.Farms;
+        Assert.True(f.Livestock > 0 && f.Fish > 0 && f.Jobs > 0);
+        Assert.InRange(f.Stored, 1, 60);
+        Assert.Equal(1, c.Accounts.Economy.Commodities.FoodCoverage);
+        var saved = f.Stored;
+        OfficeEconomy.Advance(c, 30 * 3600);
+        Assert.Equal(saved, f.Stored);
+    }
+
+    [Fact]
+    public void FoodTariffsChangeCustomsAndFundedInputsImproveNutrition()
+    {
+        Populated("north");
+        var control = Populated("south");
+        Assert.NotNull(_host.SubmitOfficeAction("north", FarmOrder("north", "duty/0"), "free"));
+        var low = Read("north").GetProperty("economy").GetProperty("next").GetProperty("duties").GetDouble();
+        Assert.NotNull(_host.SubmitOfficeAction("north", FarmOrder("north", "duty/20"), "duty"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", FarmOrder("north", "inputs"), "seeds"));
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 6 * 3600);
+        OfficeEconomy.Advance(control, 6 * 3600);
+        var e = c.Accounts.Economy;
+        Assert.True(e.Statements[0].Duties > low);
+        Assert.True(e.Farms.NutritionRisk < control.Accounts.Economy.Farms.NutritionRisk);
+        Assert.True(e.Farms.Vote > control.Accounts.Economy.Farms.Vote);
     }
 
     private string GridOrder(string id, string label) =>

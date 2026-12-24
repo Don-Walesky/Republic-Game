@@ -55,7 +55,7 @@ public sealed partial class LabourMarket
         var temporary = (long)Math.Min(Math.Floor(force * c.Accounts.Unemployment / 100), Math.Floor(requested * fill));
         var unemployment = force > 0 ? c.Accounts.Unemployment - 100 * temporary / force : c.Accounts.Unemployment;
         var paid = economy.Arrears <= 0;
-        var food = 320 * economy.Commodities.FoodIndex * PriceIndex * (1 + .5 * Gap("Clean water") + .6 * Gap("Road access") +
+        var food = 320 * (1 + .25 * (economy.Farms.Tariff(c) - c.TaxPolicy.ImportTariffRate)) * economy.Commodities.FoodIndex * PriceIndex * (1 + .5 * Gap("Clean water") + .6 * Gap("Road access") +
             .5 * (c.TaxPolicy.ImportTariffRate - .05));
         var rent = economy.Property.Measure(c).Rent + economy.Banking.MonthlyHousingCost(c);
         var electricity = 95 * economy.Grid.ConsumerRate / 120d * economy.Commodities.ElectricityIndex * PriceIndex * (1 + 1.5 * Gap("Power"));

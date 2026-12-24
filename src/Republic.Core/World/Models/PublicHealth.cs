@@ -93,7 +93,7 @@ public sealed partial class PublicHealth
         var shortage = 1 - DailyCoverage;
         var crowding = Math.Max(0, e.Property.Measure(c).Pressure);
         var target = .035 + .12 * (1 - Immunization) + .35 * shortage +
-            .12 * crowding + .15 * (1 - water) + .12 * (1 - e.Commodities.FoodCoverage);
+            .12 * crowding + .15 * (1 - water) + .12 * (1 - e.Commodities.FoodCoverage) + .1 * e.Farms.NutritionRisk;
         Burden = Math.Clamp(.6 * Burden + .4 * target, .02, .85);
         Productivity = Math.Clamp(1 + (.12 - Burden) * .25, .8, 1.025);
         var outcome = Math.Clamp((DailyCoverage - .85) + (.12 - Burden), -1, .25);

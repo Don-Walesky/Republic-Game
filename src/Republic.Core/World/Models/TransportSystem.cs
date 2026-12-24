@@ -96,7 +96,7 @@ public sealed class TransportSystem
             c.Accounts.Economy.Arrears > 0 ? "Bus operations and promotion paused until arrears clear. Contract costs continue." : "Lower fares attract more riders until buses fill.");
         Group("Freight and customs",
             $"Freight cost index {f.FreightCost:N1} (base 100) / Productivity gain {f.Productivity - 1:P1}",
-            $"Port cargo R{f.Cargo:N2} per hour / Additional duties R{f.Cargo * c.TaxPolicy.ImportTariffRate * .05:N2}");
+            $"Port cargo R{f.Cargo:N2} per hour / Additional duties R{f.Cargo * c.Accounts.Economy.Farms.BlendedDuty(c) * .05:N2}");
         Group("Tourism per hour",
             $"Airport seats {f.AirSeats:N0} / Expected visitors across all routes {f.Visitors:N1}",
             $"Visitor spending R{f.Spending:N2} / Treasury share R{f.Tax:N2} / Tourism and transit jobs {Jobs:N0} at last daily review",

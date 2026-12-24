@@ -98,6 +98,11 @@ public enum DevelopmentProjectType
     Solar = 34,
     Wind = 35,
     Nuclear = 36,
+    Farmland = 37,
+    Fishery = 38,
+    Processing = 39,
+    Machinery = 40,
+
 
 
 }
