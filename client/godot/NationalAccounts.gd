@@ -34,7 +34,7 @@ static func financing(book, section: String) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section({"healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
+	book.section({"education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -82,6 +82,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Education and research", book.open.bind("Education"), 20)
 	book.button(book.body, "Healthcare and public health", book.open.bind("Healthcare"), 20)
 	book.button(book.body, "Housing and real estate", book.open.bind("Housing"), 20)
 	book.button(book.body, "Banking and financial stability", book.open.bind("Banking"), 20)

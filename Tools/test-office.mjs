@@ -260,7 +260,14 @@ try {
     assert.equal(preventive.balance, taxed.balance);
     assert.ok(preventive.economy.next.spending > taxed.economy.next.spending);
     assert.ok(preventive.economy.healthcare.options.some(o=>o.text.startsWith("Stop vaccination")));
-    console.log(JSON.stringify({seed,healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const grants = preventive.actions.find(a=>a.verb==="home-schools" && a.target.endsWith("/research"));
+    assert.ok(grants);
+    await call("decision",buyer,{storyId:"office",choiceId:grants.id,requestId:"grants"});
+    const fundedResearch = await call("office",buyer);
+    assert.equal(fundedResearch.balance, preventive.balance);
+    assert.ok(fundedResearch.economy.next.spending > preventive.economy.next.spending);
+    assert.ok(fundedResearch.economy.education.options.some(o=>o.text.startsWith("Stop university research")));
+    console.log(JSON.stringify({seed,education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

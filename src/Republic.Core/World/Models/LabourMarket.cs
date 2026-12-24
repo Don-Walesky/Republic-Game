@@ -80,7 +80,7 @@ public sealed partial class LabourMarket
     }
 
     internal double Productivity(Country c, Household h) =>
-        c.Accounts.Economy.Care.Productivity * (StrikeUntil > c.History.Career.PlayedSeconds ? .75 : 1) *
+        c.Accounts.Economy.Schools.Productivity * c.Accounts.Economy.Care.Productivity * (StrikeUntil > c.History.Career.PlayedSeconds ? .75 : 1) *
         (1 - .2 * h.Shortage / Math.Max(1d, h.SkilledDemand));
 
     internal double WagePressure => Math.Clamp(MinimumWage / (1200 * PriceIndex) - 1, 0, 1);

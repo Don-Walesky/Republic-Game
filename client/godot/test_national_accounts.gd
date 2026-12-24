@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -261,5 +261,14 @@ func run() -> void:
 	click("Authorize")
 	await settle()
 	check(book.state.treasury_balance < before_care, "Medicine purchase charged")
+	book.open("Revenue")
+	click("Education and research")
+	var before_education: float = book.state.treasury_balance
+	click("Fund student scholarships")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == before_education, "Scholarships billed hourly")
+	book.open("Education")
+	check(book.state.national_accounts.economy.education.options.any(func(o): return o.text.begins_with("Stop student scholarships")), "Scholarships authorized")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

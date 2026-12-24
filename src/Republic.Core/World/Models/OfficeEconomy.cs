@@ -18,6 +18,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public EducationSystem Schools { get; init; } = new();
     public PublicHealth Care { get; init; } = new();
     public PropertyMarket Property { get; init; } = new();
     public BankingSystem Banking { get; init; } = new();
@@ -81,8 +82,7 @@ public sealed partial class OfficeEconomy
         var publicWorks = Funding(budget.InfrastructureAllocation, 600_000_000);
         return [
             new("Urban housing", n * UrbanShare, initial * .45 + Property.Homes * 4d + 120000 * Units(DevelopmentProjectType.Housing)),
-            new("School places", n * .22, (initial * .204 + 45000 * Units(DevelopmentProjectType.School) +
-                25000 * Units(DevelopmentProjectType.University)) * Funding(budget.EducationAllocation, 350_000_000)),
+            new("School places", n * .22, Schools.SeatCapacity(c)),
             new("Healthcare", n, (initial * .92 + 350000 * Units(DevelopmentProjectType.TeachingHospital) +
                 160000 * Units(DevelopmentProjectType.HospitalUpgrade)) * Funding(budget.HealthcareAllocation, 400_000_000)),
             new("Power", n * (.8 + .5 * UrbanShare), (initial * .96 + 500000 * Units(DevelopmentProjectType.PowerPlant,
@@ -98,7 +98,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c)) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c)) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -118,7 +118,7 @@ public sealed partial class OfficeEconomy
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c),
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c),
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
             { PropertyTax = Property.Measure(c).HourlyTax };
@@ -150,6 +150,7 @@ public sealed partial class OfficeEconomy
         foreach (var investor in c.PrivateInvestors.Where(i => i.InvestorType != "ForeignDirectInvestor"))
             investor.CapitalCapacity = Math.Max(0, investor.CapitalCapacity * (1 + (statement.Credit - 1) / 1000));
         Care.CloseHour(c, hour);
+        Schools.CloseHour(c, hour);
         Labour.CloseHour(c, hour * Hour);
         if (hour % 24 == 0)
         {

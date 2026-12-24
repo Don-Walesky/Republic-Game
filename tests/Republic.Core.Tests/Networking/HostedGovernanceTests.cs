@@ -702,6 +702,102 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string SchoolOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-schools" &&
+            a.GetProperty("target").GetString()!.Contains("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void SchoolPoliciesPersistAndShareOneApprenticeshipBudget()
+    {
+        Populated("north");
+        var control = Populated("south");
+        foreach (var key in new[] { "hire", "scholarships", "research", "training" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", SchoolOrder("north", key), key));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        var e = c.Accounts.Economy;
+        Assert.True(e.Labour.Apprenticeships);
+        Assert.Equal(100000000, c.Treasury.Balance);
+        OfficeEconomy.Advance(c, 3600);
+        OfficeEconomy.Advance(control, 3600);
+        Assert.Equal(87000, e.Statements[0].Spending - control.Accounts.Economy.Statements[0].Spending, 2);
+        OfficeEconomy.Advance(c, 86400);
+        OfficeEconomy.Advance(control, 86400);
+        Assert.True(e.Schools.Hires > 0);
+        Assert.True(e.Schools.NewJobs > 0);
+        Assert.True(e.Schools.Literacy > control.Accounts.Economy.Schools.Literacy);
+        Assert.True(c.Accounts.Education > control.Accounts.Education);
+        Assert.True(e.Labour.Graduates > control.Accounts.Economy.Labour.Graduates);
+        Assert.True(e.Schools.Research > control.Accounts.Economy.Schools.Research);
+        Assert.True(e.Schools.Productivity > control.Accounts.Economy.Schools.Productivity);
+        Assert.True(e.Schools.InvestmentBonus > control.Accounts.Economy.Schools.InvestmentBonus);
+        OfficeEconomy.Advance(c, 3 * 86400);
+        Assert.False(e.Schools.Recruiting);
+    }
+
+    [Fact]
+    public void ResearchUsesPaidHoursAndBooksOneInnovationAcrossRestart()
+    {
+        var c = Populated("north");
+        c.Accounts.Economy.Schools.Research = 99;
+        Assert.NotNull(_host.SubmitOfficeAction("north", SchoolOrder("north", "research"), "research"));
+        c = CountryOf("north");
+        OfficeEconomy.Advance(c, 12 * 3600);
+        Assert.NotNull(_host.SubmitOfficeAction("north", SchoolOrder("north", "focus/Tertiary"), "focus"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        var school = c.Accounts.Economy.Schools;
+        Assert.Equal("Tertiary", school.Priority);
+        Assert.Equal(12, school.Samples);
+        var science = c.Yield.ScienceCapacity;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(1, school.Innovations);
+        Assert.Equal(science + 1, c.Yield.ScienceCapacity);
+        Assert.True(school.ResearchOutput > 0);
+        var gdp = c.GDP;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(gdp, c.GDP);
+        Assert.Single(c.Accounts.Recent, item => item.Title == "University research adopted by industry");
+        var stalled = Populated("south");
+        stalled.Accounts.Economy.Arrears = 1000000000;
+        stalled.Accounts.Economy.Schools.Grants = true;
+        OfficeEconomy.Advance(stalled, 86400);
+        Assert.Equal(0, stalled.Accounts.Economy.Schools.Research);
+    }
+
+    [Fact]
+    public void SchoolDisputeEscalatesAndMediationOnlyEndsTeacherStrike()
+    {
+        Populated("north");
+        Act("north", "home-appoint", "Education");
+        var c = CountryOf("north");
+        c.MinistryBudget.EducationAllocation = 0;
+        OfficeEconomy.Advance(c, 86400);
+        var school = c.Accounts.Economy.Schools;
+        Assert.Equal(1, school.DisputeDays);
+        Assert.True(school.MinisterHours > 0);
+        Assert.Contains(c.History.Events, item => item.Category == "Education" && item.Minister != null);
+        OfficeEconomy.Advance(c, 172800);
+        Assert.Equal(6, school.StrikeHours);
+        Assert.Contains("opposition", school.Bulletin);
+        Assert.True(school.Vote < 0);
+        var settle = SchoolOrder("north", "mediate");
+        var cash = c.Treasury.Balance;
+        Assert.NotNull(_host.SubmitOfficeAction("north", settle, "agreement"));
+        Assert.Null(_host.SubmitOfficeAction("north", settle, "again"));
+        c = CountryOf("north");
+        school = c.Accounts.Economy.Schools;
+        Assert.True(c.Treasury.Balance < cash);
+        Assert.Equal(0, school.StrikeHours);
+        Assert.Equal(2, school.DisputeDays);
+        c.MinistryBudget.EducationAllocation = 400000000;
+        OfficeEconomy.Advance(c, 259200);
+        Assert.Equal(0, school.DisputeDays);
+        Assert.Contains(c.History.Events, item => item.Headline == "School access recovers");
+    }
+
     private string CareOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-care" &&
