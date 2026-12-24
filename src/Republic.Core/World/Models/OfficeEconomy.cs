@@ -18,6 +18,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public PublicHealth Care { get; init; } = new();
     public PropertyMarket Property { get; init; } = new();
     public BankingSystem Banking { get; init; } = new();
     public CapitalMarket Exchange { get; init; } = new();
@@ -97,7 +98,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c)) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -117,7 +118,7 @@ public sealed partial class OfficeEconomy
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost,
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c),
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
             { PropertyTax = Property.Measure(c).HourlyTax };
@@ -148,6 +149,7 @@ public sealed partial class OfficeEconomy
         ExportSales = ImportPurchases = 0;
         foreach (var investor in c.PrivateInvestors.Where(i => i.InvestorType != "ForeignDirectInvestor"))
             investor.CapitalCapacity = Math.Max(0, investor.CapitalCapacity * (1 + (statement.Credit - 1) / 1000));
+        Care.CloseHour(c, hour);
         Labour.CloseHour(c, hour * Hour);
         if (hour % 24 == 0)
         {
@@ -166,7 +168,7 @@ public sealed partial class OfficeEconomy
     private void PopulationDay(Country c, OperatingStatement statement)
     {
         var n = c.Profile.Population;
-        BirthsLessDeaths = (long)Math.Round(n * Math.Clamp(.012 + (c.Accounts.LifeExpectancy - 64) * .0002, .002, .03) / 360);
+        BirthsLessDeaths = Care.Births - Care.Deaths;
         var pressure = Property.Measure(c).Pressure;
         NetMigration = (long)Math.Round(n * Math.Clamp((statement.Capacity - .94) * .12 +
             (statement.Credit - 1) * .03 + (28 - c.Accounts.Unemployment) * .0005 +

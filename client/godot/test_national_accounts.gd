@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -248,5 +248,18 @@ func run() -> void:
 	click("Authorize")
 	await settle()
 	check(book.state.national_accounts.economy.next.PropertyTax > 0, "Property tax included in hourly forecast")
+	book.open("Revenue")
+	click("Healthcare and public health")
+	var before_care: float = book.state.treasury_balance
+	click("Fund public health insurance")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == before_care, "Insurance starts at next settlement")
+	book.open("Healthcare")
+	check(book.state.national_accounts.economy.healthcare.options.any(func(o): return o.text.begins_with("Stop public health insurance")), "Public health insurance active")
+	click("Buy 24 hours of medicine")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance < before_care, "Medicine purchase charged")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

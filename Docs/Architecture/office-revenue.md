@@ -115,3 +115,13 @@ The Housing screen combines existing urban capacity, condition-adjusted public e
 Players may spend R250,000 once per 24 active hours to service land for 2,000 homes, 200 premises or half of each allocation. At each daily review Orchard Homes and Civic Arcade independently assess demand, unused land, internal capital, roads, power, water and borrowing costs. A 5% expected margin is required. Firms pay for construction privately, hire temporary workers and replenish their capital at delivery prices. Residential projects finish in 24 active hours and commercial projects in 48. Only deliveries increase capacity and annual output. Commercial space availability limits new business borrowing.
 
 The annual levy starts at zero. Players can select 0%, 0.25%, 0.5% or 1%. Hourly revenue uses assessed private housing and commercial values divided by 8,640 active hours. Public estates are exempt. Half the residential levy passes into rent. These are national estimates and balance assumptions, with no individual household or parcel records.
+
+## Healthcare and public health
+
+Healthcare combines the existing hospital and upgrade capacity with staffing, medicine inventory and access. The ministry budget funds routine deliveries and baseline staff. Medicine is measured in hours of normal national demand. Players can buy a 24-hour supply immediately or maintain a reserve that releases automatically when regular stock is insufficient. Reserve stock is capped at 48 hours.
+
+Public insurance improves coverage. Vaccination programmes improve the coverage indicator used in the disease burden score. Training fills up to 2% of required positions every 24 funded hours and stops at full staffing. Recruits remain on payroll at R2 per worker per active hour. Recurring costs enter ministry spending each hour and the quarterly forecast. Arrears interrupt benefits and deliveries. These are abstract game parameters.
+
+Each 24 active hours the simulation reviews average care coverage, crowding, water, food and vaccination coverage. The resulting burden changes workforce productivity, mortality, life expectancy, the health component of HDI, approval and voter sentiment. The population ledger uses births minus deaths plus existing net migration. Bounded health and lifespan adjustments are applied by difference to preserve hospital benefits.
+
+Coverage below 80% or burden of at least 30% triggers patient complaints. An appointed health minister redeploys workers according to competence. A second consecutive complaint day triggers opposition demands for a hearing. The hearing restores half an approval point once per episode. Only service recovery closes complaints. The national press records the petition, escalation, hearing, weekly updates and recovery.

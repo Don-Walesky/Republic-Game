@@ -38,8 +38,9 @@ public sealed class ElectoralCareer
         var pledge = RoadVerdictRecorded ? "already counted" : status ?? "no pledge";
         var works = NationalAccounts.InfrastructureVote(country);
         var housing = country.Accounts.Economy.Property.Vote(country);
-        return (districtVote + roadVote + works + housing,
-            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points). Infrastructure {works} points. Housing {housing:+0.##;-0.##;0} points.");
+        var care = country.Accounts.Economy.Care.Vote;
+        return (districtVote + roadVote + works + housing + care,
+            $"District trust {trust:0.#}% ({districtVote:+0.##;-0.##;0} points). Rural roads {pledge} ({roadVote:+0;-0;0} points). Infrastructure {works} points. Housing {housing:+0.##;-0.##;0} points. Healthcare {care:+0.##;-0.##;0} points.");
     }
 
     public void BeginNextTerm(Country country, string winner)

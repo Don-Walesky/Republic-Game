@@ -117,7 +117,7 @@ public sealed partial class NationalHistory
     public void Publish(Country country, RepublicTime time, string category, string headline,
         string summary, double financeReaction = 0)
     {
-        var minister = country.GetMinister(CabinetPortfolio.Finance);
+        var minister = country.GetMinister(category == "Healthcare" ? CabinetPortfolio.Health : CabinetPortfolio.Finance);
         if (minister?.IsAppointed != true) minister = null;
         var before = minister?.Loyalty ?? 0;
         if (minister != null && financeReaction != 0)

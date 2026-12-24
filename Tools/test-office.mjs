@@ -253,7 +253,14 @@ try {
     const taxed = await call("office",buyer);
     assert.ok(taxed.economy.next.propertyTax > 0);
     assert.equal(taxed.balance, zoned.balance);
-    console.log(JSON.stringify({seed,housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const vaccines = taxed.actions.find(a=>a.verb==="home-care" && a.target.endsWith("/vaccines"));
+    assert.ok(vaccines);
+    await call("decision",buyer,{storyId:"office",choiceId:vaccines.id,requestId:"vaccines"});
+    const preventive = await call("office",buyer);
+    assert.equal(preventive.balance, taxed.balance);
+    assert.ok(preventive.economy.next.spending > taxed.economy.next.spending);
+    assert.ok(preventive.economy.healthcare.options.some(o=>o.text.startsWith("Stop vaccination")));
+    console.log(JSON.stringify({seed,healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

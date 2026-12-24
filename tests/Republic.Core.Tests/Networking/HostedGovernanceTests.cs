@@ -702,6 +702,103 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string CareOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-care" &&
+            a.GetProperty("target").GetString()!.Contains("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void HealthProgrammesSettleHourlyAndStockOrdersSurviveRestart()
+    {
+        Populated("north");
+        var control = Populated("south");
+        foreach (var key in new[] { "staff", "vaccines", "reserve", "insurance" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", CareOrder("north", key), key));
+        Assert.Equal(100000000, CountryOf("north").Treasury.Balance);
+        var purchase = CareOrder("north", "medicine");
+        Assert.NotNull(_host.SubmitOfficeAction("north", purchase, "supplies"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", purchase, "supplies"));
+        Assert.Null(_host.SubmitOfficeAction("north", purchase, "duplicate"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        var care = c.Accounts.Economy.Care;
+        Assert.Equal(99800000, c.Treasury.Balance);
+        Assert.Equal(48, care.MedicineHours);
+        OfficeEconomy.Advance(c, 3600);
+        OfficeEconomy.Advance(control, 3600);
+        Assert.Equal(82000, c.Accounts.Economy.Statements[0].Spending - control.Accounts.Economy.Statements[0].Spending, 2);
+        OfficeEconomy.Advance(c, 86400);
+        OfficeEconomy.Advance(control, 86400);
+        Assert.Equal(800, care.Recruits);
+        Assert.Equal(12, care.EmergencyHours);
+        Assert.True(care.Immunization > control.Accounts.Economy.Care.Immunization);
+        Assert.True(care.DailyCoverage > control.Accounts.Economy.Care.DailyCoverage);
+        Assert.True(care.Productivity > control.Accounts.Economy.Care.Productivity);
+        var cash = c.Treasury.Balance;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(cash, c.Treasury.Balance);
+        Assert.Equal(800, care.Recruits);
+        OfficeEconomy.Advance(c, 3 * 86400);
+        Assert.False(care.Recruitment);
+        Assert.True(care.Recruits > 800);
+    }
+
+    [Fact]
+    public void HealthShortfallTriggersMinisterPetitionAndOppositionUntilRecovery()
+    {
+        Populated("north");
+        Act("north", "home-appoint", "Health");
+        var c = CountryOf("north");
+        var healthy = Populated("south");
+        var care = c.Accounts.Economy.Care;
+        c.MinistryBudget.HealthcareAllocation = 0;
+        care.MedicineHours = 0;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(1, care.ComplaintDays);
+        Assert.True(care.MobilizedHours > 0);
+        Assert.Contains(c.History.Events, item => item.Category == "Healthcare" && item.Minister != null);
+        OfficeEconomy.Advance(c, 172800);
+        OfficeEconomy.Advance(healthy, 172800);
+        Assert.Contains("opposition", care.Bulletin);
+        Assert.True(care.Emergency);
+        Assert.True(care.Deaths > healthy.Accounts.Economy.Care.Deaths);
+        Assert.Equal(care.Births - care.Deaths, c.Accounts.Economy.BirthsLessDeaths);
+        Assert.True(c.Accounts.Health < healthy.Accounts.Health);
+        Assert.True(c.Accounts.LifeExpectancy < healthy.Accounts.LifeExpectancy);
+        Assert.True(c.History.Career.Accountability(c).Points < healthy.History.Career.Accountability(healthy).Points);
+        var hearing = CareOrder("north", "hearing");
+        Assert.NotNull(_host.SubmitOfficeAction("north", hearing, "hearing"));
+        Assert.Null(_host.SubmitOfficeAction("north", hearing, "repeat"));
+        c = CountryOf("north");
+        care = c.Accounts.Economy.Care;
+        Assert.True(care.HearingHeld);
+        Assert.True(care.Emergency);
+        c.MinistryBudget.HealthcareAllocation = 650000000;
+        care.Insurance = true;
+        OfficeEconomy.Advance(c, 345600);
+        Assert.Equal(0, care.ComplaintDays);
+        Assert.Contains(c.History.Events, item => item.Headline == "Health services recover");
+    }
+
+    [Fact]
+    public void ArrearsSuspendHealthSpendingBenefitsAndEmergencyStoresBridgeShortages()
+    {
+        var c = Populated("north");
+        var care = c.Accounts.Economy.Care;
+        care.Recruitment = care.Vaccination = care.Preparedness = true;
+        care.MedicineHours = 0;
+        care.EmergencyHours = 12;
+        c.Accounts.Economy.Arrears = 1000000000;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(0, care.EmergencyHours);
+        Assert.Equal(0, care.Recruits);
+        Assert.True(care.Immunization < .55);
+        Assert.InRange(care.DailyCoverage, .2, .4);
+        Assert.Equal(1, care.ComplaintDays);
+        Assert.Contains("needs a minister", care.Bulletin);
+    }
+
     private string PropertyOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-property" &&
