@@ -7,7 +7,8 @@ public sealed record OperatingStatement(long Hour, double Income, double Corpora
     double Firms, double Programs, double Ministries, double Debt, double Credit, double Capacity,
     double InfrastructureTax, double Sales, double Purchases)
 {
-    public double Gross => Income + Corporate + Duties + Firms + Programs;
+    public double PropertyTax { get; init; }
+    public double Gross => Income + Corporate + Duties + Firms + Programs + PropertyTax;
     public double Spending => Ministries + Debt;
     public double Net => Math.Round(Gross - Spending, 2);
 }
@@ -17,6 +18,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public PropertyMarket Property { get; init; } = new();
     public BankingSystem Banking { get; init; } = new();
     public CapitalMarket Exchange { get; init; } = new();
     public SovereignCredit CreditOffice { get; init; } = new();
@@ -77,7 +79,7 @@ public sealed partial class OfficeEconomy
         double Funding(double amount, double baseline) => Math.Clamp(1 + .25 * (amount / baseline - 1), .75, 1.25);
         var publicWorks = Funding(budget.InfrastructureAllocation, 600_000_000);
         return [
-            new("Urban housing", n * UrbanShare, initial * .45 + 120000 * Units(DevelopmentProjectType.Housing)),
+            new("Urban housing", n * UrbanShare, initial * .45 + Property.Homes * 4d + 120000 * Units(DevelopmentProjectType.Housing)),
             new("School places", n * .22, (initial * .204 + 45000 * Units(DevelopmentProjectType.School) +
                 25000 * Units(DevelopmentProjectType.University)) * Funding(budget.EducationAllocation, 350_000_000)),
             new("Healthcare", n, (initial * .92 + 350000 * Units(DevelopmentProjectType.TeachingHospital) +
@@ -113,11 +115,12 @@ public sealed partial class OfficeEconomy
         double PerHour(double quarterly) => Math.Round(quarterly / QuarterHours, 2);
         // GDP is annual. Apply the existing wage and profit shares to one quarter of it.
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
-        return new(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
+        return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
             PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
-            PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases);
+            PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
+            { PropertyTax = Property.Measure(c).HourlyTax };
     }
 
     private void CloseHour(Country c, long hour, IEnumerable<Country>? peers)
@@ -137,6 +140,7 @@ public sealed partial class OfficeEconomy
         Arrears = Math.Round(due - paid, 2);
         // Interest is the last operating expense paid. Outstanding bills carry forward once.
         CreditOffice.Settle(c, hour, Math.Min(Arrears, statement.Debt));
+        Property.Receipts += statement.PropertyTax;
         Receipts += gross;
         Paid += paid;
         Statements.Insert(0, statement);
@@ -154,6 +158,7 @@ public sealed partial class OfficeEconomy
             Market.AdvanceDay(c, statement, benchmark);
             Banking.CloseDay(c);
             Market.ReviewInvestments(c, peers, hour);
+            Property.Review(c, hour);
             Exchange.Close(c, peers, hour);
         }
     }
@@ -162,9 +167,10 @@ public sealed partial class OfficeEconomy
     {
         var n = c.Profile.Population;
         BirthsLessDeaths = (long)Math.Round(n * Math.Clamp(.012 + (c.Accounts.LifeExpectancy - 64) * .0002, .002, .03) / 360);
+        var pressure = Property.Measure(c).Pressure;
         NetMigration = (long)Math.Round(n * Math.Clamp((statement.Capacity - .94) * .12 +
             (statement.Credit - 1) * .03 + (28 - c.Accounts.Unemployment) * .0005 +
-            (c.HappinessRating - 50) * .00015, -.025, .025) / 360);
+            (c.HappinessRating - 50) * .00015 - pressure * .01, -.025, .025) / 360);
         NetMigration += Labour.MoveWorkers(c);
         var next = Math.Max(1, n + BirthsLessDeaths + NetMigration);
         RuralToUrban = (long)Math.Round(next * (1 - UrbanShare) * .03 / 360);
@@ -173,6 +179,6 @@ public sealed partial class OfficeEconomy
         c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment + (1 - statement.Credit) * .4 +
             (.94 - statement.Capacity) * .2, 0, 100);
         c.HappinessRating = Math.Clamp(c.HappinessRating + (statement.Capacity - .95) * 5 -
-            (Arrears > 0 ? 1 : 0), 0, 100);
+            (Arrears > 0 ? 1 : 0) - pressure, 0, 100);
     }
 }

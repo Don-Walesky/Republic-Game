@@ -47,7 +47,7 @@ public sealed partial class LabourMarket
         double Gap(string name) => 1 - services.First(s => s.Name == name).Coverage;
         var force = Math.Round(c.Profile.Population * .6);
         var sites = c.Projects.Where(p => p.IsActive && p.ProjectType != DevelopmentProjectType.PrivateInvestment).ToArray();
-        var requested = sites.Sum(p => Math.Round(p.Cost / 200));
+        var requested = economy.Property.ConstructionJobs + sites.Sum(p => Math.Round(p.Cost / 200));
         var supply = (long)Math.Max(0, Math.Round(force * (.15 + (c.Accounts.Education - .63) * .3)) +
             Graduates + SkilledMigrants);
         var demand = (long)Math.Round(force * .155 + requested * .3 + PermanentJobs * .2 + economy.Market.ForeignJobs * .35);
@@ -57,7 +57,7 @@ public sealed partial class LabourMarket
         var paid = economy.Arrears <= 0;
         var food = 320 * economy.Commodities.FoodIndex * PriceIndex * (1 + .5 * Gap("Clean water") + .6 * Gap("Road access") +
             .5 * (c.TaxPolicy.ImportTariffRate - .05));
-        var rent = 360 * PriceIndex * (1 + 1.6 * Gap("Urban housing")) + economy.Banking.MonthlyHousingCost(c);
+        var rent = economy.Property.Measure(c).Rent + economy.Banking.MonthlyHousingCost(c);
         var electricity = 95 * economy.Commodities.ElectricityIndex * PriceIndex * (1 + 1.5 * Gap("Power"));
         var transport = 125 * economy.Commodities.TransportIndex * PriceIndex * (1 + Gap("Road access") + .5 * Gap("Power"));
         var households = c.Profile.Population / 4d;

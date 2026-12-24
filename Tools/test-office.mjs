@@ -241,7 +241,19 @@ try {
     const covered = await call("office",buyer);
     assert.ok(covered.economy.banking.options.some(o=>o.text.startsWith("End deposit insurance")));
     assert.equal(covered.balance, portfolio.balance);
-    console.log(JSON.stringify({seed,banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const land = covered.actions.find(a=>a.verb==="home-property" && a.target.endsWith("/mixed"));
+    assert.ok(land);
+    await call("decision",buyer,{storyId:"office",choiceId:land.id,requestId:"land"});
+    const zoned = await call("office",buyer);
+    assert.equal(zoned.balance, covered.balance - 250000);
+    assert.ok(!zoned.actions.some(a=>a.verb==="home-property" && a.target.endsWith("/homes")));
+    const levy = zoned.actions.find(a=>a.verb==="home-property" && a.target.endsWith("/tax/50"));
+    assert.ok(levy);
+    await call("decision",buyer,{storyId:"office",choiceId:levy.id,requestId:"levy"});
+    const taxed = await call("office",buyer);
+    assert.ok(taxed.economy.next.propertyTax > 0);
+    assert.equal(taxed.balance, zoned.balance);
+    console.log(JSON.stringify({seed,housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

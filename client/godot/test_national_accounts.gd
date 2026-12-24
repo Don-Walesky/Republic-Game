@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -236,5 +236,17 @@ func run() -> void:
 	await settle()
 	book.open("Banking")
 	check(book.state.national_accounts.economy.banking.options.any(func(o): return o.text.begins_with("End deposit insurance")), "Deposit insurance enabled")
+	book.open("Revenue")
+	click("Housing and real estate")
+	var before_land: float = book.state.treasury_balance
+	click("Service land for 1,000 homes")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == before_land - 250000, "Mixed land serviced once")
+	book.open("Housing")
+	click("Set annual property tax to 0.50%")
+	click("Authorize")
+	await settle()
+	check(book.state.national_accounts.economy.next.PropertyTax > 0, "Property tax included in hourly forecast")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

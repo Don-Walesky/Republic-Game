@@ -91,6 +91,8 @@ public sealed partial class PrivateEconomy
         var jobs = 0d;
         var netInvestment = 0d;
         var priorJobs = Industries.Sum(Weight);
+        var realEstate = c.Accounts.Economy.Property.Measure(c);
+        var space = Math.Min(1d, realEstate.Shops / Math.Max(1d, realEstate.Firms));
         foreach (var s in Industries)
         {
             var rate = LendingRate(c, s);
@@ -112,7 +114,7 @@ public sealed partial class PrivateEconomy
             s.Defaults = Math.Round(Math.Min(s.Loans - s.PrincipalPaid,
                 s.Loans * (.0003 + stress * .4 + distress) * (banks.Prudent ? .65 : 1)), 2);
             var access = Math.Clamp((18 - rate) / 10, .05, 1.3) * (1 - s.InformalShare);
-            s.NewLoans = banks.Lend(Math.Round(s.Firms * 450 * access * statement.Credit));
+            s.NewLoans = banks.Lend(Math.Round(s.Firms * 450 * access * statement.Credit * space));
             s.Loans = Math.Max(0, s.Loans + s.NewLoans - s.PrincipalPaid - s.Defaults);
 
             s.Opened = (int)Math.Round((s.NewLoans + s.Inflow) / 180000 + s.Firms * .00045);

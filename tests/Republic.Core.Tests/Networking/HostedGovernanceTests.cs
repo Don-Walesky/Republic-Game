@@ -702,6 +702,83 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string PropertyOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-property" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void LandAllocationPersistsAndLevyOnlySettlesAtHourBoundary()
+    {
+        Populated("north");
+        var land = PropertyOrder("north", "mixed");
+        var stale = PropertyOrder("north", "homes");
+        Assert.NotNull(_host.SubmitOfficeAction("north", land, "land"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", land, "land"));
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "other"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", PropertyOrder("north", "tax/50"), "tax"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        var e = c.Accounts.Economy;
+        Assert.Equal(2500, e.Property.ResidentialLand);
+        Assert.Equal(200, e.Property.CommercialLand);
+        Assert.Equal(99750000, c.Treasury.Balance);
+        OfficeEconomy.Advance(c, 3599);
+        Assert.Equal(0, e.Property.Receipts);
+        OfficeEconomy.Advance(c, 3600);
+        var tax = e.Statements.Single().PropertyTax;
+        Assert.True(tax > 0);
+        Assert.Equal(99750000 + e.Statements.Single().Net, c.Treasury.Balance, 2);
+        OfficeEconomy.Advance(c, 3600);
+        Assert.Equal(tax, e.Property.Receipts);
+    }
+
+    [Fact]
+    public void PrivateBuildersWaitForDeliveryAndHighRatesDelayStarts()
+    {
+        var c = Populated("north");
+        var expensive = Populated("south");
+        expensive.CentralBank.BenchmarkInterestRate = 23;
+        OfficeEconomy.Advance(expensive, 86400);
+        Assert.Empty(expensive.Accounts.Economy.Property.Sites);
+        var market = c.Accounts.Economy.Property;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(2, market.Sites.Count);
+        var homes = market.Sites.Single(s => !s.Commercial);
+        var shops = market.Sites.Single(s => s.Commercial);
+        Assert.Equal(1500 - homes.Units, market.ResidentialLand);
+        Assert.Equal(60000000 - homes.Cost, market.ResidentialCapital, 2);
+        Assert.Equal(0, market.Homes);
+        OfficeEconomy.Advance(c, 172799);
+        Assert.Equal(0, market.Homes);
+        OfficeEconomy.Advance(c, 172800);
+        Assert.Equal(homes.Units, market.Homes);
+        Assert.Equal(0, market.Premises);
+        Assert.Contains(c.Accounts.Recent, item => item.Title.Contains("Orchard Homes") && item.Cash == 0 && item.Output > 0);
+        OfficeEconomy.Advance(c, 259200);
+        Assert.Equal(shops.Units, market.Premises);
+        Assert.Equal(1500, market.Homes + market.ResidentialLand + market.Sites.Where(s => !s.Commercial).Sum(s => s.Units));
+    }
+
+    [Fact]
+    public void AffordableHomesImprovePovertyMigrationAndVoterSentiment()
+    {
+        var a = Populated("north");
+        var b = Populated("south");
+        var e = a.Accounts.Economy;
+        var other = b.Accounts.Economy;
+        e.Property.Homes = 100000;
+        Assert.True(e.Labour.Measure(a).Rent < other.Labour.Measure(b).Rent);
+        Assert.True(e.Labour.Measure(a).Poverty < other.Labour.Measure(b).Poverty);
+        Assert.True(a.History.Career.Accountability(a).Points > b.History.Career.Accountability(b).Points);
+        OfficeEconomy.Advance(a, 86400);
+        OfficeEconomy.Advance(b, 86400);
+        Assert.True(e.NetMigration > other.NetMigration);
+        Assert.True(a.HappinessRating > b.HappinessRating);
+        Assert.DoesNotContain(e.Property.Sites, s => !s.Commercial);
+    }
+
     private string BankOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-bank" &&
