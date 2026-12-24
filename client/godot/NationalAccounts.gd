@@ -29,6 +29,8 @@ static func links(book) -> void:
 
 static func financing(book, section: String) -> void:
 	var report: Dictionary = book.state.national_accounts.get("economy", {}).get(section, {})
+	if section == "transport":
+		book.button(book.body, "Build transport and tourism facilities", book.open.bind("Public works"), 20)
 	if section == "safety":
 		book.button(book.body, "Build public safety facilities", book.open.bind("Public works"), 20)
 	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
@@ -36,7 +38,7 @@ static func financing(book, section: String) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section({"safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
+	book.section({"transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -84,6 +86,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Transport, logistics and tourism", book.open.bind("Transport"), 20)
 	book.button(book.body, "Public safety and justice", book.open.bind("Safety"), 20)
 	book.button(book.body, "Education and research", book.open.bind("Education"), 20)
 	book.button(book.body, "Healthcare and public health", book.open.bind("Healthcare"), 20)

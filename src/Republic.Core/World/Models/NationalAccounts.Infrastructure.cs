@@ -104,6 +104,7 @@ public sealed partial class NationalAccounts
         Group("District investment", districts);
         var gaps = new Dictionary<string, DevelopmentProjectType[]>
         {
+            ["Tourism"] = [DevelopmentProjectType.Hotel, DevelopmentProjectType.Attraction],
             ["Transport"] = [DevelopmentProjectType.Road, DevelopmentProjectType.HighSpeedRail, DevelopmentProjectType.Airport, DevelopmentProjectType.DeepwaterPort],
             ["Power"] = [DevelopmentProjectType.PowerPlant, DevelopmentProjectType.RenewableEnergy],
             ["Healthcare"] = [DevelopmentProjectType.TeachingHospital],

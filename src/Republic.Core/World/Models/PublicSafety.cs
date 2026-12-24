@@ -48,9 +48,9 @@ public sealed partial class PublicSafety
             (32000 * Scale(c)), 0, 1) : 0;
     internal double HourlyCost(Country c) => Math.Round(c.PoliceForce.QuarterlyFunding / 2160 +
         (Oversight ? 14000 : 0) + (CommunityPolicing ? 18000 : 0) + (Rehabilitation ? 10000 : 0), 2);
-    internal double Tourism(Country c) => Math.Round(Math.Max(0, c.GDP) / 8640 * .001 *
-        (1 - c.PoliceForce.CrimeRateIndex / 100) * (1 - OrganizedCrime / 150) *
-        (1 + Math.Min(.5, .1 * Units(c, DevelopmentProjectType.Airport))), 2);
+    internal double Tourism(Country c) => c.Accounts.Economy.Transport.Measure(c).Tax;
+    internal double VisitorDemand(Country c) => Math.Max(0, c.GDP) / 8640 * .001 / 50 *
+        (1 - c.PoliceForce.CrimeRateIndex / 100) * (1 - OrganizedCrime / 150);
 
     internal void CloseHour(Country c, long hour)
     {

@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(29, quotes.Length);
+        Assert.Equal(31, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -700,6 +700,30 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.NotNull(_host.SubmitOfficeAction("north", choice, "wage"));
         Assert.Equal(1250, CountryOf("north").Accounts.Economy.Labour.MinimumWage);
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
+    }
+
+    [Fact]
+    public void TransitFaresAndTourismSettleOnceAndAffectAccess()
+    {
+        Populated("north");
+        string Order(string op) => Read("north").GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-transport" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + op)).GetProperty("id").GetString()!;
+        var bus = Order("bus");
+        Assert.NotNull(_host.SubmitOfficeAction("north", bus, "bus"));
+        var normal = Read("north").GetProperty("economy").GetProperty("transport").GetProperty("flow");
+        Assert.NotNull(_host.SubmitOfficeAction("north", Order("4"), "fare"));
+        var high = Read("north").GetProperty("economy").GetProperty("transport").GetProperty("flow");
+        Assert.True(high.GetProperty("bus").GetInt32() < normal.GetProperty("bus").GetInt32());
+        Assert.True(high.GetProperty("minutes").GetDouble() > normal.GetProperty("minutes").GetDouble());
+        Act("north", "home-build", "Hotel");
+        Act("north", "home-build", "Attraction");
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 36 * 3600);
+        var e = c.Accounts.Economy;
+        Assert.True(e.Transport.Jobs > 0);
+        Assert.All(e.Statements, s => Assert.True(s.Fares > 0));
+        Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
     }
 
     private string SafetyOrder(string id, string operation) =>

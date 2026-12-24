@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -90,7 +90,7 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	var initial: Dictionary = book.state.duplicate(true)
-	check(initial.national_accounts.projects.size() == 29, "29 quoted works")
+	check(initial.national_accounts.projects.size() == 31, "31 quoted works")
 	office._initiate_project("Roads")
 	await inspect("Authorization")
 	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
@@ -281,5 +281,14 @@ func run() -> void:
 	check(not book.state.national_accounts.economy.safety.options.any(func(o): return o.key.ends_with("/academy")), "Recruitment in progress")
 	click("Build public safety facilities")
 	check(book.page == "Public works", "Justice construction navigation")
+	book.open("Revenue")
+	click("Transport, logistics and tourism")
+	click("Start bus service")
+	click("Authorize")
+	await settle()
+	book.open("Transport")
+	check(book.state.national_accounts.economy.transport.options.any(func(o): return o.text.begins_with("Stop bus")), "Bus contract active")
+	click("Build transport and tourism facilities")
+	check(book.page == "Public works", "Transport construction navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

@@ -274,7 +274,12 @@ try {
     assert.equal(protectedOffice.balance, fundedResearch.balance);
     assert.equal(Math.round(protectedOffice.economy.next.spending - fundedResearch.economy.next.spending),18000);
     assert.ok(protectedOffice.economy.safety.options.some(o=>o.text.startsWith("Stop community policing")));
-    console.log(JSON.stringify({seed,safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const service = protectedOffice.actions.find(a=>a.verb==="home-transport" && a.target.endsWith("/bus"));
+    await call("decision",buyer,{storyId:"office",choiceId:service.id,requestId:"transit"});
+    const transit = await call("office",buyer);
+    assert.equal(Math.round(transit.economy.next.spending - protectedOffice.economy.next.spending),18000);
+    assert.equal(transit.economy.next.fares, transit.economy.transport.flow.bus * 2);
+    console.log(JSON.stringify({seed,transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

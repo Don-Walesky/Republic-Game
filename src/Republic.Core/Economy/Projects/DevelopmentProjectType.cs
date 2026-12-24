@@ -91,5 +91,7 @@ public enum DevelopmentProjectType
     PoliceStation = 27,
     Courthouse = 28,
     CorrectionalCentre = 29,
+    Hotel = 30,
+    Attraction = 31,
 
 }
