@@ -27,14 +27,14 @@ static func links(book) -> void:
 		book.button(row, "Development", book.open.bind("Public works"), 20)
 		book.button(row, "Legislation", book.open.bind("Fiscal notes"), 20)
 
-static func debt(book) -> void:
-	var report: Dictionary = book.state.national_accounts.get("economy", {}).get("debt", {})
+static func financing(book, section: String) -> void:
+	var report: Dictionary = book.state.national_accounts.get("economy", {}).get(section, {})
 	book.button(book.body, "Revenue and monetary policy", book.open.bind("Revenue"), 20)
 	for group in report.get("groups", []):
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section("Financing and repayments")
+	book.section("Fund and market orders" if section == "exchange" else "Financing and repayments")
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -82,6 +82,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Stock exchange and sovereign fund", book.open.bind("Exchange"), 20)
 	book.button(book.body, "Debt and sovereign credit", book.open.bind("Debt"), 20)
 	book.button(book.body, "Commodities and production", book.open.bind("Commodities"), 20)
 	book.button(book.body, "Business and tax administration", book.open.bind("Business"), 20)

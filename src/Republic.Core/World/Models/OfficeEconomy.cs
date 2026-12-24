@@ -17,6 +17,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public CapitalMarket Exchange { get; init; } = new();
     public SovereignCredit CreditOffice { get; init; } = new();
     public CommodityEconomy Commodities { get; init; } = new();
     public LabourMarket Labour { get; init; } = new();
@@ -150,6 +151,7 @@ public sealed partial class OfficeEconomy
                 .Select(p => p.Accounts.Economy.Market.Attraction(p)).DefaultIfEmpty(50).Average() ?? 50;
             Market.AdvanceDay(c, statement, benchmark);
             Market.ReviewInvestments(c, peers, hour);
+            Exchange.Close(c, peers, hour);
         }
     }
 

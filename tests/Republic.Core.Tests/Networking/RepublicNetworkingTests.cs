@@ -533,6 +533,11 @@ public sealed class RepublicNetworkingTests
         };
         await client2.SendCountrySnapshotAsync(norseCountry);
 
+        // Sending on separate sockets does not guarantee the host has registered both owners.
+        using var registration = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!host.KnownCountries.ContainsKey(solariaCountry.Id) || !host.KnownCountries.ContainsKey(norseCountry.Id))
+            await Task.Delay(20, registration.Token);
+
         // Test 1: Client 2 tries to start a project on Country Solaria (unauthorized)
         var client2RejectionTcs = new TaskCompletionSource<NetworkMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         client2.OnDecisionResultReceived += res =>

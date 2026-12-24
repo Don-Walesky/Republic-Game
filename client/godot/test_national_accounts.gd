@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -217,5 +217,17 @@ func run() -> void:
 	await settle()
 	book.open("Business")
 	check(book.state.national_accounts.economy.market.options.any(func(o): return "/promote/Verdant Mills/" in o.key), "Factory invitation accepted")
+	book.open("Revenue")
+	click("Stock exchange and sovereign fund")
+	var initial_cash: float = book.state.treasury_balance
+	click("Establish sovereign wealth fund")
+	click("Authorize")
+	await settle()
+	check(book.state.treasury_balance == initial_cash - 5000000, "Fund capital transferred")
+	book.open("Exchange")
+	click("Buy ONET")
+	click("Authorize")
+	await settle()
+	check(book.state.national_accounts.economy.exchange.options.any(func(o): return "/sell/home-ONET/" in o.key), "Domestic equity held")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

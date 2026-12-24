@@ -702,6 +702,83 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string ExchangeOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-exchange" &&
+            a.GetProperty("target").GetString()!.Contains("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void SovereignFundPersistsAndCannotTradeAtStaleForeignPrices()
+    {
+        Populated("north");
+        var peer = Populated("south");
+        var fund = ExchangeOrder("north", "fund");
+        Assert.NotNull(_host.SubmitOfficeAction("north", fund, "fund"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", fund, "fund"));
+        var stale = ExchangeOrder("north", "buy/peer-south-ONET");
+        OfficeEconomy.Advance(peer, 86400, _host.World.Countries);
+        Assert.Null(_host.SubmitOfficeAction("north", stale, "stale"));
+        var buy = ExchangeOrder("north", "buy/peer-south-ONET");
+        Assert.NotNull(_host.SubmitOfficeAction("north", buy, "buy"));
+        Assert.Null(_host.SubmitOfficeAction("north", buy, "again"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var saved = restored.World.Countries.Single(n => n.Id == "north");
+        var exchange = saved.Accounts.Economy.Exchange;
+        Assert.Equal(95000000, saved.Treasury.Balance);
+        Assert.Equal(5000000, exchange.Cash + exchange.Portfolio.Single().Value.Cost, 2);
+        OfficeEconomy.Advance(saved, 86400, restored.World.Countries);
+        Assert.Equal(0, exchange.Dividends);
+        OfficeEconomy.Advance(peer, 172800, _host.World.Countries);
+        Act("north", "Sanctioned", "south");
+        Assert.Throws<InvalidOperationException>(() => ExchangeOrder("north", "buy/peer-south-APEX"));
+        var sell = ExchangeOrder("north", "sell/peer-south-ONET");
+        Assert.NotNull(_host.SubmitOfficeAction("north", sell, "sell"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", sell, "sell"));
+        var closed = CountryOf("north").Accounts.Economy.Exchange;
+        Assert.Empty(closed.Portfolio);
+        Assert.True(closed.Dividends > 0);
+        Assert.Equal(5000000 + closed.Dividends + closed.Realized, closed.Cash, 2);
+    }
+
+    [Fact]
+    public void PrimaryOfferingAndPrivatizationHaveDistinctBeneficiaries()
+    {
+        var gdp = Populated("north").GDP;
+        Assert.NotNull(_host.SubmitOfficeAction("north", ExchangeOrder("north", "list"), "ipo"));
+        var c = CountryOf("north");
+        Assert.Equal(10000000, c.Accounts.Economy.Exchange.CapitalRaised);
+        Assert.Equal(gdp + 2000000, c.GDP);
+        Assert.Equal(100000000, c.Treasury.Balance);
+        Assert.NotNull(_host.SubmitOfficeAction("north", ExchangeOrder("north", "privatize"), "sale"));
+        c = CountryOf("north");
+        Assert.Equal(108000000, c.Treasury.Balance);
+        OfficeEconomy.Advance(c, 86400);
+        var account = c.Accounts.Economy.Exchange;
+        Assert.Equal(Math.Round(account.Distributions["GRID"] * 750000, 2), account.PublicIncome);
+        var cash = c.Treasury.Balance;
+        Assert.NotNull(_host.SubmitOfficeAction("north", ExchangeOrder("north", "income"), "income"));
+        Assert.Equal(cash + account.PublicIncome, CountryOf("north").Treasury.Balance, 2);
+        Assert.Equal(0, CountryOf("north").Accounts.Economy.Exchange.PublicIncome);
+    }
+
+    [Fact]
+    public void MarketCrashSuspendsIssuanceAndOnlyAllowsOneRescue()
+    {
+        var c = Populated("north");
+        c.BaselineStability = 10;
+        c.CentralBank.BenchmarkInterestRate = 22;
+        OfficeEconomy.Advance(c, 86400);
+        Assert.True(c.Accounts.Economy.Exchange.Crash);
+        Assert.Throws<InvalidOperationException>(() => ExchangeOrder("north", "privatize"));
+        var cash = c.Treasury.Balance;
+        var support = ExchangeOrder("north", "support");
+        Assert.NotNull(_host.SubmitOfficeAction("north", support, "rescue"));
+        Assert.Null(_host.SubmitOfficeAction("north", support, "twice"));
+        Assert.Equal(cash - 2000000, CountryOf("north").Treasury.Balance, 2);
+        Assert.True(CountryOf("north").Accounts.Economy.Exchange.Supported);
+    }
+
     private string InvestmentOrder(string id, string verb) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-market" &&

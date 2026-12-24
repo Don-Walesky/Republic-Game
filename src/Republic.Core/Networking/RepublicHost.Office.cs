@@ -116,7 +116,7 @@ public sealed partial class RepublicHost
                 listed = c.ExportListing != null,
                 orders = OrderReport(c).ToArray(),
                 frontier = FrontierReport(c).ToArray(),
-                economy = c.Accounts.Economy.Report(c, World.Countries),
+                economy = c.Accounts.Economy.Report(c, World.Countries, id => Embargoed(c.Id, id)),
                 infrastructureReport = NationalAccounts.Infrastructure(c),
                 domestic = DomesticReport(c).ToArray(),
                 actions = OfficeActions(c).ToArray(),
