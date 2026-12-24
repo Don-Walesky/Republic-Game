@@ -702,6 +702,88 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.DoesNotContain("labour/wage/", Read("north").GetProperty("economy").ToString());
     }
 
+    private string InvestmentOrder(string id, string verb) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-market" &&
+            a.GetProperty("target").GetString()!.StartsWith($"market/{verb}/Verdant Mills/", StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void FactoryInvitationAndGrantSurviveRestartAndSettleProfitsOnlyOnce()
+    {
+        Populated("north");
+        Assert.NotNull(_host.SubmitOfficeAction("north", InvestmentOrder("north", "invite"), "bid"));
+        var grant = InvestmentOrder("north", "promote");
+        Assert.NotNull(_host.SubmitOfficeAction("north", grant, "grant"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", grant, "grant"));
+        Assert.Null(_host.SubmitOfficeAction("north", grant, "again"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        Assert.Equal(99500000, c.Treasury.Balance);
+        var site = c.Accounts.Economy.Market.Investments["Verdant Mills"];
+        Assert.Equal(48, site.IncentiveUntil);
+        OfficeEconomy.Advance(c, 86400);
+        Assert.Equal(1200, site.Jobs);
+        Assert.Equal(25200000, site.Output, 2);
+        Assert.Equal(0, site.Taxes);
+        var reserves = c.CentralBank.ForeignReserves;
+        OfficeEconomy.Advance(c, 172800);
+        Assert.True(site.Taxes > 0);
+        Assert.True(site.Remitted > 0);
+        Assert.Equal(reserves - site.Remitted, c.CentralBank.ForeignReserves, 2);
+        var paid = site.Taxes;
+        OfficeEconomy.Advance(c, 172800);
+        Assert.Equal(paid, site.Taxes);
+        Assert.Equal(0, site.Pending);
+    }
+
+    [Fact]
+    public void BidWithoutAvailableWorkersCannotBlockAnotherCountry()
+    {
+        Populated("north");
+        Populated("south");
+        foreach (var who in new[] { "north", "south" })
+            Assert.NotNull(_host.SubmitOfficeAction(who, InvestmentOrder(who, "invite"), "bid"));
+        var rival = CountryOf("south");
+        rival.Accounts.Unemployment = 0;
+        rival.CorruptionIndex = 0;
+        rival.BaselineStability = 100;
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 86400, _host.World.Countries);
+        Assert.Equal(1200, c.Accounts.Economy.Market.Investments["Verdant Mills"].Jobs);
+    }
+
+    [Fact]
+    public void CompetingFactoryRelocatesOnlyAfterTwoWeakReviews()
+    {
+        Populated("north");
+        Populated("south");
+        Assert.NotNull(_host.SubmitOfficeAction("north", InvestmentOrder("north", "invite"), "first"));
+        var n = CountryOf("north");
+        var worlds = _host.World.Countries;
+        OfficeEconomy.Advance(n, 86400, worlds);
+        var original = n.Accounts.Economy.Market.Investments["Verdant Mills"];
+        Assert.Equal(1200, original.Jobs);
+        Assert.NotNull(_host.SubmitOfficeAction("south", InvestmentOrder("south", "invite"), "second"));
+        var s = CountryOf("south");
+        var challenger = s.Accounts.Economy.Market.Investments["Verdant Mills"];
+        n.BaselineStability = 5;
+        n.CorruptionIndex = 95;
+        s.BaselineStability = 95;
+        s.CorruptionIndex = 1;
+        OfficeEconomy.Advance(n, 172800, worlds);
+        Assert.Equal(1, original.WeakDays);
+        OfficeEconomy.Advance(s, 86400, worlds);
+        Assert.Equal(0, challenger.Jobs);
+        OfficeEconomy.Advance(n, 259200, worlds);
+        Assert.Equal(0, original.Jobs);
+        Assert.Equal(0, original.Output);
+        Assert.Contains("south", original.Review);
+        OfficeEconomy.Advance(s, 172800, worlds);
+        Assert.Equal(1200, challenger.Jobs);
+        Assert.Equal(25200000, challenger.Output, 2);
+    }
+
     private string DebtOrder(string who, string prefix) =>
         Read(who).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-debt" &&

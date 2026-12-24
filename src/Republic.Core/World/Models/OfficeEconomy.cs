@@ -110,8 +110,8 @@ public sealed partial class OfficeEconomy
         var profits = .10 * Market.EffectiveTax(c) * credit * (1 - Labour.WagePressure * .25);
         double PerHour(double quarterly) => Math.Round(quarterly / QuarterHours, 2);
         // GDP is annual. Apply the existing wage and profit shares to one quarter of it.
-        var output = c.GDP / 4 * productivity;
-        return new(hour, PerHour(output * wage), PerHour(output * profits),
+        var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
+        return new(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate), PerHour(QuarterlyForecast.BusinessTaxes(c)),
             PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
@@ -122,9 +122,10 @@ public sealed partial class OfficeEconomy
     {
         BasePopulation ??= c.Profile.Population;
         var statement = Quote(c, hour);
-        var hourlyProfit = c.GDP / 4 * (.7 + .3 * statement.Capacity) * .10 * statement.Credit *
+        var hourlyProfit = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * (.7 + .3 * statement.Capacity) * .10 * statement.Credit *
             Commodities.SupplyFactor * Labour.Productivity(c, Labour.Measure(c)) * (1 - Labour.WagePressure * .25) / QuarterHours;
         Market.Assess(c, hourlyProfit);
+        Market.ForeignTax(c, settle: true);
         var gross = Math.Round(statement.Gross, 2);
         var due = Math.Round(statement.Spending + Arrears, 2);
         LastCashChange = Math.Max(-c.Treasury.Balance, Math.Round(gross - due, 2));
@@ -148,6 +149,7 @@ public sealed partial class OfficeEconomy
             var benchmark = peers?.Where(p => p.Id != c.Id && p.Profile.Population > 0)
                 .Select(p => p.Accounts.Economy.Market.Attraction(p)).DefaultIfEmpty(50).Average() ?? 50;
             Market.AdvanceDay(c, statement, benchmark);
+            Market.ReviewInvestments(c, peers, hour);
         }
     }
 

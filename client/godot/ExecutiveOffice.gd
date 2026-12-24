@@ -6401,7 +6401,7 @@ func _submit_office_directive(request: Dictionary) -> void:
 	var action := str(request.get("action", ""))
 	if not office_directive_id.is_empty() or not study_order.is_empty():
 		return
-	if not pending_appointment_request_id.is_empty() or FileAccess.file_exists(_resolve_request_path()):
+	if not pending_appointment_request_id.is_empty() or FileAccess.file_exists(_resolve_request_path()) or (last_cli_pid > 0 and OS.is_process_running(last_cli_pid)):
 		_show_office_directive_feedback(action, "A directive is already waiting for the simulation.")
 		return
 	var request_id := "office_" + str(Time.get_ticks_usec())
@@ -8905,7 +8905,13 @@ func get_pending_media_decisions() -> Array:
 				list.append(item)
 	return list
 
+# Media and presidential orders share one request file and one result file.
+func _media_request_busy() -> bool:
+	return not office_directive_id.is_empty() or not pending_appointment_request_id.is_empty() or not study_order.is_empty() or FileAccess.file_exists(_resolve_request_path()) or (last_cli_pid > 0 and OS.is_process_running(last_cli_pid))
+
 func _on_media_auto_publish_timeout() -> void:
+	if _media_request_busy():
+		return
 	var pending := get_pending_media_decisions()
 	if not pending.is_empty():
 		var oldest: Dictionary = pending[0]
@@ -9267,6 +9273,8 @@ func _update_private_sector_investment_briefing_ui(state: Dictionary) -> void:
 			invest_section.add_child(card)
 
 func execute_media_response(report_id: String, response_type: String, confirmed: bool = true) -> Dictionary:
+	if _media_request_busy():
+		return { "success": false, "message": "Wait for the pending order before responding to this report." }
 	if latest_state.is_empty():
 		var err_msg := "Cannot submit media response: No Republic simulation state loaded."
 		return { "success": false, "message": err_msg }

@@ -50,7 +50,7 @@ public sealed partial class LabourMarket
         var requested = sites.Sum(p => Math.Round(p.Cost / 200));
         var supply = (long)Math.Max(0, Math.Round(force * (.15 + (c.Accounts.Education - .63) * .3)) +
             Graduates + SkilledMigrants);
-        var demand = (long)Math.Round(force * .155 + requested * .3 + PermanentJobs * .2);
+        var demand = (long)Math.Round(force * .155 + requested * .3 + PermanentJobs * .2 + economy.Market.ForeignJobs * .35);
         var fill = demand == 0 ? 1 : Math.Min(1, (double)supply / demand);
         var temporary = (long)Math.Min(Math.Floor(force * c.Accounts.Unemployment / 100), Math.Floor(requested * fill));
         var unemployment = force > 0 ? c.Accounts.Unemployment - 100 * temporary / force : c.Accounts.Unemployment;

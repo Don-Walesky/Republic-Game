@@ -71,7 +71,7 @@ static func business(book) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section("Tax administration and industry rates")
+	book.section("Investment invitations, tax administration and industry rates")
 	for option in market.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 

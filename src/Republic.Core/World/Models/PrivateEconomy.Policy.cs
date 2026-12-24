@@ -6,6 +6,7 @@ public sealed partial class PrivateEconomy
     {
         var career = c.History.Career;
         if (career.Opposition) yield break;
+        foreach (var bid in InvestmentOptions(c)) yield return bid;
         if (AppointmentTerm != career.Elections)
         {
             yield return new($"market/director/audit/{career.Elections}", "Appoint Amina Bello / Stronger audits and compliance / One commissioner per term", 0);
@@ -40,6 +41,17 @@ public sealed partial class PrivateEconomy
         var fields = key.Split('/');
         switch (fields[1])
         {
+            case "invite": case "withdraw": case "promote":
+                if (option.Cost > 0 && !c.Treasury.TryWithdraw(option.Cost)) return null;
+                if (!Investments.TryGetValue(fields[2], out var site)) Investments[fields[2]] = site = new();
+                site.Revision++;
+                if (fields[1] == "promote") site.IncentiveUntil = SovereignCredit.Hour(c) + 48;
+                else
+                {
+                    site.Invited = fields[1] == "invite";
+                    site.Review = site.Invited ? "Bid submitted" : "Invitation withdrawn";
+                }
+                break;
             case "director":
                 Commissioner = fields[2] == "audit" ? "Amina Bello" : "Daniel Obi";
                 AppointmentTerm = c.History.Career.Elections;
@@ -78,6 +90,7 @@ public sealed partial class PrivateEconomy
             $"Investor appeal {Attraction(c):0.#} / Last market benchmark {LastInvestmentBenchmark:0.#} / Foreign capital R{Industries.Sum(s => s.ForeignCapital):N0}",
             $"Last day / Foreign inflow R{Industries.Sum(s => s.Inflow):N0} / Capital flight R{Industries.Sum(s => s.Flight):N0}",
             LastReview == "" ? "Firms and loans update every 24 active hours." : LastReview);
+        Group("Foreign direct investment", InvestmentReport(c).ToArray());
         Group("Business register", Industries.Select(s =>
             $"{s.Name} / {s.Firms - s.Informal:N0} registered / {s.Informal:N0} informal / {s.Opened} new / {s.Bankrupt} bankrupt / Loans at {LendingRate(c, s):0.##}% / Tax {s.Rate(c):P1} / Compliance {Compliance(c, s):P1} / Unpaid R{s.Unpaid:N2}").ToArray());
         return new { groups, options = Options(c).Select(o => new { key = o.Key, text = o.Text, cost = o.Cost }).ToArray() };

@@ -188,7 +188,9 @@ try {
     const afterPair = await call("office",buyer);
     assert.equal(afterPair.balance, beforePair - 1000000);
     assert.equal(afterPair.domestic.filter(d=>d.text.includes("active minutes")).length,2);
-    await call("decision",buyer,await order(buyer,"home-market"));
+    const director = afterPair.actions.find(a=>a.target?.startsWith("market/director/audit/"));
+    assert.ok(director);
+    await call("decision",buyer,{storyId:"office",choiceId:director.id,requestId:"director"});
     assert.ok((await call("office",buyer)).economy.market.groups[0].lines[0].includes("Amina"));
     const wage = (await call("office",buyer)).actions.find(a=>a.target==="labour/wage/1250/0");
     assert.ok(wage);
@@ -216,7 +218,13 @@ try {
     assert.equal(financed.balance, secured.balance + 50000000);
     assert.ok(financed.economy.debt.rating);
     assert.ok(!financed.actions.some(a=>a.target?.startsWith("debt/issue/")));
-    console.log(JSON.stringify({seed,debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const invite = financed.actions.find(a=>a.target?.startsWith("market/invite/Verdant Mills/"));
+    assert.ok(invite);
+    await call("decision",buyer,{storyId:"office",choiceId:invite.id,requestId:"factory"});
+    const bid = await call("office",buyer);
+    assert.ok(bid.actions.some(a=>a.target?.startsWith("market/promote/Verdant Mills/")));
+    assert.equal(bid.balance, financed.balance);
+    console.log(JSON.stringify({seed,investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});
