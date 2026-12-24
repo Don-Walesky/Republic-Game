@@ -293,7 +293,12 @@ try {
     const ecoOffice = await call("office",buyer);
     assert.equal(Math.round(ecoOffice.economy.next.spending - farmOffice.economy.next.spending),7000);
     assert.ok(ecoOffice.economy.eco.options.some(o=>o.text.startsWith("Stop waste")));
-    console.log(JSON.stringify({seed,environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const childcare = ecoOffice.actions.find(a=>a.verb==="home-people" && a.target.endsWith("/child"));
+    await call("decision",buyer,{storyId:"office",choiceId:childcare.id,requestId:"childcare"});
+    const populationOffice = await call("office",buyer);
+    assert.equal(Math.round(populationOffice.economy.next.spending - ecoOffice.economy.next.spending),12000);
+    assert.ok(populationOffice.economy.people.options.some(o=>o.text.startsWith("Stop childcare")));
+    console.log(JSON.stringify({seed,population:"passed",environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

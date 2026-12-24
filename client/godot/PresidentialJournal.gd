@@ -360,6 +360,7 @@ func open(title: String) -> void:
 		"Cabinet": cabinet()
 		"Appointments": formation.show_page(self)
 		"Nation": nation()
+		"Population": Accounts.financing(self, "people")
 		"Environment": Accounts.financing(self, "eco")
 		"Agriculture": Accounts.financing(self, "farm")
 		"Grid": Accounts.financing(self, "grid")

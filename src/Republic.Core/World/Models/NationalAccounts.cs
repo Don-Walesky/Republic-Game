@@ -197,7 +197,7 @@ public sealed partial class NationalAccounts
         p.ServiceDue = c.History.Career.PlayedSeconds + ServiceInterval;
         var output = Math.Round(works.Return * p.Cost);
         ProjectOutput += output;
-        Economy.Labour.PermanentJobs += (long)Math.Round(c.Profile.Population * .6 *
+        Economy.Labour.PermanentJobs += (long)Math.Round((double)c.Accounts.Economy.People.Workforce(c.Profile.Population) *
             Math.Min(Unemployment, works.Employment) / 100);
         Unemployment = Math.Max(0, Unemployment - works.Employment);
         LifeExpectancy = Math.Clamp(LifeExpectancy + works.Years, 30, 95);

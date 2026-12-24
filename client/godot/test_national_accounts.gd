@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment", "Population"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -320,5 +320,14 @@ func run() -> void:
 	check(book.state.national_accounts.economy.eco.options.any(func(o): return o.text.begins_with("Stop waste")), "Waste collection active")
 	click("Build environmental facilities")
 	check(book.page == "Public works", "Environment construction navigation")
+	book.open("Revenue")
+	click("Population and migration policies")
+	click("Fund childcare")
+	click("Authorize")
+	await settle()
+	book.open("Population")
+	check(book.state.national_accounts.economy.people.options.any(func(o): return o.text.begins_with("Stop childcare")), "Childcare active")
+	click("Workforce and wages")
+	check(book.page == "Labour", "Population labour navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

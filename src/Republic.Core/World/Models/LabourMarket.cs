@@ -45,11 +45,11 @@ public sealed partial class LabourMarket
         var economy = c.Accounts.Economy;
         var services = economy.Services(c);
         double Gap(string name) => 1 - services.First(s => s.Name == name).Coverage;
-        var force = Math.Round(c.Profile.Population * .6);
+        var force = (double)economy.People.Workforce(c.Profile.Population);
         var sites = c.Projects.Where(p => p.IsActive && p.ProjectType != DevelopmentProjectType.PrivateInvestment).ToArray();
         var requested = economy.Property.ConstructionJobs + sites.Sum(p => Math.Round(p.Cost / 200));
-        var supply = (long)Math.Max(0, Math.Round(force * (.15 + (c.Accounts.Education - .63) * .3)) +
-            Graduates + SkilledMigrants);
+        var supply = (long)Math.Clamp(Math.Round(force * (.15 + (c.Accounts.Education - .63) * .3)) +
+            Graduates + SkilledMigrants, 0, force);
         var demand = (long)Math.Round(force * .155 + requested * .3 + PermanentJobs * .2 + economy.Market.ForeignJobs * .35);
         var fill = demand == 0 ? 1 : Math.Min(1, (double)supply / demand);
         var temporary = (long)Math.Min(Math.Floor(force * c.Accounts.Unemployment / 100), Math.Floor(requested * fill));
@@ -121,7 +121,7 @@ public sealed partial class LabourMarket
                 ((Apprenticeships ? .00025 : 0) + (UnionPact(c) ? .0001 : 0))));
         var pull = (h.PurchasingPower - 1) * .0002 + (25 - h.Unemployment) * .000002 +
             .001 * h.Shortage / Math.Max(1, h.LabourForce);
-        LastMigration = (long)Math.Clamp(Math.Round(h.LabourForce * pull), -h.SkilledSupply, h.LabourForce * .001);
+        LastMigration = c.Accounts.Economy.People.Admit((long)Math.Clamp(Math.Round(h.LabourForce * pull), -h.SkilledSupply, h.LabourForce * .001), true);
         SkilledMigrants += LastMigration;
         return LastMigration;
     }

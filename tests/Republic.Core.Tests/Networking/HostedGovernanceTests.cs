@@ -726,6 +726,86 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
     }
 
+    private string PopulationOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-people" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void RegionalMigrationCommitsBothSidesOnceAfterSaveFailure()
+    {
+        var a = Populated("north");
+        var b = Populated("south");
+        a.HappinessRating = 15;
+        b.HappinessRating = 95;
+        a.History.Career.Elections = 1;
+        a.History.Career.PlayedSeconds = 86400 - 5;
+        Tick(10);
+        _host.SaveFilePath = Path.Combine(_path, "invalid.sav");
+        _host.UpdateClock(new NetworkClockSnapshot { Tick = 15 });
+        Assert.Null(_host.ActiveOffice("north"));
+        Assert.Equal(10000000, CountryOf("south").Profile.Population);
+        Assert.Equal(10000000, CountryOf("north").Profile.Population);
+        _host.SaveFilePath = _path;
+        Tick(15);
+        Tick(15);
+        using var restored = new RepublicHost(saveFilePath: _path);
+        a = restored.World.Countries.Single(n => n.Id == "north");
+        b = restored.World.Countries.Single(n => n.Id == "south");
+        var e = a.Accounts.Economy;
+        var other = b.Accounts.Economy.People;
+        Assert.True(other.Arrivals > 0 && other.SkilledBalance > 0);
+        Assert.Equal(e.People.Departures, other.Arrivals);
+        Assert.Equal(-e.People.SkilledBalance, other.SkilledBalance);
+        Assert.Equal(10000000 + other.Arrivals, b.Profile.Population);
+        Assert.Equal(10000000 + e.BirthsLessDeaths + e.NetMigration, a.Profile.Population);
+    }
+
+    [Fact]
+    public void RestrictedEntryBlocksRegionalArrivals()
+    {
+        Populated("south").HappinessRating = 95;
+        Assert.NotNull(_host.SubmitOfficeAction("south", PopulationOrder("south", "entry/Restricted"), "restrict"));
+        var a = Populated("north");
+        a.History.Career.Elections = 1;
+        a.History.Career.PlayedSeconds = 86400 - 5;
+        Tick(10);
+        Tick(15);
+        Assert.Equal(0, CountryOf("south").Accounts.Economy.People.Arrivals);
+        Assert.Equal(10000000, CountryOf("south").Profile.Population);
+    }
+
+    [Fact]
+    public void RetirementFamilySupportAndCitizenshipReconcile()
+    {
+        Populated("north");
+        var control = Populated("south");
+        foreach (var op in new[] { "age/60", "family", "child", "refuge", "rural" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", PopulationOrder("north", op), op));
+        var c = CountryOf("north");
+        var e = c.Accounts.Economy;
+        Assert.True(e.Labour.Measure(c).LabourForce < 6000000);
+        OfficeEconomy.Advance(c, 86400);
+        OfficeEconomy.Advance(control, 86400);
+        Assert.True(e.Care.Births > control.Accounts.Economy.Care.Births);
+        Assert.True(e.RuralToUrban < control.Accounts.Economy.RuralToUrban);
+        Assert.True(e.Statements[0].Spending > control.Accounts.Economy.Statements[0].Spending);
+        Assert.Equal(100, e.People.Refugees);
+        var n = c.Profile.Population;
+        Assert.Equal(n, e.People.Children!.Value + e.Labour.Measure(c).LabourForce + e.People.Seniors!.Value +
+            Math.Round((n - e.People.Children.Value - e.People.Seniors.Value) * 5d / 47));
+        var cash = c.Treasury.Balance;
+        var order = PopulationOrder("north", "citizen");
+        Assert.NotNull(_host.SubmitOfficeAction("north", order, "citizenship"));
+        Assert.Null(_host.SubmitOfficeAction("north", order, "repeat"));
+        c = CountryOf("north");
+        Assert.Equal(cash - 10000, c.Treasury.Balance, 2);
+        Assert.Equal(n, c.Profile.Population);
+        Assert.Equal(0, c.Accounts.Economy.People.Refugees);
+        Assert.Equal(100, c.Accounts.Economy.People.Naturalized);
+    }
+
     private string EnvironmentOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-eco" &&

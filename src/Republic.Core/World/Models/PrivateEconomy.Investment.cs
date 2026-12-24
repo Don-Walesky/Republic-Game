@@ -138,7 +138,7 @@ public sealed partial class PrivateEconomy
                 : "At risk next review. Below retention threshold";
             if (site.WeakDays < 2) continue;
             c.Accounts.Book(c, firm.Name + " closed", 0, -site.Output);
-            c.Accounts.Unemployment = Math.Min(100, c.Accounts.Unemployment + site.Jobs * 100d / Math.Max(1, c.Profile.Population * .6));
+            c.Accounts.Unemployment = Math.Min(100, c.Accounts.Unemployment + site.Jobs * 100d / Math.Max(1, (double)c.Accounts.Economy.People.Workforce(c.Profile.Population)));
             site.Jobs = site.WeakDays = 0;
             site.Output = 0;
             site.Invited = false;

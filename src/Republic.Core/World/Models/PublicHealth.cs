@@ -105,7 +105,7 @@ public sealed partial class PublicHealth
         HealthEffect = nextHealth;
         LifeEffect = nextLife;
         var population = c.Profile.Population;
-        Births = (long)Math.Round(population * .02 / 360);
+        Births = (long)Math.Round(population * .02 * e.People.BirthFactor(c) / 360);
         var mortality = Math.Clamp(.008 - outcome * .01 - (c.Accounts.LifeExpectancy - 64) * .0002, .002, .03);
         Deaths = (long)Math.Round(population * mortality / 360);
         var prior = ComplaintDays;

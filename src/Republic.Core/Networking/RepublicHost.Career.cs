@@ -30,7 +30,7 @@ public sealed partial class RepublicHost
             var career = c.History.Career;
             if (career.Remaining <= delta)
             {
-                if (!CommitOffice(c, null, (nation, _) => ResolveBallot(nation)))
+                if (!CommitOffice(c, PopulationPolicy.Destination(c, World.Countries, career.PlayedSeconds + career.Remaining), ResolveBallot))
                 {
                     _lastActivity[player] = previous;
                     return null;
@@ -39,9 +39,10 @@ public sealed partial class RepublicHost
             else if (delta > 0 && (NationalAccounts.NeedsCheckpoint(c, delta) ||
                 career.PlayedSeconds / 3600 != (career.PlayedSeconds + delta) / 3600))
             {
-                if (!CommitOffice(c, null, (nation, _) =>
+                if (!CommitOffice(c, PopulationPolicy.Destination(c, World.Countries, career.PlayedSeconds + delta), (nation, destination) =>
                 {
                     OfficeEconomy.Advance(nation, career.PlayedSeconds + delta, World.Countries, BlockedPartners(nation));
+                    PopulationPolicy.Transfer(nation, destination);
                     return true;
                 }))
                 {
@@ -64,13 +65,14 @@ public sealed partial class RepublicHost
         }
     }
 
-    private bool ResolveBallot(Country c)
+    private bool ResolveBallot(Country c, Country? destination)
     {
         var time = _currentClock.SimulationTime ?? c.FoundingTime;
         if (c.LastElection is { } prior && time.UtcTimestamp <= prior.Boundary.UtcTimestamp)
             time = prior.Boundary.Add(TimeSpan.FromSeconds(1));
         var career = c.History.Career;
         OfficeEconomy.Advance(c, career.PlayedSeconds + career.Remaining, World.Countries, BlockedPartners(c));
+        PopulationPolicy.Transfer(c, destination);
         if (c.RulingParty == null) return false;
         c.OppositionParty ??= new() { Name = "Civic Alliance", Support = 45 };
         var outgoing = c.RulingParty.Name;

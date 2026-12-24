@@ -126,7 +126,7 @@ public sealed partial class PrivateEconomy
         }
         var output = Math.Round(jobs * 12000 + netInvestment * .12);
         if (output != 0) c.Accounts.Book(c, "Business openings, closures and investment", 0, output);
-        c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment - jobs * 100 / Math.Max(1, c.Profile.Population * .6), 0, 100);
+        c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment - jobs * 100 / Math.Max(1, (double)c.Accounts.Economy.People.Workforce(c.Profile.Population)), 0, 100);
         var pressure = Math.Clamp(jobs / Math.Max(1, priorJobs) * 60, -2, 1);
         c.HappinessRating = Math.Clamp(c.HappinessRating + pressure, 0, 100);
         LastReview = $"Net jobs {jobs:+#,0;-#,0;0} / Annual output R{output:+#,0;-#,0;0} / Approval {pressure:+0.##;-0.##;0}";

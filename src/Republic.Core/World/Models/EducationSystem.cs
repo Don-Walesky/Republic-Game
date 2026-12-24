@@ -37,7 +37,7 @@ public sealed partial class EducationSystem
         Math.Round(amount * Math.Max(.01, c.Profile.Population / 10000000d), 2);
     private static double Funding(Country c) => Math.Clamp(c.MinistryBudget.EducationAllocation *
         c.Accounts.Economy.CreditOffice.BudgetFactor / 350000000, 0, 2);
-    private static long Required(Country c) => (long)Math.Ceiling(c.Profile.Population * .22 / 30);
+    private static long Required(Country c) => (long)Math.Ceiling(c.Accounts.Economy.People.Young(c.Profile.Population) / 30d);
     private long Teachers(Country c) => Hires + (long)Math.Round(
         (c.Accounts.Economy.BasePopulation ?? c.Profile.Population) * .22 / 30 * .91 * Math.Min(1.15, Funding(c)));
     internal double HourlyCost(Country c) => Hires * 2 +
@@ -56,7 +56,7 @@ public sealed partial class EducationSystem
         var staff = Teachers(c);
         Level Band(string name, double share, double seats, double barrier)
         {
-            var demand = n * share;
+            var demand = e.People.Young(n) * share / .22;
             var allocation = share / .22;
             if (Priority != "Balanced") allocation = allocation * .94 + (Priority == name ? .06 : 0);
             var teachers = staff * allocation;

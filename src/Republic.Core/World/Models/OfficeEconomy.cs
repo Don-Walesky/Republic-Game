@@ -21,6 +21,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public PopulationPolicy People { get; init; } = new();
     public EnvironmentOffice Ecology { get; init; } = new();
     public Agriculture Farms { get; init; } = new();
     public ElectricGrid Grid { get; init; } = new();
@@ -92,7 +93,7 @@ public sealed partial class OfficeEconomy
         var publicWorks = Funding(budget.InfrastructureAllocation, 600_000_000);
         return [
             new("Urban housing", n * UrbanShare, initial * .45 + Property.Homes * 4d + 120000 * Units(DevelopmentProjectType.Housing)),
-            new("School places", n * .22, Schools.SeatCapacity(c)),
+            new("School places", People.Young(n), Schools.SeatCapacity(c)),
             new("Healthcare", n, (initial * .92 + 350000 * Units(DevelopmentProjectType.TeachingHospital) +
                 160000 * Units(DevelopmentProjectType.HospitalUpgrade)) * Funding(budget.HealthcareAllocation, 400_000_000)),
             new("Power", n * (.8 + .5 * UrbanShare), (initial * .96 + 500000 * Units(DevelopmentProjectType.PowerPlant,
@@ -108,7 +109,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round((estimate.Gross - Farms.Repayment) * QuarterHours + Farms.Repayment * Farms.LoanHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost + Ecology.HourlyCost) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost + Ecology.HourlyCost + People.HourlyCost(c.Profile.Population)) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -122,7 +123,7 @@ public sealed partial class OfficeEconomy
         var flow = Transport.Measure(c);
         var productivity = flow.Productivity * (.7 + .3 * capacity) * Commodities.SupplyFactor * Labour.Productivity(c, household);
         var employment = Math.Clamp((100 - household.Unemployment) / 72, 0, 1.25);
-        var population = c.Profile.Population / (double)Math.Max(1, BasePopulation ?? c.Profile.Population);
+        var population = household.LabourForce / Math.Max(1, .6 * (BasePopulation ?? c.Profile.Population));
         var wage = .15 * (1 + .35 * (Labour.MinimumWage / 1200 - 1)) * tax.IncomeTaxRate * Market.PayrollCoverage(c) * employment * Math.Clamp(population, .75, 1.25);
         var profits = .10 * Market.EffectiveTax(c) * credit * (1 - Labour.WagePressure * .25);
         double PerHour(double quarterly) => Math.Round(quarterly / QuarterHours, 2);
@@ -130,7 +131,7 @@ public sealed partial class OfficeEconomy
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * duty) + Math.Round(flow.Cargo * duty * .05, 2), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties + Farms.Repayment + Ecology.HourlyTax, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost + Ecology.HourlyCost,
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties + Farms.Repayment + Ecology.HourlyTax, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost + Farms.HourlyCost + Ecology.HourlyCost + People.HourlyCost(c.Profile.Population),
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
             { PropertyTax = Property.Measure(c).HourlyTax, Tourism = flow.Tax, Fares = flow.Bus * Transport.Fare, Electricity = Grid.HourlyBills };
@@ -189,9 +190,9 @@ public sealed partial class OfficeEconomy
         NetMigration = (long)Math.Round(n * Math.Clamp((statement.Capacity - .94) * .12 +
             (statement.Credit - 1) * .03 + (28 - c.Accounts.Unemployment) * .0005 +
             (c.HappinessRating - 50) * .00015 - pressure * .01, -.025, .025) / 360);
-        NetMigration += Labour.MoveWorkers(c);
+        NetMigration = People.Update(c, People.Admit(NetMigration, false) + Labour.MoveWorkers(c));
         var next = Math.Max(1, n + BirthsLessDeaths + NetMigration);
-        RuralToUrban = (long)Math.Round(next * (1 - UrbanShare) * .03 / 360);
+        RuralToUrban = (long)Math.Round(next * (1 - UrbanShare) * (People.RuralSupport && Arrears <= 0 ? .015 : .03) / 360);
         UrbanShare = Math.Clamp(UrbanShare + RuralToUrban / (double)next, .1, .95);
         c.Profile = c.Profile with { Population = next };
         c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment + (1 - statement.Credit) * .4 +
