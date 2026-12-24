@@ -73,6 +73,8 @@ public sealed partial class CommodityEconomy
         MarketPurchases = MarketSales = 0;
         var scale = Math.Max(1, Math.Ceiling((c.Accounts.Economy.BasePopulation ?? c.Profile.Population) / 100000d));
         var demand = Demand(c);
+        var ecology = c.Accounts.Economy.Ecology;
+        ecology.Prepare(c, hour);
         var farm = Asset(c, DevelopmentProjectType.IrrigationDam);
         var mine = Asset(c, DevelopmentProjectType.Mine);
         var refinery = Asset(c, DevelopmentProjectType.Refinery, DevelopmentProjectType.RefineryUpgrade);
@@ -134,7 +136,7 @@ public sealed partial class CommodityEconomy
         var burned = Use(c, Fuel, Math.Max(0, thermal - ContractPower / 3));
         Generation = grid.Generate(c, hour, renewables + ContractPower + burned * 3, burned, gasLimit);
         var householdPower = IndustryFirst ? 0 : Math.Min(grid.Ration ? demand * .85 : demand, Generation);
-        var capacity = Math.Floor((scale * .25 + 20 * zone) * work);
+        var capacity = Math.Floor((scale * .25 + 20 * zone) * work * ecology.FactoryFactor(c));
         FactoryOutput = Math.Floor(Math.Min(Math.Min(capacity, Generation - householdPower),
             Math.Min(c.Inventory.GetQuantity(Ore), c.Inventory.GetQuantity(Fuel) * 2)));
         if (FactoryOutput > 0)
@@ -157,6 +159,7 @@ public sealed partial class CommodityEconomy
         var need = Math.Ceiling(demand * .2);
         GoodsCoverage = Use(c, Goods, need) / need;
         HourlyRoyalties = Math.Round((CrudeOutput * Reference[Oil] + MineOutput * Reference[Ore]) * .08 / 6, 2);
+        ecology.Review(c, this);
         AssessShortages(c);
         UpdatePrices(c, peers);
     }

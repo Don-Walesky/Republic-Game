@@ -288,7 +288,12 @@ try {
     const farmOffice = await call("office",buyer);
     assert.equal(Math.round(farmOffice.economy.next.spending - grid.economy.next.spending),8000);
     assert.ok(farmOffice.economy.farm.options.some(o=>o.text.startsWith("Stop seedling")));
-    console.log(JSON.stringify({seed,farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const ecoWaste = farmOffice.actions.find(a=>a.verb==="home-eco" && a.target.endsWith("/waste"));
+    await call("decision",buyer,{storyId:"office",choiceId:ecoWaste.id,requestId:"eco-waste"});
+    const ecoOffice = await call("office",buyer);
+    assert.equal(Math.round(ecoOffice.economy.next.spending - farmOffice.economy.next.spending),7000);
+    assert.ok(ecoOffice.economy.eco.options.some(o=>o.text.startsWith("Stop waste")));
+    console.log(JSON.stringify({seed,environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

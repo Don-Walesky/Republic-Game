@@ -37,9 +37,11 @@ public sealed class Agriculture
         Season = new[] { "Growing", "Harvest", "Dry", "Wet" }[season];
         Weather = (day % 12) switch { 8 => "Drought", 11 => "Flood", _ => "Normal" };
         var climate = season switch { 1 => 1.2, 2 => .85, 3 => 1.05, _ => 1 };
-        if (Weather == "Drought") climate *= .55 + .4 * Math.Min(1, irrigation);
-        if (Weather == "Flood") climate *= .65;
         var e = c.Accounts.Economy;
+        var impact = e.Ecology.Impact;
+        if (Weather == "Drought") climate *= 1 - .5 * impact;
+        if (Weather == "Flood") climate *= 1 - .4 * impact;
+        climate *= e.Ecology.CropFactor;
         var funded = e.Arrears <= 0;
         var land = Units(c, DevelopmentProjectType.Farmland);
         var pasture = land * Pasture / 100;
@@ -47,8 +49,8 @@ public sealed class Agriculture
         var yieldFactor = 1 + machinery * .18 + (Inputs && funded ? .15 : 0) +
             (Support && funded ? .08 : 0) + (LoanHours > 0 ? .1 : 0);
         Crops = Math.Floor((baseline + work * (irrigation * 45 + (land - pasture) * 30)) * climate * yieldFactor);
-        Livestock = Math.Floor(24 * pasture * work * yieldFactor * (Weather == "Drought" ? .7 : 1));
-        Fish = Math.Floor(20 * Units(c, DevelopmentProjectType.Fishery) * work * (Weather == "Flood" ? .5 : 1));
+        Livestock = Math.Floor(24 * pasture * work * yieldFactor * (Weather == "Drought" ? 1 - .35 * impact : 1));
+        Fish = Math.Floor(20 * Units(c, DevelopmentProjectType.Fishery) * work * (Weather == "Flood" ? 1 - .6 * impact : 1));
         var extra = Crops - baseline;
         if (extra > 0) c.Inventory.Add("Grain", extra);
         if (extra < 0) c.Inventory.Remove("Grain", -extra);

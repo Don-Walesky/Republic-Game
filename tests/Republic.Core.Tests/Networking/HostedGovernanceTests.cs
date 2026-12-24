@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(40, quotes.Length);
+        Assert.Equal(44, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -724,6 +724,82 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Transport.Jobs > 0);
         Assert.All(e.Statements, s => Assert.True(s.Fares > 0));
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
+    }
+
+    private string EnvironmentOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-eco" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void EnvironmentalPoliciesReducePollutionAndCollectTax()
+    {
+        Populated("north");
+        var control = Populated("south");
+        foreach (var key in new[] { "rules", "waste", "green", "trees", "tax" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", EnvironmentOrder("north", key), key));
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 48 * 3600);
+        OfficeEconomy.Advance(control, 48 * 3600);
+        var clean = c.Accounts.Economy.Ecology;
+        var other = control.Accounts.Economy.Ecology;
+        Assert.True(clean.HourlyTax > 0);
+        Assert.Equal(24000, clean.HourlyCost);
+        Assert.True(clean.Emissions < other.Emissions);
+        Assert.True(clean.ClimateStress < other.ClimateStress);
+        Assert.True(clean.Air < other.Air && clean.Water < other.Water);
+        Assert.True(clean.Waste < other.Waste && clean.Forest > other.Forest);
+    }
+
+    [Fact]
+    public void FloodReliefSurvivesRestartAndProtectsPublicWorksOnce()
+    {
+        foreach (var id in new[] { "north", "south" })
+        {
+            Populated(id).History.Career.PlayedSeconds = 10 * 24 * 3600;
+            Act(id, "home-build", "Drainage");
+        }
+        var deposit = EnvironmentOrder("north", "aid");
+        var before = CountryOf("north").Treasury.Balance;
+        Assert.NotNull(_host.SubmitOfficeAction("north", deposit, "reserve"));
+        Assert.Null(_host.SubmitOfficeAction("north", deposit, "duplicate"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var c = restored.World.Countries.Single(n => n.Id == "north");
+        var control = restored.World.Countries.Single(n => n.Id == "south");
+        var office = c.Accounts.Economy.Ecology;
+        Assert.Equal(before - 100000, c.Treasury.Balance, 2);
+        Assert.Equal(100000, office.Relief);
+        const long flood = (11 * 24 + 6) * 3600;
+        OfficeEconomy.Advance(c, flood);
+        OfficeEconomy.Advance(control, flood);
+        Assert.Equal("Flood", office.Hazard);
+        Assert.Equal(0, office.Impact);
+        Assert.InRange(office.Relief, 1, 99999);
+        Assert.True(c.Projects.Single().Condition > control.Projects.Single().Condition);
+        Assert.True(c.Accounts.Economy.Farms.Crops > control.Accounts.Economy.Farms.Crops);
+        var remaining = office.Relief;
+        OfficeEconomy.Advance(c, flood);
+        Assert.Equal(remaining, office.Relief);
+        OfficeEconomy.Advance(c, flood + 6 * 3600);
+        Assert.Equal(remaining, office.Relief);
+    }
+
+    [Fact]
+    public void ReforestationThresholdPreventsWildfireButDroughtStillOccurs()
+    {
+        var c = Populated("north");
+        var b = Populated("south");
+        c.History.Career.PlayedSeconds = b.History.Career.PlayedSeconds = 7 * 24 * 3600;
+        c.Accounts.Economy.Ecology.Forest = 70;
+        OfficeEconomy.Advance(c, 174 * 3600);
+        OfficeEconomy.Advance(b, 174 * 3600);
+        Assert.Equal("None", c.Accounts.Economy.Ecology.Hazard);
+        Assert.Equal("Wildfire", b.Accounts.Economy.Ecology.Hazard);
+        Assert.True(b.Accounts.Economy.Ecology.Forest < 60);
+        OfficeEconomy.Advance(c, 198 * 3600);
+        Assert.Equal("Drought", c.Accounts.Economy.Ecology.Hazard);
+        Assert.Equal("Drought", c.Accounts.Economy.Farms.Weather);
     }
 
     private string FarmOrder(string id, string operation) =>

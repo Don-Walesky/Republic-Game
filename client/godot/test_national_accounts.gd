@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -90,7 +90,7 @@ func run() -> void:
 	await settle()
 	book.open("Public works")
 	var initial: Dictionary = book.state.duplicate(true)
-	check(initial.national_accounts.projects.size() == 40, "40 quoted works")
+	check(initial.national_accounts.projects.size() == 44, "44 quoted works")
 	office._initiate_project("Roads")
 	await inspect("Authorization")
 	check(book.page == "Review decision" and "500,000" in book.body.get_child(2).text, "Road price before authorization")
@@ -311,5 +311,14 @@ func run() -> void:
 	book.open("Agriculture")
 	click("Build rural facilities")
 	check(book.page == "Public works", "Agriculture construction navigation")
+	book.open("Revenue")
+	click("Environment and disasters")
+	click("Fund waste collection")
+	click("Authorize")
+	await settle()
+	book.open("Environment")
+	check(book.state.national_accounts.economy.eco.options.any(func(o): return o.text.begins_with("Stop waste")), "Waste collection active")
+	click("Build environmental facilities")
+	check(book.page == "Public works", "Environment construction navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

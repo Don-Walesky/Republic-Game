@@ -29,6 +29,8 @@ static func links(book) -> void:
 
 static func financing(book, section: String) -> void:
 	var report: Dictionary = book.state.national_accounts.get("economy", {}).get(section, {})
+	if section == "eco":
+		book.button(book.body, "Build environmental facilities", book.open.bind("Public works"), 20)
 	if section == "farm":
 		book.button(book.body, "Build rural facilities", book.open.bind("Public works"), 20)
 		book.button(book.body, "Food reserves and trade", book.open.bind("Commodities"), 20)
@@ -43,7 +45,7 @@ static func financing(book, section: String) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section({"farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
+	book.section({"eco":"Pollution controls and disaster response", "farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -91,6 +93,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Environment and disasters", book.open.bind("Environment"), 20)
 	book.button(book.body, "Agriculture and food security", book.open.bind("Agriculture"), 20)
 	book.button(book.body, "Electricity and national grid", book.open.bind("Grid"), 20)
 	book.button(book.body, "Transport, logistics and tourism", book.open.bind("Transport"), 20)

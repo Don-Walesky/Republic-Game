@@ -102,6 +102,11 @@ public enum DevelopmentProjectType
     Fishery = 38,
     Processing = 39,
     Machinery = 40,
+    Drainage = 41,
+    FireStation = 42,
+    Recycling = 43,
+    Sanitation = 44,
+
 
 
 

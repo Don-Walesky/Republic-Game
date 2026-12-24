@@ -38,7 +38,7 @@ public sealed class TransportSystem
         var cargo = Math.Min(c.QuarterlyImports / 2160d, 50000 * port);
         var seats = 200 * air;
         var hotels = Units(DevelopmentProjectType.Hotel);
-        var demand = c.Accounts.Economy.Safety.VisitorDemand(c) * (1 + .1 * air + .05 * roads +
+        var demand = c.Accounts.Economy.Ecology.VisitorFactor * c.Accounts.Economy.Safety.VisitorDemand(c) * (1 + .1 * air + .05 * roads +
             .05 * rail + .1 * Units(DevelopmentProjectType.Attraction) + .12 * access +
             (Promotion && operating ? .25 : 0));
         // Existing operators serve baseline demand. New facilities absorb additional visitors.

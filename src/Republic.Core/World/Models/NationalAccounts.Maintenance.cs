@@ -35,8 +35,17 @@ public sealed partial class NationalAccounts
             if (p.MaintenancePlan && c.Treasury.TryWithdraw(fee))
                 c.Accounts.Book(c, p.Name + " maintenance", -fee, 0);
             else if (p.Condition > 0)
-                ChangeCondition(c, p, p.Condition - 10);
+                ChangeCondition(c, p, Math.Max(0, p.Condition - 10));
         }
+    }
+
+    internal static int DisasterDamage(Country c, int damage)
+    {
+        if (damage <= 0) return 0;
+        var assets = c.Projects.Where(p => p.Completed && p.Condition > 0 && PublicAsset(p)).ToArray();
+        foreach (var asset in assets)
+            ChangeCondition(c, asset, Math.Max(0, asset.Condition - damage));
+        return assets.Length;
     }
 
     private static void ChangeCondition(Country c, DevelopmentProject p, int condition)
@@ -109,6 +118,7 @@ public sealed partial class NationalAccounts
 
     internal static string? Manage(Country c, string key)
     {
+        if (key.StartsWith("eco/", StringComparison.Ordinal)) return c.Accounts.Economy.Ecology.Decide(c, key);
         if (key.StartsWith("farm/", StringComparison.Ordinal)) return c.Accounts.Economy.Farms.Decide(c, key);
         if (key.StartsWith("grid/", StringComparison.Ordinal)) return c.Accounts.Economy.Grid.Decide(c, key);
         if (key.StartsWith("transport/", StringComparison.Ordinal)) return c.Accounts.Economy.Transport.Decide(c, key);
