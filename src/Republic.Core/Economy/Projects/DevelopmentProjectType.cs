@@ -93,5 +93,11 @@ public enum DevelopmentProjectType
     CorrectionalCentre = 29,
     Hotel = 30,
     Attraction = 31,
+    Gas = 32,
+    Hydro = 33,
+    Solar = 34,
+    Wind = 35,
+    Nuclear = 36,
+
 
 }

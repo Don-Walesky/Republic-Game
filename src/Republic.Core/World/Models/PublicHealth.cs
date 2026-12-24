@@ -77,7 +77,7 @@ public sealed partial class PublicHealth
         var surge = MobilizedHours > 0 ? .1 : 0;
         if (MobilizedHours > 0) MobilizedHours--;
         var access = paid && Insurance ? 1 : .95;
-        CoverageSum += Math.Min(1, Math.Min(medicines, Math.Min(beds, staffed) + surge) / demand) * access * (paid ? 1 : .65);
+        CoverageSum += (.8 + .2 * e.Commodities.PowerCoverage) * Math.Min(1, Math.Min(medicines, Math.Min(beds, staffed) + surge) / demand) * access * (paid ? 1 : .65);
         Samples++;
         if (hour % 24 != 0) return;
         DailyCoverage = CoverageSum / Samples;

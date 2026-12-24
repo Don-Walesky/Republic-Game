@@ -100,13 +100,22 @@ public sealed partial class RepublicHost
             var action = OfficeActions(source).FirstOrDefault(a => a.Id == actionId);
             if (action == null) return null;
             var target = action.Section == "Assembly" ? null : World.Countries.FirstOrDefault(c => c.Id == action.Target);
+            if (action.Verb == "home-grid")
+            {
+                target = null;
+                if (action.Target?.Split('/') is ["grid", _, "buy", var seller, _])
+                {
+                    target = World.Countries.FirstOrDefault(n => Uri.EscapeDataString(n.Id) == seller);
+                    if (target == null) return null;
+                }
+            }
             var key = $"{source.Id}:{target?.Id}";
             _diplomacy.TryGetValue(key, out var prior);
             StoryReceipt? receipt = null;
             var committed = false;
             try
             {
-                committed = CommitOffice(source, action.Section is "Contracts" or "Frontier" || action.Verb.StartsWith("loan-", StringComparison.Ordinal) || action.Verb is "buy" or "exercise" or "recon" ? target : null, (c, peer) =>
+                committed = CommitOffice(source, action.Section is "Contracts" or "Frontier" || action.Verb.StartsWith("loan-", StringComparison.Ordinal) || action.Verb is "buy" or "exercise" or "recon" or "home-grid" ? target : null, (c, peer) =>
                 {
                     var cash = c.Treasury.Balance;
                     var approval = c.ApprovalRating;

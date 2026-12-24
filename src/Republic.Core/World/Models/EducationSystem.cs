@@ -50,7 +50,7 @@ public sealed partial class EducationSystem
         var e = c.Accounts.Economy;
         var n = c.Profile.Population;
         var initial = e.BasePopulation ?? n;
-        var funded = Math.Clamp(.75 + .25 * Funding(c), .75, 1.25);
+        var funded = (.8 + .2 * c.Accounts.Economy.Commodities.PowerCoverage) * Math.Clamp(.75 + .25 * Funding(c), .75, 1.25);
         var school = Units(c, DevelopmentProjectType.School) * 45000;
         var university = Units(c, DevelopmentProjectType.University) * 25000;
         var staff = Teachers(c);

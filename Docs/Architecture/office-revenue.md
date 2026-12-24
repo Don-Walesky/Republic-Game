@@ -153,3 +153,13 @@ The Transport screen estimates hourly flows at national level. Public Works supp
 Bus service costs R18,000 per hour. The player sets R1, R2 or R4 per trip. Lower fares increase demand up to 5,000 trips per hour. Fares enter gross receipts separately from operating costs. A tourism campaign costs R6,000 per hour. Unpaid bills suspend bus service and promotion benefits while contracts continue to accrue until cancelled.
 
 Visitor demand starts with GDP and public safety. Existing operators accommodate baseline demand. Airports and rail expand arrival capacity, heritage attractions draw visitors, and hotels increase lodging capacity and guest spending. The treasury receives 10% of visitor spending through the existing tourism line. Daily employment updates apply the change in estimated transport and visitor jobs, so continuing positions are counted once. All rates and capacity estimates are gameplay assumptions.
+
+## Electricity and the national grid
+
+Dispatch runs after construction settlement every six active hours. The original thermal and renewable fleet retains its net ratings at 10% losses. Gas turbines add up to 12 fuel units of thermal capacity per station, using the existing fuel stock. Hydro, wind, solar and nuclear generation are condition-weighted. Solar contributes at hours 12 and 18 of each day and wind alternates between two output levels. Nuclear fuel is included in operating costs. Grid upgrades cut losses by three percentage points per full unit down to 2%.
+
+Factories need ore and fuel as well as power. Emergency shedding lets them use up to 15% of household demand and returns unused power to homes. Factory priority in Commodities overrides this limit. Equivalent outage hours measure the unserved household fraction times six. Shortfalls affect household prices, inflation, health coverage, education, investment, employment and production.
+
+The following six hourly statements bill one sixth of actual delivered units at the current tariff (R60, R120 or R180). Operations cost R90 per unit. The optional R30 subsidy reduces customer charges and is included in both utility receipts and treasury costs. The first dispatch starts billing at hour seven.
+
+Hosted countries can offer surplus until their next dispatch. An eligible partner pays R1,000 for ten units immediately and takes delivery once at its next dispatch. The seller cannot sell those units twice. Embargoes block new purchases. Both treasuries and the order are saved together. The grid uses national aggregates, simplified output profiles and gameplay prices.

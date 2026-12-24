@@ -7,10 +7,11 @@ public sealed record OperatingStatement(long Hour, double Income, double Corpora
     double Firms, double Programs, double Ministries, double Debt, double Credit, double Capacity,
     double InfrastructureTax, double Sales, double Purchases)
 {
+    public double Electricity { get; init; }
     public double Fares { get; init; }
     public double Tourism { get; init; }
     public double PropertyTax { get; init; }
-    public double Gross => Income + Corporate + Duties + Firms + Programs + PropertyTax + Tourism + Fares;
+    public double Gross => Income + Corporate + Duties + Firms + Programs + PropertyTax + Tourism + Fares + Electricity;
     public double Spending => Ministries + Debt;
     public double Net => Math.Round(Gross - Spending, 2);
 }
@@ -20,6 +21,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public ElectricGrid Grid { get; init; } = new();
     public TransportSystem Transport { get; init; } = new();
     public PublicSafety Safety { get; init; } = new();
     public EducationSystem Schools { get; init; } = new();
@@ -90,7 +92,7 @@ public sealed partial class OfficeEconomy
             new("Healthcare", n, (initial * .92 + 350000 * Units(DevelopmentProjectType.TeachingHospital) +
                 160000 * Units(DevelopmentProjectType.HospitalUpgrade)) * Funding(budget.HealthcareAllocation, 400_000_000)),
             new("Power", n * (.8 + .5 * UrbanShare), (initial * .96 + 500000 * Units(DevelopmentProjectType.PowerPlant,
-                DevelopmentProjectType.RenewableEnergy) + 180000 * Units(DevelopmentProjectType.GridUpgrade)) * publicWorks),
+                DevelopmentProjectType.RenewableEnergy, DevelopmentProjectType.Gas, DevelopmentProjectType.Hydro, DevelopmentProjectType.Solar, DevelopmentProjectType.Wind, DevelopmentProjectType.Nuclear) + 180000 * Units(DevelopmentProjectType.GridUpgrade)) * publicWorks),
             new("Road access", n * (.65 + .8 * UrbanShare), (initial * .97 + 300000 * Units(DevelopmentProjectType.Road,
                 DevelopmentProjectType.HighSpeedRail) + 120000 * Units(DevelopmentProjectType.RoadUpgrade)) * publicWorks),
             new("Clean water", n, (initial * .94 + 240000 * Units(DevelopmentProjectType.Water,
@@ -102,7 +104,7 @@ public sealed partial class OfficeEconomy
     {
         var estimate = Quote(c, 0);
         return new(Math.Round(estimate.Gross * QuarterHours, 2),
-            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost) * QuarterHours);
+            c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor + c.Debt.QuarterlyDebtService + (Market.HourlyBudget + Labour.Measure(c).HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost) * QuarterHours);
     }
 
     private OperatingStatement Quote(Country c, long hour)
@@ -123,10 +125,10 @@ public sealed partial class OfficeEconomy
         var output = Math.Max(0, c.GDP - Market.ForeignOutput) / 4 * productivity;
         return new OperatingStatement(hour, PerHour(output * wage), PerHour(output * profits) + Market.ForeignTax(c),
             PerHour(c.QuarterlyImports * tax.ImportTariffRate) + Math.Round(flow.Cargo * tax.ImportTariffRate * .05, 2), PerHour(QuarterlyForecast.BusinessTaxes(c)),
-            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost,
+            PerHour(c.AdditionalQuarterlyRevenue) + Commodities.HourlyRoyalties, PerHour(c.MinistryBudget.TotalQuarterlyExpenditures * CreditOffice.BudgetFactor) + Market.HourlyBudget + household.HourlyCost + Care.HourlyCost(c) + Schools.HourlyCost(c) + Safety.HourlyCost(c) + Transport.HourlyCost + Grid.HourlyCost,
             PerHour(c.Debt.QuarterlyDebtService), credit, capacity,
             PerHour(c.Accounts.ProjectOutput / 4 * productivity * (wage + profits)), ExportSales, ImportPurchases)
-            { PropertyTax = Property.Measure(c).HourlyTax, Tourism = flow.Tax, Fares = flow.Bus * Transport.Fare };
+            { PropertyTax = Property.Measure(c).HourlyTax, Tourism = flow.Tax, Fares = flow.Bus * Transport.Fare, Electricity = Grid.HourlyBills };
     }
 
     private void CloseHour(Country c, long hour, IEnumerable<Country>? peers)
@@ -188,7 +190,7 @@ public sealed partial class OfficeEconomy
         UrbanShare = Math.Clamp(UrbanShare + RuralToUrban / (double)next, .1, .95);
         c.Profile = c.Profile with { Population = next };
         c.Accounts.Unemployment = Math.Clamp(c.Accounts.Unemployment + (1 - statement.Credit) * .4 +
-            (.94 - statement.Capacity) * .2, 0, 100);
+            (.94 - statement.Capacity) * .2 + (1 - Commodities.PowerCoverage) * .15, 0, 100);
         c.HappinessRating = Math.Clamp(c.HappinessRating + (statement.Capacity - .95) * 5 -
             (Arrears > 0 ? 1 : 0) - pressure, 0, 100);
     }

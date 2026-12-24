@@ -106,7 +106,7 @@ public sealed partial class NationalAccounts
         {
             ["Tourism"] = [DevelopmentProjectType.Hotel, DevelopmentProjectType.Attraction],
             ["Transport"] = [DevelopmentProjectType.Road, DevelopmentProjectType.HighSpeedRail, DevelopmentProjectType.Airport, DevelopmentProjectType.DeepwaterPort],
-            ["Power"] = [DevelopmentProjectType.PowerPlant, DevelopmentProjectType.RenewableEnergy],
+            ["Power"] = [DevelopmentProjectType.PowerPlant, DevelopmentProjectType.RenewableEnergy, DevelopmentProjectType.Gas, DevelopmentProjectType.Hydro, DevelopmentProjectType.Solar, DevelopmentProjectType.Wind, DevelopmentProjectType.Nuclear],
             ["Healthcare"] = [DevelopmentProjectType.TeachingHospital],
             ["Education"] = [DevelopmentProjectType.School, DevelopmentProjectType.University],
             ["Housing"] = [DevelopmentProjectType.Housing],

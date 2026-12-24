@@ -125,13 +125,15 @@ public sealed partial class CommodityEconomy
         Refined = Use(c, Oil, Math.Floor((scale * .5 + 35 * refinery) * work));
         if (Refined > 0) c.Inventory.Add(Fuel, Refined);
         var transport = Math.Max(1, Math.Ceiling(demand * .18));
-        var thermal = Math.Floor(scale * .21 + 14 * plant);
+        var grid = c.Accounts.Economy.Grid;
+        var gasLimit = Math.Floor(12 * Asset(c, DevelopmentProjectType.Gas));
+        var thermal = Math.Floor(scale * .21 + 14 * plant) + gasLimit;
         var renewables = scale * 58 / 100 + green * 40;
         SecureSupply(c, demand, transport, thermal, renewables);
         var householdFuel = IndustryFirst ? 0 : Use(c, Fuel, transport);
         var burned = Use(c, Fuel, Math.Max(0, thermal - ContractPower / 3));
-        Generation = Math.Floor(renewables + ContractPower + burned * 3);
-        var householdPower = IndustryFirst ? 0 : Math.Min(demand, Generation);
+        Generation = grid.Generate(c, hour, renewables + ContractPower + burned * 3, burned, gasLimit);
+        var householdPower = IndustryFirst ? 0 : Math.Min(grid.Ration ? demand * .85 : demand, Generation);
         var capacity = Math.Floor((scale * .25 + 20 * zone) * work);
         FactoryOutput = Math.Floor(Math.Min(Math.Min(capacity, Generation - householdPower),
             Math.Min(c.Inventory.GetQuantity(Ore), c.Inventory.GetQuantity(Fuel) * 2)));
@@ -141,13 +143,14 @@ public sealed partial class CommodityEconomy
             Use(c, Fuel, FactoryOutput * .5);
             c.Inventory.Add(Goods, FactoryOutput);
         }
+        householdPower = Math.Min(demand, Generation - FactoryOutput);
         if (IndustryFirst)
         {
-            householdPower = Math.Min(demand, Generation - FactoryOutput);
             householdFuel = Use(c, Fuel, transport);
         }
         IndustrialUtilization = capacity > 0 ? FactoryOutput / capacity : 0;
         PowerCoverage = householdPower / demand;
+        grid.Settle(c, demand, capacity, this);
         FuelCoverage = householdFuel / transport;
         FoodCoverage = Use(c, Grain, demand) / demand;
         var need = Math.Ceiling(demand * .2);

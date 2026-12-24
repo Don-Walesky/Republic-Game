@@ -68,7 +68,7 @@ func check_screens() -> void:
 			await inspect(page)
 			if not online.content.get_children().any(func(c): return c is Label and "10 min remaining" in c.text):
 				failures["project"] = "Project timer missing"
-			for section in ["Standings","Districts","Works","Infrastructure","Revenue","Business","Labour","Commodities","Debt","Exchange","Banking","Housing","Healthcare","Education","Safety","Transport","Enterprise","Cabinet","Meetings","Assembly","Industry","Contracts","Defense","Frontier","Diplomacy","Intelligence"]:
+			for section in ["Standings","Districts","Works","Infrastructure","Revenue","Business","Labour","Commodities","Debt","Exchange","Banking","Housing","Healthcare","Education","Safety","Transport","Grid","Enterprise","Cabinet","Meetings","Assembly","Industry","Contracts","Defense","Frontier","Diplomacy","Intelligence"]:
 				var tab = online.content.find_children("*", "Button", true, false).filter(func(b): return b.text == section)
 				if tab.is_empty():
 					failures[section] = "Navigation missing"

@@ -162,7 +162,7 @@ public sealed class HostedGovernanceTests : IDisposable
         var c = CountryOf("north");
         var report = JsonSerializer.SerializeToElement(c.Accounts.Report(c));
         var quotes = report.GetProperty("projects").EnumerateArray().ToArray();
-        Assert.Equal(31, quotes.Length);
+        Assert.Equal(36, quotes.Length);
         Assert.All(quotes, q => Assert.True(q.GetProperty("hours").GetDouble() >= 2));
         var repair = quotes.Single(q => q.GetProperty("key").GetString() == "RoadRepair");
         Act("north", "home-build", "RoadRepair");
@@ -724,6 +724,78 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Transport.Jobs > 0);
         Assert.All(e.Statements, s => Assert.True(s.Fares > 0));
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
+    }
+
+    private string GridOrder(string id, string label) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-grid" &&
+            a.GetProperty("target").GetString()!.Contains("/" + label, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void SolarExportsSettleOnceAndExpireAfterDispatch()
+    {
+        Populated("north");
+        Populated("south");
+        Act("north", "home-build", "Solar");
+        var a = CountryOf("north");
+        OfficeEconomy.Advance(a, 12 * 3600);
+        Assert.Equal(0, a.Accounts.Economy.Grid.Solar);
+        OfficeEconomy.Advance(a, 18 * 3600);
+        var grid = a.Accounts.Economy.Grid;
+        Assert.True(grid.Solar > 0 && grid.Surplus >= 10);
+        Assert.NotNull(_host.SubmitOfficeAction("north", GridOrder("north", "offer"), "list"));
+        var order = GridOrder("south", "buy/");
+        var before = a.Treasury.Balance;
+        var b = CountryOf("south");
+        var cash = b.Treasury.Balance;
+        Assert.NotNull(_host.SubmitOfficeAction("south", order, "power"));
+        Assert.Null(_host.SubmitOfficeAction("south", order, "duplicate"));
+        using var restoredGrid = new RepublicHost(saveFilePath: _path);
+        a = restoredGrid.World.Countries.Single(n => n.Id == "north");
+        b = restoredGrid.World.Countries.Single(n => n.Id == "south");
+        grid = a.Accounts.Economy.Grid;
+        Assert.Equal(before + 1000, a.Treasury.Balance, 2);
+        Assert.Equal(cash - 1000, b.Treasury.Balance, 2);
+        Assert.Equal(10, grid.Sold);
+        OfficeEconomy.Advance(b, 21600);
+        Assert.Equal(10, b.Accounts.Economy.Grid.Imported);
+        OfficeEconomy.Advance(b, 43200);
+        Assert.Equal(0, b.Accounts.Economy.Grid.Imported);
+        OfficeEconomy.Advance(a, 24 * 3600);
+        Assert.False(grid.Export);
+        Assert.Equal(0, grid.Solar);
+    }
+
+    [Fact]
+    public void EmergencySheddingDivertsOnlyUsablePower()
+    {
+        Populated("north");
+        var b = Populated("south");
+        Assert.NotNull(_host.SubmitOfficeAction("north", GridOrder("north", "shed"), "emergency"));
+        var a = CountryOf("north");
+        OfficeEconomy.Advance(a, 21600);
+        OfficeEconomy.Advance(b, 21600);
+        var e = a.Accounts.Economy;
+        Assert.True(e.Commodities.FactoryOutput > b.Accounts.Economy.Commodities.FactoryOutput);
+        Assert.InRange(e.Grid.OutageHours, .001, .901);
+        Assert.Equal(e.Commodities.Generation, e.Grid.Delivered, 6);
+        Assert.True(a.InflationRate > b.InflationRate);
+    }
+
+    [Fact]
+    public void GridSubsidyAndTariffsChangeHourlySettlement()
+    {
+        Populated("north");
+        Assert.NotNull(_host.SubmitOfficeAction("north", GridOrder("north", "aid"), "aid"));
+        Assert.NotNull(_host.SubmitOfficeAction("north", GridOrder("north", "180"), "price"));
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 7 * 3600);
+        var e = c.Accounts.Economy;
+        Assert.Equal(150, e.Grid.ConsumerRate);
+        Assert.Equal(0, e.Statements[1].Electricity);
+        Assert.Equal(e.Grid.Delivered * 30, e.Statements[0].Electricity);
+        Assert.Equal(e.Grid.Delivered * 20, e.Grid.HourlyCost);
     }
 
     private string SafetyOrder(string id, string operation) =>
