@@ -117,6 +117,19 @@ public abstract class DevelopmentProject : IDevelopmentProject
     }
 
     public bool SiteConfirmed { get; set; }
+    public long EscrowYear { get; set; } = -1;
+    public double CurrentCommitment { get; set; }
+    public double? ContractPrice { get; set; }
+    public double Released { get; set; }
+    public double Claim { get; set; }
+    public long? DisputedAt { get; set; }
+    public bool DirectAward { get; set; }
+    public bool FraudRisk { get; set; }
+    public bool FraudFound { get; set; }
+    public bool Reviewed { get; set; }
+    public bool Audited { get; set; }
+    public bool Prosecuted { get; set; }
+    public bool ReadyForDelivery => !ContractPrice.HasValue || Released >= ContractPrice.Value;
     public string? Contractor { get; set; }
     public bool ContractorReplaced { get; set; }
     public bool SiteCleared { get; set; }
@@ -168,7 +181,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
     /// Requires a valid non-empty CountryId and that the finish boundary has been reached.
     /// </summary>
     public virtual bool CanComplete(RepublicTime currentTime) =>
-        IsActive && !string.IsNullOrWhiteSpace(CountryId) && currentTime >= FinishBoundary;
+        IsActive && ReadyForDelivery && !string.IsNullOrWhiteSpace(CountryId) && currentTime >= FinishBoundary;
 
     /// <summary>
     /// Completes the development project for the owning sovereign country.
@@ -189,7 +202,7 @@ public abstract class DevelopmentProject : IDevelopmentProject
         }
 
         // Idempotency: cannot apply completion twice
-        if (!IsActive)
+        if (!IsActive || !ReadyForDelivery)
         {
             return false;
         }

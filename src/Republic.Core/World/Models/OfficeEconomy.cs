@@ -22,6 +22,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public ProcurementOffice Procurement { get; init; } = new();
     public FiscalPlan Plan { get; init; } = new();
     public RevenueService Revenue { get; init; } = new();
     public PopulationPolicy People { get; init; } = new();

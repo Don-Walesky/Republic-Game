@@ -726,6 +726,91 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
     }
 
+    private string ContractOrder(string operation) =>
+        Read("north").GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-procure" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    private void Procure(string key) =>
+        Assert.NotNull(_host.SubmitOfficeAction("north", ContractOrder(key), Guid.NewGuid().ToString()));
+
+    [Fact]
+    public void CompetitiveAwardEscrowsOnlyOnceAndPaysAtMilestones()
+    {
+        Populated("north");
+        Procure("select/RoadRepair");
+        var order = ContractOrder("award/0");
+        Assert.NotNull(_host.SubmitOfficeAction("north", order, "award"));
+        Assert.Null(_host.SubmitOfficeAction("north", order, "again"));
+        var c = CountryOf("north");
+        var p = c.Projects.Single();
+        Assert.Equal(99975000, c.Treasury.Balance);
+        Assert.Equal(7500, p.Released);
+        OfficeEconomy.Advance(c, 3600);
+        Assert.Equal(17500, p.Released);
+        Assert.False(p.Completed);
+        OfficeEconomy.Advance(c, 7200);
+        Assert.True(p.Completed);
+        Assert.Equal(25000, p.Released);
+    }
+
+    [Fact]
+    public void SuspendedWorkResumesAfterAuditAndExcludesBlacklistedBuilder()
+    {
+        Populated("north").InvestigativeBureau.Commission();
+        Procure("select/RoadRepair");
+        Procure("direct/1");
+        CountryOf("north").History.Career.PlayedSeconds = 6 * 3600 - 5;
+        Tick(10);
+        Tick(15);
+        var c = CountryOf("north");
+        var p = c.Projects.Single();
+        Assert.False(p.Completed);
+        Assert.NotNull(p.DisputedAt);
+        Assert.False(p.Complete(c, p.FinishBoundary));
+        using (var paused = new RepublicHost(saveFilePath: _path))
+        {
+            var copy = paused.World.Countries.Single(n => n.Id == "north");
+            Assert.NotNull(copy.Projects.Single().DisputedAt);
+            OfficeEconomy.Advance(copy, 10 * 3600);
+            Assert.False(copy.Projects.Single().Completed);
+        }
+        Procure("audit/" + p.Id);
+        Procure("bar/" + p.Id);
+        Procure("case/" + p.Id);
+        Procure("select/RoadRepair");
+        Assert.Throws<InvalidOperationException>(() => ContractOrder("direct/1"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        p = c.Projects.Single();
+        Assert.True(p.Prosecuted && p.FraudFound);
+        Assert.Equal(1, c.Accounts.Economy.Safety.PendingCases);
+        Assert.Equal(5400, NationalAccounts.Remaining(c, p));
+        OfficeEconomy.Advance(c, 8 * 3600);
+        Assert.True(p.Completed);
+        Assert.Equal(24300, p.Released);
+    }
+
+    [Fact]
+    public void AbandonedContractReturnsOnlyUnreleasedEscrow()
+    {
+        Populated("north");
+        BudgetSteps("open", "submit", "amend", "vote");
+        Procure("select/RoadRepair");
+        Procure("direct/0");
+        var c = CountryOf("north");
+        var p = c.Projects.Single();
+        OfficeEconomy.Advance(c, 3600);
+        var before = c.Treasury.Balance;
+        Procure("accept/" + p.Id);
+        Assert.Equal(before - 2160, CountryOf("north").Treasury.Balance, 2);
+        Act("north", "home-manage", "abandon/" + p.Id);
+        Assert.Equal(before - 2160 + 8748, CountryOf("north").Treasury.Balance, 2);
+        Assert.Equal(20412, CountryOf("north").Accounts.Economy.Plan.Committed);
+        Assert.True(CountryOf("north").Projects.Single().Abandoned);
+    }
+
     private string BudgetOrder(string operation) =>
         Read("north").GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-budget" &&

@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment", "Population", "Taxation", "Budget"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment", "Population", "Taxation", "Budget", "Procurement"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -348,5 +348,19 @@ func run() -> void:
 	check(book.state.national_accounts.capital_available == 10000000, "Annual capital authority approved")
 	click("Review capital projects")
 	check(book.page == "Public works", "Budget works navigation")
+	click("Procurement and contracts")
+	click("Compare bids / Local road repairs")
+	click("Authorize")
+	await settle()
+	book.open("Procurement")
+	var before_award: float = book.state.treasury_balance
+	click("Tender / Meridian Civil")
+	click("Authorize")
+	await settle()
+	book.open("Procurement")
+	check(book.state.treasury_balance == before_award - 25000, "Tender escrow funded once")
+	check(book.state.national_accounts.capital_available == 9975000, "Award counts against capital")
+	click("Return to Public Works")
+	check(book.page == "Public works", "Procurement navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

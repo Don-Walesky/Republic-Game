@@ -5,7 +5,6 @@ using Republic.Core.Economy.Projects;
 
 public sealed partial class NationalAccounts
 {
-    private static readonly string[] Builders = ["Meridian Civil", "Unity Construction", "Atlas Engineering"];
     private static IEnumerable<int> Regions(Country c) =>
         Enumerable.Range(0, Math.Min(c.History.Districts.Count, NationalHistory.Stories.Length));
 
@@ -18,7 +17,7 @@ public sealed partial class NationalAccounts
         var spec = Catalogue.FirstOrDefault(w => w.Model.ProjectType == p.ProjectType);
         if (spec == null) return;
         var existing = c.Projects.Where(PublicAsset).ToArray();
-        p.Contractor = Builders[existing.Length % Builders.Length];
+        p.Contractor = c.Accounts.Economy.Procurement.Automatic(c, p.Cost, existing.Length);
         if (spec.Requires is { } parent)
         {
             p.District = existing.LastOrDefault(a => a.Completed && a.ProjectType == parent)?.District;
@@ -98,7 +97,7 @@ public sealed partial class NationalAccounts
         var districts = Regions(c).Select(i => {
             var local = projects.Where(p => p.District == i).ToArray();
             var gap = counts[i] == 0 ? " / No operating national asset" : "";
-            return $"{NationalHistory.Stories[i].Name} / Trust {c.History.Districts[i].Trust:0.#}% / {counts[i]} operating / {local.Count(p => p.IsActive)} building / R{local.Sum(p => p.Cost):N0} invested{gap}";
+            return $"{NationalHistory.Stories[i].Name} / Trust {c.History.Districts[i].Trust:0.#}% / {counts[i]} operating / {local.Count(p => p.IsActive)} building / R{local.Sum(p => p.ContractPrice.HasValue ? (p.Abandoned ? p.Released : p.ContractPrice.Value) : p.Cost):N0} invested{gap}";
         }).ToList();
         districts.Add($"Unassigned contracts / {projects.Count(p => p.District == null)}");
         Group("District investment", districts);

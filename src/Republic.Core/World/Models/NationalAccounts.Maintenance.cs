@@ -22,6 +22,9 @@ public sealed partial class NationalAccounts
 
     internal static bool NeedsCheckpoint(Country c, long delta) => c.Projects.Any(p =>
         p.IsActive && Remaining(c, p) <= delta ||
+        p.IsActive && p.ContractPrice.HasValue && p.DisputedAt == null && p.StartedPlayingSecond is long start &&
+        start + (p.FinishBoundary - p.StartedBoundary).TotalSeconds / 2 > c.History.Career.PlayedSeconds &&
+        start + (p.FinishBoundary - p.StartedBoundary).TotalSeconds / 2 <= c.History.Career.PlayedSeconds + delta ||
         p.Completed && (p.ServiceDue <= c.History.Career.PlayedSeconds + delta || p.ServiceDue == null && PublicAsset(p)));
 
     private static void ServiceAssets(Country c, long now)
@@ -64,7 +67,7 @@ public sealed partial class NationalAccounts
     {
         foreach (var p in c.Projects.Where(PublicAsset))
         {
-            if (p.Abandoned) yield return $"{p.Name} / Abandoned / R{p.Cost:N0} spent";
+            if (p.Abandoned) yield return $"{p.Name} / Abandoned / R{(p.ContractPrice.HasValue ? p.Released : p.Cost):N0} spent";
             else if (p.IsActive && p.ContractorDelay > 0)
                 yield return $"{p.Name} / Inflated invoices / {p.ContractorDelay / 3600d:0.##} hours added";
             else if (p.Completed)
@@ -91,7 +94,9 @@ public sealed partial class NationalAccounts
                 yield return new($"clear/{p.Id}", $"Clear abandoned site / {p.Name} / {Location(p)} / R{2 * Fee(p.Cost):N0} / Close committee inquiry", 2 * Fee(p.Cost));
             if (p.IsActive)
             {
-                yield return new($"abandon/{p.Id}", $"Abandon {p.Name} ({Location(p)}) / No refund of R{p.Cost:N0} / Lose 2 approval", 0);
+                if (p.ContractPrice is double price)
+                    yield return new($"abandon/{p.Id}", $"Abandon {p.Name} / Return R{price - p.Released:N2} from escrow / Lose 2 approval", 0);
+                else yield return new($"abandon/{p.Id}", $"Abandon {p.Name} ({Location(p)}) / No refund of R{p.Cost:N0} / Lose 2 approval", 0);
                 if (!p.SiteConfirmed)
                     foreach (var i in Regions(c).Where(i => i != p.District))
                         yield return new($"site/{p.Id}/{i}", $"Move {p.Name} from {Location(p)} to {NationalHistory.Stories[i].Name} / Final site decision", 0);
@@ -118,6 +123,7 @@ public sealed partial class NationalAccounts
 
     internal static string? Manage(Country c, string key)
     {
+        if (key.StartsWith("procure/", StringComparison.Ordinal)) return c.Accounts.Economy.Procurement.Decide(c, key);
         if (key.StartsWith("budget/", StringComparison.Ordinal)) return c.Accounts.Economy.Plan.Decide(c, key);
         if (key.StartsWith("tax/", StringComparison.Ordinal)) return c.Accounts.Economy.Revenue.Decide(c, key);
         if (key.StartsWith("people/", StringComparison.Ordinal)) return c.Accounts.Economy.People.Decide(c, key);
@@ -155,6 +161,16 @@ public sealed partial class NationalAccounts
                 break;
             case "abandon":
                 p.Abandoned = true;
+                if (p.ContractPrice is double price)
+                {
+                    var refund = Math.Round(price - p.Released, 2);
+                    if (refund > 0) c.Treasury.Deposit(refund);
+                    var plan = c.Accounts.Economy.Plan;
+                    if (plan.Enacted && !plan.Closed && p.EscrowYear == plan.Start)
+                        plan.Committed = Math.Max(0, plan.Committed - Math.Min(refund, p.CurrentCommitment));
+                    c.History.Publish(c, c.FoundingTime.Add(TimeSpan.FromSeconds(c.History.Career.PlayedSeconds)),
+                        "Procurement", "Residents protest abandoned works", $"{p.Name} / Escrow returned R{refund:N2}. A committee inquiry is open.");
+                }
                 c.HappinessRating = Math.Max(0, c.HappinessRating - 2);
                 break;
             case "replace":

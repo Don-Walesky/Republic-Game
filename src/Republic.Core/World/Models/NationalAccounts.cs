@@ -215,7 +215,7 @@ public sealed partial class NationalAccounts
 
     public static long Remaining(Country c, DevelopmentProject p) => Math.Max(0,
         (long)(p.FinishBoundary - p.StartedBoundary).TotalSeconds -
-        (c.History.Career.PlayedSeconds - (p.StartedPlayingSecond ?? c.History.Career.PlayedSeconds)));
+        ((p.DisputedAt ?? c.History.Career.PlayedSeconds) - (p.StartedPlayingSecond ?? c.History.Career.PlayedSeconds)));
 
     public static void Advance(Country c, long checkpoint)
     {
@@ -225,6 +225,8 @@ public sealed partial class NationalAccounts
         foreach (var p in c.Projects.Where(p => p.Completed && p.ServiceDue == null && PublicAsset(p)))
             p.ServiceDue = c.History.Career.PlayedSeconds + ServiceInterval;
         c.History.Career.PlayedSeconds = checkpoint;
+        foreach (var contract in c.Projects.Where(p => p.IsActive && p.ContractPrice.HasValue))
+            c.Accounts.Economy.Procurement.Advance(c, contract, checkpoint);
         foreach (var p in c.Projects.Where(p => p.IsActive && p.StartedPlayingSecond.HasValue && Remaining(c, p) == 0).ToArray())
         {
             if (p.Complete(c, p.FinishBoundary) && p.ServiceDue.HasValue)

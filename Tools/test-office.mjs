@@ -311,7 +311,14 @@ try {
     }
     assert.equal(fiscalOffice.balance, taxOffice.balance);
     assert.ok(fiscalOffice.economy.budget.options.some(o=>o.text.startsWith("Prepare supplementary")));
-    console.log(JSON.stringify({seed,budget:"passed",taxation:"passed",population:"passed",environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    const compareBid = fiscalOffice.actions.find(a=>a.verb==="home-procure" && a.target.endsWith("/select/RoadRepair"));
+    await call("decision",buyer,{storyId:"office",choiceId:compareBid.id,requestId:"compare-repair"});
+    const biddingOffice = await call("office",buyer);
+    const awardBid = biddingOffice.actions.find(a=>a.verb==="home-procure" && a.target.endsWith("/award/0"));
+    await call("decision",buyer,{storyId:"office",choiceId:awardBid.id,requestId:"award-repair"});
+    const awardedOffice = await call("office",buyer);
+    assert.equal(awardedOffice.balance, fiscalOffice.balance - 25000);
+    console.log(JSON.stringify({seed,procurement:"passed",budget:"passed",taxation:"passed",population:"passed",environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});
