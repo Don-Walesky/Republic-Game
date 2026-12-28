@@ -58,6 +58,8 @@ public sealed partial class RepublicHost
         foreach (var (portfolio, name) in Nominees)
             if (c.GetMinister(portfolio)?.IsAppointed != true)
                 yield return Offer(c, "Cabinet", "home-appoint", $"Appoint {name} / {portfolio} / 85% competence", portfolio.ToString());
+        foreach (var option in c.Accounts.Economy.Plan.Options(c))
+            yield return Offer(c, "Budget", "home-budget", option.Text, option.Key);
         foreach (var option in c.Accounts.Economy.Revenue.Options(c))
             yield return Offer(c, "Taxation", "home-tax", option.Text, option.Key);
         foreach (var option in c.Accounts.Economy.People.Options(c))
@@ -96,14 +98,14 @@ public sealed partial class RepublicHost
             yield return Offer(c, option.Key.StartsWith("site/") || option.Key.StartsWith("clear/") ? "Infrastructure" : "Works", "home-manage", option.Text, option.Key);
         foreach (var w in NationalAccounts.Catalogue)
         {
-            if (!w.Staffed(c) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > c.Treasury.Balance ||
+            if (!w.Staffed(c) || w.Commissioned(c) || w.Missing(c) != "" || w.Model.Cost > Math.Min(c.Treasury.Balance, c.Accounts.Economy.Plan.Available) ||
                 !w.Repeatable && c.Projects.Any(p => p.ProjectType == w.Model.ProjectType && p.IsActive)) continue;
             var output = Math.Round(w.Return * w.Model.Cost);
             var index = c.Accounts.Index(c, output, w.Health, w.Education);
             yield return Offer(c, "Works", "home-build",
                 $"{w.Model.Name} / R{w.Model.Cost:N0} / {w.Duration.TotalHours:0.##} active hours / Contractor delay {NationalAccounts.Delay(c, w.Duration) / 3600d:0.##}h / Maintenance R{NationalAccounts.Fee(w.Model.Cost):N0} per 12h / {w.Effect}" +
                 $" / Annual GDP +R{output:N0} / HDI to {index:F6} / Unemployment to {Math.Max(0, c.Accounts.Unemployment - w.Employment):F2}% / Life expectancy to {Math.Clamp(c.Accounts.LifeExpectancy + w.Years, 30, 95):F2} years", w.Key);
-            if (w.Repeatable && c.Treasury.Balance >= 2 * w.Model.Cost)
+            if (w.Repeatable && Math.Min(c.Treasury.Balance, c.Accounts.Economy.Plan.Available) >= 2 * w.Model.Cost)
                 yield return Offer(c, "Works", "home-pair",
                     $"Start two / {w.Model.Name} / R{2 * w.Model.Cost:N0} total / {w.Duration.TotalHours} active hours each plus {NationalAccounts.Delay(c, w.Duration) / 3600d:0.##}h delay / Annual GDP +R{2 * output:N0}", w.Key);
         }
@@ -169,6 +171,7 @@ public sealed partial class RepublicHost
         }
         if (action.Verb is "home-meet" or "home-delegate")
             return c.History.Convene(c, time, key, action.Verb == "home-delegate");
+        if (action.Verb == "home-budget") return c.Accounts.Economy.Plan.Decide(c, key);
         if (action.Verb == "home-tax") return c.Accounts.Economy.Revenue.Decide(c, key);
         if (action.Verb == "home-people") return c.Accounts.Economy.People.Decide(c, key);
         if (action.Verb == "home-eco") return c.Accounts.Economy.Ecology.Decide(c, key);

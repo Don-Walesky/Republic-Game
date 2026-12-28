@@ -76,7 +76,7 @@ func run() -> void:
 	book = office.journal
 	await settle()
 	await inspect("Office")
-	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment", "Population", "Taxation"]:
+	for title in ["Today", "Cabinet", "Nation", "Press", "Election", "Legacy", "Departments", "Agenda", "Assembly", "Enterprise", "Offers", "Negotiations", "Foreign ventures", "Security briefing", "Diplomatic hall", "Regions", "National accounts", "Fiscal notes", "Public works", "Infrastructure", "Revenue", "Business", "Labour", "Commodities", "Debt", "Exchange", "Banking", "Housing", "Healthcare", "Education", "Safety", "Transport", "Grid", "Agriculture", "Environment", "Population", "Taxation", "Budget"]:
 		book.open(title)
 		await inspect(title)
 	book.close()
@@ -338,5 +338,15 @@ func run() -> void:
 	check(book.state.national_accounts.economy.next.AdditionalTaxes.Vat > 0, "VAT forecast active")
 	click("Business audits and incentives")
 	check(book.page == "Business", "Tax audit navigation")
+	book.open("Revenue")
+	click("National budget and fiscal planning")
+	for step in ["Prepare annual budget", "Submit draft", "Accept opposition amendment", "Call budget vote"]:
+		click(step)
+		click("Authorize")
+		await settle()
+		book.open("Budget")
+	check(book.state.national_accounts.capital_available == 10000000, "Annual capital authority approved")
+	click("Review capital projects")
+	check(book.page == "Public works", "Budget works navigation")
 	print("VISITS ", visits, " FAILURES ", failures)
 	quit(failures)

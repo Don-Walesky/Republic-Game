@@ -303,7 +303,15 @@ try {
     const taxOffice = await call("office",buyer);
     assert.ok(taxOffice.economy.next.additionalTaxes.vat > 0);
     assert.equal(taxOffice.balance, populationOffice.balance);
-    console.log(JSON.stringify({seed,taxation:"passed",population:"passed",environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
+    let fiscalOffice = taxOffice;
+    for (const step of ["open","submit","amend","vote"]) {
+        const proposal = fiscalOffice.actions.find(a=>a.verb==="home-budget" && a.target.endsWith("/"+step));
+        await call("decision",buyer,{storyId:"office",choiceId:proposal.id,requestId:"budget-"+step});
+        fiscalOffice = await call("office",buyer);
+    }
+    assert.equal(fiscalOffice.balance, taxOffice.balance);
+    assert.ok(fiscalOffice.economy.budget.options.some(o=>o.text.startsWith("Prepare supplementary")));
+    console.log(JSON.stringify({seed,budget:"passed",taxation:"passed",population:"passed",environment:"passed",farm:"passed",grid:"passed",transport:"passed",safety:"passed",education:"passed",healthcare:"passed",housing:"passed",banking:"passed",exchange:"passed",investment:"passed",debt:"passed",commodities:"passed",labour:"passed",business:"passed",parallel:"passed",revenue:"passed",abandonment:"passed",domestic:"passed",mediation:"passed",contracts:"passed",players:clients.length,decisionBatchMs:Math.round(elapsed),restart:"passed",trade:"passed"}));
 } finally {
     await stop();
     rmSync(dir,{recursive:true,force:true});

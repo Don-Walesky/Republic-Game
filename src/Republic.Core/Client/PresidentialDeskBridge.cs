@@ -3809,6 +3809,8 @@ public static class PresidentialDeskBridge
             return quoteResult;
         }
 
+        if (country.Accounts.Economy.Plan.Locked)
+            return CreateInvalidInputResult(targetStatePath, "Update ministry allocations in the national budget.", requestId);
         var budget = country.MinistryBudget;
         var previousTotal = budget.TotalQuarterlyExpenditures;
         var previousHealth = budget.HealthcareAllocation;
@@ -4003,7 +4005,9 @@ public static class PresidentialDeskBridge
             return quoteResult;
         }
 
-        country!.ArmedForces.AllocateBudget(armyFunding, navyFunding, airForceFunding);
+        if (country!.Accounts.Economy.Plan.Locked && Math.Abs(totalProposed - country.MinistryBudget.DefenseAllocation) > .01)
+            return CreateInvalidInputResult(targetStatePath, "Service funding must match the defense appropriation.", requestId);
+        country.ArmedForces.AllocateBudget(armyFunding, navyFunding, airForceFunding);
         if (country.MinistryBudget != null)
         {
             country.MinistryBudget.DefenseAllocation = country.ArmedForces.TotalBudget;

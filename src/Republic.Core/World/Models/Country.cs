@@ -2864,8 +2864,8 @@ public sealed class Country
             return null;
         }
 
-        // 4. Withdraw exactly R500,000 once from that country's RepuTreasury
-        if (!Treasury.TryWithdraw(cost))
+        // 4. Check both capital authority and cash before payment.
+        if (!Accounts.Economy.Plan.Fund(this, cost))
         {
             return null;
         }
@@ -3104,7 +3104,8 @@ public sealed class Country
             return false;
         }
 
-        if (!Treasury.TryWithdraw(project.Cost))
+        if (NationalAccounts.Catalogue.Any(w => w.Model.ProjectType == project.ProjectType)
+            ? !Accounts.Economy.Plan.Fund(this, project.Cost) : !Treasury.TryWithdraw(project.Cost))
         {
             return false;
         }

@@ -726,6 +726,83 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
     }
 
+    private string BudgetOrder(string operation) =>
+        Read("north").GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-budget" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    private void BudgetSteps(params string[] steps)
+    {
+        foreach (var step in steps)
+            Assert.NotNull(_host.SubmitOfficeAction("north", BudgetOrder(step), Guid.NewGuid().ToString()));
+    }
+
+    [Fact]
+    public void BudgetDefeatAmendmentAndSupplementPreserveExistingContracts()
+    {
+        Populated("north");
+        BudgetSteps("open", "edit/Health/-1", "submit", "vote");
+        var c = CountryOf("north");
+        Assert.Equal("Draft", c.Accounts.Economy.Plan.Stage);
+        Assert.Equal(400000000, c.MinistryBudget.HealthcareAllocation);
+        BudgetSteps("submit", "amend", "vote");
+        c = CountryOf("north");
+        Assert.Equal(425000000, c.MinistryBudget.HealthcareAllocation);
+        Assert.Equal(100000000, c.Treasury.Balance);
+        Act("north", "home-pair", "Roads");
+        BudgetSteps("release", "open", "edit/Capital/1", "submit", "amend", "vote");
+        using var restored = new RepublicHost(saveFilePath: _path);
+        var plan = restored.World.Countries.Single(n => n.Id == "north").Accounts.Economy.Plan;
+        Assert.Equal(1, plan.Supplements);
+        Assert.Equal(12000000, plan.Capital);
+        Assert.Equal(1000000, plan.Committed);
+        Assert.Equal(11000000, plan.Available);
+        Assert.Equal(1000000, plan.Reserve);
+    }
+
+    [Fact]
+    public void CapitalLimitsAndAuditRespectCashAndPriorSpending()
+    {
+        Populated("north");
+        BudgetSteps("open");
+        for (int i = 0; i < 10; i++) BudgetSteps("edit/Capital/-1");
+        BudgetSteps("submit", "amend", "vote");
+        Assert.Throws<InvalidOperationException>(() => Move("north", "home-build", "Roads"));
+        var c = CountryOf("north");
+        var authorized = c.MinistryBudget.EducationAllocation;
+        c.MinistryBudget.EducationAllocation += 25000000;
+        OfficeEconomy.Advance(c, 3600);
+        var actual = c.Accounts.Economy.Plan.Actual;
+        Assert.Equal(c.Accounts.Economy.Statements.Single().Spending, actual, 2);
+        BudgetSteps("audit");
+        c = CountryOf("north");
+        Assert.Equal(authorized, c.MinistryBudget.EducationAllocation);
+        Assert.Equal(actual, c.Accounts.Economy.Plan.Actual);
+        Assert.Contains("Education", c.Accounts.Economy.Plan.Finding);
+        BudgetSteps("release");
+        Act("north", "home-build", "Roads");
+    }
+
+    [Fact]
+    public void FiscalRolloverRequiresNewAuthorityWithoutResettingTreasury()
+    {
+        Populated("north");
+        BudgetSteps("open", "submit", "amend", "vote");
+        var c = CountryOf("north");
+        c.History.Career.PlayedSeconds = 8639 * 3600;
+        OfficeEconomy.Advance(c, 8640 * 3600);
+        Assert.True(c.Accounts.Economy.Plan.Closed);
+        Assert.Equal(0, c.Accounts.Economy.Plan.Available);
+        var balance = c.Treasury.Balance;
+        BudgetSteps("open", "submit", "amend", "vote");
+        c = CountryOf("north");
+        Assert.Equal(8640, c.Accounts.Economy.Plan.Start);
+        Assert.Equal(10000000, c.Accounts.Economy.Plan.Available);
+        Assert.NotEmpty(c.Accounts.Economy.Plan.Previous);
+        Assert.Equal(balance, c.Treasury.Balance);
+    }
+
     private string TaxOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-tax" &&

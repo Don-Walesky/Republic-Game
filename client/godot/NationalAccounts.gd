@@ -29,6 +29,8 @@ static func links(book) -> void:
 
 static func financing(book, section: String) -> void:
 	var report: Dictionary = book.state.national_accounts.get("economy", {}).get(section, {})
+	if section == "budget":
+		book.button(book.body, "Review capital projects", book.open.bind("Public works"), 20)
 	if section == "taxation":
 		book.button(book.body, "Business audits and incentives", book.open.bind("Business"), 20)
 		book.button(book.body, "Property taxes", book.open.bind("Housing"), 20)
@@ -50,7 +52,7 @@ static func financing(book, section: String) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section({"taxation":"Tax rates, exemptions and compliance", "people":"Retirement, families and immigration", "eco":"Pollution controls and disaster response", "farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
+	book.section({"budget":"Appropriations and legislative review", "taxation":"Tax rates, exemptions and compliance", "people":"Retirement, families and immigration", "eco":"Pollution controls and disaster response", "farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -98,6 +100,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "National budget and fiscal planning", book.open.bind("Budget"), 20)
 	book.button(book.body, "Taxation and revenue administration", book.open.bind("Taxation"), 20)
 	book.button(book.body, "Population and migration policies", book.open.bind("Population"), 20)
 	book.button(book.body, "Environment and disasters", book.open.bind("Environment"), 20)
@@ -177,6 +180,10 @@ static func infrastructure(book) -> void:
 static func works(book) -> void:
 	var data: Dictionary = book.state.national_accounts
 	book.line("Treasury   %s    •    Full cost paid on authorization" % money(book.state.treasury_balance), GOLD)
+	var capital := float(data.get("capital_available", INF))
+	if capital < 1.0e15:
+		book.line("Remaining capital authority   " + money(capital), GOLD)
+		book.button(book.body, "Review national budget", book.open.bind("Budget"), 20)
 	book.line("GDP and HDI figures are estimates at completion. Each project has its own construction schedule.", MUTED, 20)
 	links(book)
 	book.button(book.body, "Infrastructure dashboard", book.open.bind("Infrastructure"), 21)
@@ -207,11 +214,13 @@ static func works(book) -> void:
 			if member.is_appointed and member.portfolio in item.minister.split(" or "): eligible = true
 		if not eligible:
 			book.button(book.body, "Appoint minister    /    " + item.minister, book.open.bind("Cabinet"), 20)
+		elif item.cost > capital:
+			book.line("Capital shortfall    " + money(item.cost - capital), RED)
 		elif item.cost > book.state.treasury_balance:
 			book.line("Funding shortfall    " + money(item.cost - book.state.treasury_balance), RED)
 		else:
 			book.button(book.body, "Review investment    •    " + money(item.cost), review_project.bind(book, item.key), 21)
-			if item.get("repeatable", false) and 2 * item.cost <= book.state.treasury_balance:
+			if item.get("repeatable", false) and 2 * item.cost <= minf(capital, book.state.treasury_balance):
 				book.button(book.body, "Start two together / " + money(2 * item.cost), review_project.bind(book, item.key, 2), 21)
 
 static func review_management(book, option: Dictionary) -> void:
@@ -228,7 +237,7 @@ static func review_project(book, key: String, quantity := 1) -> void:
 	for item in data.get("projects", []):
 		if item.key != key: continue
 		var cash := float(book.state.treasury_balance)
-		if ((item.active or quantity > 1) and not item.get("repeatable", false)) or item.commissioned or item.cost * quantity > cash or item.get("requires", "") != "":
+		if ((item.active or quantity > 1) and not item.get("repeatable", false)) or item.commissioned or item.cost * quantity > minf(cash, float(book.state.national_accounts.get("capital_available", INF))) or item.get("requires", "") != "":
 			book.notice.text = "Project unavailable. Check active works and available funds."
 			return
 		if quantity == 2:

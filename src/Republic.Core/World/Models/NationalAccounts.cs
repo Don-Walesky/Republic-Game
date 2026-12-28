@@ -167,7 +167,7 @@ public sealed partial class NationalAccounts
         if (quantity is < 1 or > 2 || w == null || !w.Repeatable || !w.Staffed(c) ||
             c.History.Career.Opposition || string.IsNullOrWhiteSpace(c.Id)) return null;
         var price = quantity * w.Model.Cost;
-        if (!c.Treasury.TryWithdraw(price)) return null;
+        if (!c.Accounts.Economy.Plan.Fund(c, price)) return null;
         var delay = "";
         for (var i = 0; i < quantity; i++)
         {
@@ -250,7 +250,7 @@ public sealed partial class NationalAccounts
         return new
         {
             unemployment = Economy.Labour.Measure(c).Unemployment, life_expectancy = LifeExpectancy,
-            quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
+            capital_available = Economy.Plan.Available, quarterly_budget = c.MinistryBudget.TotalQuarterlyExpenditures, gdp = c.GDP, opening = baseline, change = c.GDP - baseline, per_person = population > 0 ? c.GDP / population : (double?)null,
             population, hdi, health = Math.Clamp(Health, 0, 1), education = Math.Clamp(Education, 0, 1), income = Income(c.GDP, population),
             economy = Economy.Report(c),
             infrastructure = Infrastructure(c),

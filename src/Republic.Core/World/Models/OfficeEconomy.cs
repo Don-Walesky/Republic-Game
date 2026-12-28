@@ -22,6 +22,7 @@ public sealed partial class OfficeEconomy
 {
     private const int Hour = 3600;
     private const int QuarterHours = 90 * 24;
+    public FiscalPlan Plan { get; init; } = new();
     public RevenueService Revenue { get; init; } = new();
     public PopulationPolicy People { get; init; } = new();
     public EnvironmentOffice Ecology { get; init; } = new();
@@ -159,6 +160,7 @@ public sealed partial class OfficeEconomy
         Safety.TourismReceipts += statement.Tourism;
         Revenue.Receipts += statement.AdditionalTaxes!.Total;
         Revenue.Review(c, statement);
+        Plan.Close(c, statement, paid);
         Receipts += gross;
         Paid += paid;
         Statements.Insert(0, statement);
