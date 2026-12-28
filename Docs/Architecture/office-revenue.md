@@ -189,3 +189,13 @@ Funded childcare and family allowances increase the existing birth rate by 8% an
 External flows retain the existing labour and general migration calculations. Restricted entry blocks positive external economic flows and incoming regional moves. Skilled entry allows only skilled workers and boosts positive external skilled recruitment by 50%. Emigration remains possible. Once per active day the hosted game can move up to 0.01% of a source population to one more attractive eligible player country. The score includes public satisfaction, business confidence, purchasing power, unemployment, housing, safety, hazards and food security. Both countries commit in the same save, including at election boundaries. Regional totals persist separately from external flows. A receiving country can gain people while its own active clock is paused.
 
 These are national gameplay estimates. The model does not track individual ages, legal histories or family relationships.
+
+## Taxation and revenue administration
+
+The Taxation screen adds seven optional rates, each initially zero and adjustable in five percentage point steps through 20%. Existing saves retain flat income tax. Progressive income tax uses marginal rates of half the national rate up to one minimum wage, the national rate up to three minimum wages, and twelve additional percentage points above that. Estimated taxable payroll shares are 30%, 40% and 30%. Minimum-wage households face the lowest rate.
+
+The hourly statement includes each new tax once in AdditionalTaxes. Registered domestic consumption is estimated from 45% of domestic output adjusted for payroll coverage and tax pressure. Exempting food removes 30% of the VAT base. Excise and luxury taxes use 12% and 5% of consumption. VAT also affects household costs, and excise raises transport costs. Export duties use quarterly exports. They do not charge a bilateral settlement a second time.
+
+Private investment and estates are aggregate gameplay estimates. Taxable gains use 2% daily realization of positive index movements on estimated holdings of 20% of GDP. Dividends use 40% of estimated domestic profits. Inheritance uses a quarter of annual output per resident for each death. The last daily change and death count feed the following hourly assessments. State investments are excluded. Migration uses the top rate and combined tax burden as pressure on destination appeal.
+
+Registration support costs R6,000 hourly and reduces informal participation by 0.8 percentage points per funded day. Existing audit, enforcement, industry incentives and property tax controls remain in Business and Housing. The Finance Minister or ministry staff updates advice every six active hours. Advice does not change policy automatically.

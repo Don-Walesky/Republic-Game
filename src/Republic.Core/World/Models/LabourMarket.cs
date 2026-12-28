@@ -67,8 +67,11 @@ public sealed partial class LabourMarket
         var welfareBudget = Welfare ? Monthly(180 * unemployment / 100) : 0;
         if (paid && FoodSupport) food *= .85;
         if (paid && PowerSupport) electricity *= .75;
+        food *= 1 + economy.Revenue.FoodRate;
+        electricity *= 1 + economy.Revenue.OtherRate;
+        transport *= 1 + economy.Revenue.FuelRate;
         var basket = food + rent + electricity + transport;
-        var net = MinimumWage * (1 - c.TaxPolicy.IncomeTaxRate);
+        var net = MinimumWage * (1 - economy.Revenue.Basic(c));
         // Estimate households below the essentials basket across employed and jobless income bands.
         var jobless = unemployment / 100;
         var lowIncome = Math.Clamp((basket / Math.Max(1, net) - .85) / 1.4, 0, 1);

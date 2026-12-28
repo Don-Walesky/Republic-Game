@@ -61,7 +61,7 @@ public sealed partial class PrivateEconomy
         Math.Max(0, c.InflationRate - 4) * .25 + Math.Min(6, s.Defaults / Math.Max(1, s.Loans) * 100), 2);
 
     public double Compliance(Country c, IndustryAccount s) => Math.Clamp(.96 + CollectionEffort -
-        c.CorruptionIndex * .002 - Math.Max(0, s.Rate(c) - .2) * 1.6 -
+        c.CorruptionIndex * .002 - c.Accounts.Economy.Revenue.Pressure * .25 - Math.Max(0, s.Rate(c) - .2) * 1.6 -
         Math.Max(0, c.TaxPolicy.IncomeTaxRate - .25) * .6, .25, .995);
 
     private double Weight(IndustryAccount s) => s.Firms * s.JobsPerFirm;
@@ -80,7 +80,7 @@ public sealed partial class PrivateEconomy
         }
     }
 
-    public double Attraction(Country c) => Math.Clamp(50 + c.Accounts.Economy.Ecology.Investment(c) + (c.Accounts.Economy.Transport.Measure(c).Productivity - 1) * 100 + c.Accounts.Economy.Safety.InvestmentEffect + c.Accounts.Economy.Schools.InvestmentBonus + (c.BusinessConfidence.Score - 60) * .3 +
+    public double Attraction(Country c) => Math.Clamp(50 - c.Accounts.Economy.Revenue.Pressure * 35 + c.Accounts.Economy.Ecology.Investment(c) + (c.Accounts.Economy.Transport.Measure(c).Productivity - 1) * 100 + c.Accounts.Economy.Safety.InvestmentEffect + c.Accounts.Economy.Schools.InvestmentBonus + (c.BusinessConfidence.Score - 60) * .3 +
         (c.BaselineStability - 50) * .25 - (c.CorruptionIndex - 25) * .35 -
         (c.TaxPolicy.CorporateTaxRate - .2) * 85 - (AverageLoanRate(c) - 8) * 1.4, 0, 100);
 
@@ -122,7 +122,7 @@ public sealed partial class PrivateEconomy
             s.Firms += s.Opened - s.Bankrupt;
             jobs += (s.Opened - s.Bankrupt) * s.JobsPerFirm;
             s.InformalShare = Math.Clamp(s.InformalShare + (tax - .2) * .04 +
-                (c.CorruptionIndex - 25) * .00004 - (Registrar ? .005 : 0) - (Enforcement ? .001 : 0), .03, .8);
+                (c.CorruptionIndex - 25) * .00004 - (Registrar ? .005 : 0) - (c.Accounts.Economy.Revenue.Registration && c.Accounts.Economy.Arrears <= 0 ? .008 : 0) - (Enforcement ? .001 : 0), .03, .8);
         }
         var output = Math.Round(jobs * 12000 + netInvestment * .12);
         if (output != 0) c.Accounts.Book(c, "Business openings, closures and investment", 0, output);

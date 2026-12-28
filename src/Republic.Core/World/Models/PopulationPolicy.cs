@@ -66,7 +66,7 @@ public sealed class PopulationPolicy
     {
         var e = c.Accounts.Economy;
         var h = e.Labour.Measure(c);
-        return c.HappinessRating * .25 + c.BusinessConfidence.Score * .2 + Math.Min(2, h.PurchasingPower) * 15
+        return -e.Revenue.Pressure * 25 - Math.Max(0, e.Revenue.Top(c) - .25) * 30 + c.HappinessRating * .25 + c.BusinessConfidence.Score * .2 + Math.Min(2, h.PurchasingPower) * 15
             - h.Unemployment * .35 - e.Property.Measure(c).Pressure * 4 - c.PoliceForce.CrimeRateIndex * .25
             - e.Ecology.Impact * 15 - e.Farms.NutritionRisk * 20;
     }

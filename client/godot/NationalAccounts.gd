@@ -29,6 +29,9 @@ static func links(book) -> void:
 
 static func financing(book, section: String) -> void:
 	var report: Dictionary = book.state.national_accounts.get("economy", {}).get(section, {})
+	if section == "taxation":
+		book.button(book.body, "Business audits and incentives", book.open.bind("Business"), 20)
+		book.button(book.body, "Property taxes", book.open.bind("Housing"), 20)
 	if section == "people":
 		book.button(book.body, "Workforce and wages", book.open.bind("Labour"), 20)
 	if section == "eco":
@@ -47,7 +50,7 @@ static func financing(book, section: String) -> void:
 		book.section(group.title)
 		for line in group.lines:
 			book.line(line, MUTED, 21)
-	book.section({"people":"Retirement, families and immigration", "eco":"Pollution controls and disaster response", "farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
+	book.section({"taxation":"Tax rates, exemptions and compliance", "people":"Retirement, families and immigration", "eco":"Pollution controls and disaster response", "farm":"Land, farm credit and food tariffs", "grid":"Tariffs and emergency operations", "transport":"Fares, services and tourism", "safety":"Policing, courts and corrections", "education":"Teaching, scholarships and research", "healthcare":"Health programmes and supplies", "housing":"Land allocation and property tax", "banking":"Banking policies and interventions", "exchange":"Fund and market orders"}.get(section, "Financing and repayments"))
 	for option in report.get("options", []):
 		book.button(book.body, option.text, review_policy.bind(book, option), 20)
 
@@ -95,6 +98,7 @@ static func revenue(book) -> void:
 		return
 	book.button(book.body, "National accounts", book.open.bind("National accounts"), 20)
 	book.button(book.body, "Labour and living costs", book.open.bind("Labour"), 20)
+	book.button(book.body, "Taxation and revenue administration", book.open.bind("Taxation"), 20)
 	book.button(book.body, "Population and migration policies", book.open.bind("Population"), 20)
 	book.button(book.body, "Environment and disasters", book.open.bind("Environment"), 20)
 	book.button(book.body, "Agriculture and food security", book.open.bind("Agriculture"), 20)

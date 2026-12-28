@@ -726,6 +726,55 @@ public sealed class HostedGovernanceTests : IDisposable
         Assert.True(e.Statements[0].Tourism > e.Statements[^1].Tourism);
     }
 
+    private string TaxOrder(string id, string operation) =>
+        Read(id).GetProperty("actions").EnumerateArray().First(a =>
+            a.GetProperty("verb").GetString() == "home-tax" &&
+            a.GetProperty("target").GetString()!.EndsWith("/" + operation, StringComparison.Ordinal))
+            .GetProperty("id").GetString()!;
+
+    [Fact]
+    public void NewTaxesSettleOnceAndReviewSurvivesRestart()
+    {
+        Populated("north");
+        var order = TaxOrder("north", "vat/5");
+        Assert.NotNull(_host.SubmitOfficeAction("north", order, "vat"));
+        Assert.Null(_host.SubmitOfficeAction("north", order, "repeat"));
+        foreach (var key in new[] { "gains", "dividends", "estate", "exports", "excise", "luxury" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", TaxOrder("north", key + "/5"), key));
+        var c = CountryOf("north");
+        OfficeEconomy.Advance(c, 24 * 3600);
+        Assert.NotNull(_host.SubmitOfficeAction("north", TaxOrder("north", "bands"), "bands"));
+        using var restored = new RepublicHost(saveFilePath: _path);
+        c = restored.World.Countries.Single(n => n.Id == "north");
+        var e = c.Accounts.Economy;
+        Assert.Equal(24, e.Revenue.ReviewHour);
+        Assert.Equal(e.Statements.Sum(s => s.AdditionalTaxes!.Total), e.Revenue.Receipts, 2);
+        var collected = e.Revenue.Receipts;
+        OfficeEconomy.Advance(c, 25 * 3600);
+        var t = e.Statements[0].AdditionalTaxes!;
+        Assert.True(t.Vat > 0 && t.Dividends > 0 && t.Estates > 0 && t.Exports > 0);
+        Assert.True(t.Luxury > 0 && t.Excise > 0 && t.Gains >= 0);
+        Assert.Equal(collected + t.Total, e.Revenue.Receipts, 2);
+        OfficeEconomy.Advance(c, 25 * 3600);
+        Assert.Equal(collected + t.Total, e.Revenue.Receipts, 2);
+    }
+
+    [Fact]
+    public void FoodExemptionAndProgressiveBandsHelpLowIncomeHouseholds()
+    {
+        Populated("north");
+        Assert.NotNull(_host.SubmitOfficeAction("north", TaxOrder("north", "vat/5"), "vat"));
+        var c = CountryOf("north");
+        var before = c.Accounts.Economy.Labour.Measure(c);
+        foreach (var key in new[] { "food", "bands", "register" })
+            Assert.NotNull(_host.SubmitOfficeAction("north", TaxOrder("north", key), key));
+        c = CountryOf("north");
+        var after = c.Accounts.Economy.Labour.Measure(c);
+        Assert.True(after.Food < before.Food);
+        Assert.True(after.TakeHome > before.TakeHome);
+        Assert.Equal(6000, c.Accounts.Economy.Revenue.Cost);
+    }
+
     private string PopulationOrder(string id, string operation) =>
         Read(id).GetProperty("actions").EnumerateArray().First(a =>
             a.GetProperty("verb").GetString() == "home-people" &&
